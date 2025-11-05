@@ -153,4 +153,9 @@ public class OrderedSet<E> {
     public Iterator<E> iterator() {
         return data.iterator();
     }
+
+    @Override
+    public String toString() {
+        return data.toString();
+    }
 }

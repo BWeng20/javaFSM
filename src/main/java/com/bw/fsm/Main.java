@@ -20,14 +20,14 @@ public class Main {
     public static void usage(PrintStream os) {
         os.println(
                 """                    
-                 FSM Main - loads and executes a FSM.
-                
-                 Usage:
-                  java com.bw.fsm.Main <run-configuration.json> [option...]
-                  Options:
-                    -help                 Prints this message and exists.
-                
-                 """);
+                        FSM Main - loads and executes a FSM.
+                        
+                        Usage:
+                         java com.bw.fsm.Main <run-configuration.json> [option...]
+                         Options:
+                           -help                 Prints this message and exists.
+                        
+                        """);
 
     }
 
@@ -82,9 +82,9 @@ public class Main {
                 ic.add(icp);
             }
 
-            if ( config.thrift.serverAddress != null) {
+            if (config.thrift.serverAddress != null) {
                 ThriftTracerFactory.serverAddress = config.thrift.serverAddress;
-                if ( config.thrift.clientAddress != null)
+                if (config.thrift.clientAddress != null)
                     ThriftTracerFactory.clientAddress = config.thrift.clientAddress;
                 Tracer.set_tracer_factory(new ThriftTracerFactory());
             }

@@ -98,7 +98,7 @@ public class Fsm {
         final var session = new ScxmlSession(session_id, externalQueue, tracer);
         session.global_data.source = this.name;
 
-        if ( StaticOptions.trace && tracer != null) {
+        if (StaticOptions.trace && tracer != null) {
             tracer.registerSession(session_id, this.name);
         }
 

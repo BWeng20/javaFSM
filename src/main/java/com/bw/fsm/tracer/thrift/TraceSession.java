@@ -56,13 +56,18 @@ public class TraceSession {
         }
     }
 
+    public TraceEntry popTrace() {
+        synchronized (traces) {
+            return traces.peekFirst();
+        }
+    }
 
     public void addTrace(TraceType traceType, String name, List<NamedArgument> arguments) {
         TraceEntry e = new TraceEntry(traceType);
         e.description = name;
         e.arguments = new ArrayList<>(arguments);
         synchronized (traces) {
-            traces.add(e);
+            traces.addLast(e);
         }
     }
 }

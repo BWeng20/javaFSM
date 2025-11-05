@@ -18,6 +18,7 @@ public class ThriftTraceServer implements TraceServer.Iface {
 
     private Thread serverThread;
     private TServer server;
+    private String tracePrefix = "ThriftTracer";
 
     private final Map<String, TraceSession> sessions = new HashMap<>();
     private final AtomicInteger fsmCount = new AtomicInteger(0);
@@ -25,7 +26,7 @@ public class ThriftTraceServer implements TraceServer.Iface {
 
     @Override
     public String registerFsm(String clientAddress, String fsmName, int session) {
-        Log.info("registerFsm(address:" + clientAddress + ",session:" + session + ")");
+        info("registerFsm(address:%s,session:%d)", clientAddress, session);
         TraceSession ts = new TraceSession("TS" + (fsmCount.incrementAndGet()), clientAddress, fsmName, session);
         synchronized (sessions) {
             sessions.put(ts.fsmId, ts);
@@ -40,7 +41,7 @@ public class ThriftTraceServer implements TraceServer.Iface {
             ts = sessions.remove(fsmId);
         }
         if (ts != null) {
-            Log.info("unregisterFsm(" + ts + ")");
+            info("unregisterFsm(" + ts + ")");
         } else {
             error(String.format("Tried to unregister unknown fsm '%s'", fsmId));
         }
@@ -53,7 +54,7 @@ public class ThriftTraceServer implements TraceServer.Iface {
             ts.addMessage(message);
         else
             error("Unknown Session '" + fsmId + "'");
-        info("message: fsm:" + fsmId + ",message:" + message);
+        info("message: fsm: %s, message: %s", fsmId, message);
     }
 
     @Override
@@ -79,7 +80,7 @@ public class ThriftTraceServer implements TraceServer.Iface {
 
     @Override
     public void enterMethod(String fsmId, String name, List<NamedArgument> arguments) {
-        System.out.println("enterMethod: fsm:" + fsmId + ",name:" + name + ",arguments:" + arguments);
+        info("enterMethod: fsm:%s,name:%s,arguments:%s", fsmId, name, arguments);
 
         TraceSession ts = getSession(fsmId);
         if (ts != null)
@@ -92,7 +93,7 @@ public class ThriftTraceServer implements TraceServer.Iface {
 
     @Override
     public void exitMethod(String fsm, String name, List<NamedArgument> results) {
-        System.out.println("exitMethod: fsm:" + fsm + ",name:" + name + ",results:" + results);
+        info("exitMethod: fsm: %s, name: %s,results: %s", fsm, name, results);
 
         TraceSession ts = getSession(fsm);
         if (ts != null)
@@ -124,10 +125,11 @@ public class ThriftTraceServer implements TraceServer.Iface {
     public synchronized void start() {
         stop();
 
-        Log.info("Starting ThriftTrace Server...");
+        int port = 4211;
+        Log.info("Starting ThriftTrace Server at Port %d...", port);
         try {
             TraceServer.Processor<ThriftTraceServer> processor = new TraceServer.Processor<>(this);
-            TServerTransport serverTransport = new TServerSocket(4212);
+            TServerTransport serverTransport = new TServerSocket(port);
             server = new TSimpleServer(new TServer.Args(serverTransport).processor(processor));
 
             final TServer localServer = server;
@@ -149,13 +151,13 @@ public class ThriftTraceServer implements TraceServer.Iface {
         Log.error("%s", message);
     }
 
-    protected void info(String message) {
-        Log.info("%s", message);
+    protected void info(String message, Object... arguments) {
+        Log.info("[%s] %s", tracePrefix, message.formatted(arguments));
     }
 
     public static void main(String[] args) {
-        ThriftTraceServer client = new ThriftTraceServer();
-        client.start();
-
+        ThriftTraceServer server = new ThriftTraceServer();
+        server.start();
     }
+
 }

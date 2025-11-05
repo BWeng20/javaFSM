@@ -72,13 +72,13 @@ public class RunConfiguration {
     }
 
     @JsonProperty("thrift")
-    public  ThriftOptions thrift = new ThriftOptions();
+    public ThriftOptions thrift = new ThriftOptions();
 
     @JsonProperty("options")
     public Map<String, String> options;
 
     public TraceMode getTraceMode() {
-        String traceMode =  options != null ? options.get("trace:mode") : null;
+        String traceMode = options != null ? options.get("trace:mode") : null;
         return TraceMode.fromString(traceMode);
     }
 

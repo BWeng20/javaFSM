@@ -173,4 +173,9 @@ public class List<E> {
     public E last() {
         return data.isEmpty() ? null : data.get(data.size() - 1);
     }
+
+    @Override
+    public String toString() {
+        return data.toString();
+    }
 }
