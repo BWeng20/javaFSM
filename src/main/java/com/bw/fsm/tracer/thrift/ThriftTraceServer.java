@@ -122,6 +122,9 @@ public class ThriftTraceServer implements TraceServer.Iface {
 
     }
 
+    /**
+     * Starts the trace server.
+     */
     public synchronized void start() {
         stop();
 

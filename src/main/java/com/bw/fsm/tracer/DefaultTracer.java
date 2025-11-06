@@ -6,6 +6,10 @@ import com.bw.fsm.StaticOptions;
 import java.util.HashSet;
 import java.util.Set;
 
+/**
+ * Default tracer that calls {@link #trace(int, String)} to print all trace messages.<br>
+ * Default implementation of {@link #trace(int, String)} logs via {@link Log#info(String, Object...)}.
+ */
 public class DefaultTracer extends Tracer {
 
     protected Set<TraceMode> trace_flags = new HashSet<>();
