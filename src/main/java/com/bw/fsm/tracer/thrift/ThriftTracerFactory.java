@@ -6,7 +6,7 @@ import com.bw.fsm.tracer.TracerFactory;
 public class ThriftTracerFactory implements TracerFactory {
 
     public static String serverAddress = "tcp:localhost:4711";
-    public static String clientAddress = "tcp:localhost:4712";
+    public static String clientAddress = null;
 
     @Override
     public Tracer create() {

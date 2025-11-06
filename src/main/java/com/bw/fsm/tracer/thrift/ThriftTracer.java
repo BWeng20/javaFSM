@@ -13,20 +13,31 @@ import org.apache.thrift.protocol.TBinaryProtocol;
 import org.apache.thrift.protocol.TProtocol;
 import org.apache.thrift.transport.TTransport;
 import org.apache.thrift.transport.TTransportException;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Tracer that connects to a Thrift-Trace-Server and can execute callbacks.
+ */
 public class ThriftTracer extends Tracer {
 
     private TraceServer.Iface server;
     private final Map<Integer, TraceSession> sessions = new HashMap<>();
-    private final String clientAddress;
+    private String clientAddress;
     private ThriftTraceClient client;
 
-    public ThriftTracer(String serverAddress, String clientAddress) {
+    /**
+     * Initialize a new Thrift-Tracer.
+     *
+     * @param serverAddress The address of a thrift trace server.
+     * @param clientAddress Client address to use. If null a dynamic port on localhost is used.
+     */
+    public ThriftTracer(@NotNull String serverAddress, @Nullable String clientAddress) {
         this.clientAddress = clientAddress;
         try {
             TTransport transport = ThriftIO.createClientTransportFromAddress(serverAddress);
@@ -37,7 +48,7 @@ public class ThriftTracer extends Tracer {
             Log.exception("ThriftTrace: Failed to connect to Server", te);
         }
         client = new ThriftTraceClient();
-        client.start(clientAddress);
+        this.clientAddress = client.start(clientAddress);
     }
 
     @Override

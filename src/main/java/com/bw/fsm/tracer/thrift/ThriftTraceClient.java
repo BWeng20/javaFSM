@@ -5,7 +5,6 @@ import com.bw.fsm.thrift.*;
 import org.apache.thrift.TException;
 import org.apache.thrift.server.TServer;
 import org.apache.thrift.server.TSimpleServer;
-import org.apache.thrift.transport.TServerTransport;
 import org.apache.thrift.transport.TTransport;
 
 /**
@@ -55,13 +54,18 @@ public class ThriftTraceClient implements TraceClient.Iface {
 
     }
 
-    public synchronized void start(String address) {
+    /**
+     * Starts a Client on the given address.
+     *
+     * @param address Client address to use. If null a dynamic port on localhost is used.
+     */
+    public synchronized String start(String address) {
         stop();
-        Log.info("Starting Thrift Client...");
         try {
+            Log.info("Starting Thrift Client...");
             TraceClient.Processor<ThriftTraceClient> processor = new TraceClient.Processor<>(this);
-            TServerTransport serverTransport = ThriftIO.createServerTransportFromAddress(address);
-            server = new TSimpleServer(new TServer.Args(serverTransport).processor(processor));
+            var transport = ThriftIO.createServerTransportFromAddress(address);
+            server = new TSimpleServer(new TServer.Args(transport.transport).processor(processor));
 
             final TServer localServer = server;
             serverThread = new Thread(() -> {
@@ -74,8 +78,10 @@ public class ThriftTraceClient implements TraceClient.Iface {
                 Log.info("Thrift Client stopped");
             });
             serverThread.start();
+            return transport.address;
         } catch (Exception e) {
             Log.exception("ThriftClient failed", e);
+            return null;
         }
     }
 

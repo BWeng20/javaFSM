@@ -1,5 +1,6 @@
 package com.bw.fsm.thrift;
 
+import com.bw.fsm.Log;
 import org.apache.thrift.transport.*;
 
 import java.io.IOException;
@@ -13,6 +14,8 @@ import java.util.Locale;
 public final class ThriftIO {
 
     private static InetSocketAddress parseHostPortAddress(String address) throws TTransportException {
+        if (address == null || address.isEmpty())
+            address = "localhost";
         int portIndex = address.indexOf(':');
         int port;
         if (portIndex > 0) {
@@ -23,7 +26,8 @@ public final class ThriftIO {
             }
         } else {
             portIndex = address.length();
-            port = 4211;
+            // Get a dynamic port.
+            port = 0;
         }
         String host = address.substring(0, portIndex);
         return new InetSocketAddress(host, port);
@@ -41,13 +45,19 @@ public final class ThriftIO {
         return value == null ? defaultValue : Integer.parseInt(value);
     }
 
+    public static final class ServerTransportAndAddress {
+        public TServerTransport transport;
+        public String address;
+    }
+
     /**
      * Creates a server transport from url.
      *
      * @param address The url of the server. Valid "protocols":<ul>
      *                <li>unix - creates to a local unix domain socket. E.g. "unix:/thrift/service1"</li>
-     *                <li>tcp - creates a tcp socket. E.g. "tcp:localhost:1234". Used System properties:
-     *                <li>tcp.timeout (optional, default is 10000)</li>
+     *                <li>tcp - creates a tcp socket. E.g. "tcp:localhost:1234".<br>
+     *                Used System properties:<ul>
+     *                <li>tcp.timeout (optional, default is 10000)</li></ul>
      *                </li>
      *                <li>ssl - creates a ssl socket. E.g. "ssl:localhost:1234".<br>
      *                Used System properties:<ul>
@@ -60,9 +70,13 @@ public final class ThriftIO {
      *                </li>
      *                </ul>
      * @return Return the Transport protocol.
-     * @throws TTransportException
+     * @throws TTransportException If creation of transport fails.
      */
-    public static TServerTransport createServerTransportFromAddress(String address) throws TTransportException {
+    public static ServerTransportAndAddress createServerTransportFromAddress(String address) throws TTransportException {
+        ServerTransportAndAddress r = new ServerTransportAndAddress();
+        if (address == null)
+            address = "tcp:";
+        r.address = address;
         int protocolIndex = address.indexOf(':');
         if (protocolIndex <= 0) {
             throw new TTransportException("Missing protocol in " + address);
@@ -71,11 +85,16 @@ public final class ThriftIO {
 
         switch (protocol) {
             case "unix": {
-                return new TUnixSocketServerTransport(Paths.get(address.substring(protocolIndex + 1)));
+                r.transport = new TUnixSocketServerTransport(Paths.get(address.substring(protocolIndex + 1)));
+                return r;
             }
             case "tcp": {
                 var iadr = parseHostPortAddress(address.substring(protocolIndex + 1));
-                return new TServerSocket(iadr, getPropertyAsInt("tcp.timeout", 10000));
+                TServerSocket ts = new TServerSocket(iadr, getPropertyAsInt("tcp.timeout", 10000));
+                r.address = "tcp:" + ts.getServerSocket().getLocalSocketAddress().toString();
+                r.transport = ts;
+                Log.info(" tcp at %s", r.address);
+                return r;
             }
             case "ssl": {
                 // TODO
@@ -83,10 +102,13 @@ public final class ThriftIO {
                 TSSLTransportFactory.TSSLTransportParameters params = new TSSLTransportFactory.TSSLTransportParameters();
                 params.setKeyStore(getRequiredProperty("ssl.keystore.path"), getRequiredProperty("ssl.keystore.password"));
                 params.setTrustStore(getRequiredProperty("ssl.truststore.path"), getRequiredProperty("ssl.truststore.password"));
-                return TSSLTransportFactory.getServerSocket(
+                TServerSocket ts = TSSLTransportFactory.getServerSocket(
                         iadr.getPort(),
                         getPropertyAsInt("ssl.timeout", 10000),
                         iadr.getAddress(), params);
+                r.address = "ssl:" + ts.getServerSocket().getLocalSocketAddress().toString();
+                r.transport = ts;
+                return r;
             }
             default: {
                 throw new TTransportException("Unsupported protocol: " + address);
@@ -109,7 +131,7 @@ public final class ThriftIO {
      *                </li>
      *                </ul>
      * @return Return the Transport protocol.
-     * @throws TTransportException
+     * @throws TTransportException if creating transport fails.
      */
     public static TTransport createClientTransportFromAddress(String address) throws TTransportException {
         try {

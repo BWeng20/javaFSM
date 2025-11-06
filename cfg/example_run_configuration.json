@@ -12,7 +12,6 @@
   ],
   "includes": ["fsms"],
   "thrift": {
-    "client_address": "tcp:localhost:4212",
     "server_address": "tcp:localhost:4211"
   }
 }
