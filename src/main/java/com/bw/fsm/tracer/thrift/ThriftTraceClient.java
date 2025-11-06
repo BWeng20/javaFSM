@@ -76,7 +76,7 @@ public class ThriftTraceClient implements TraceClient.Iface {
                     Log.exception("ThriftClient failed", e);
                 }
                 Log.info("Thrift Client stopped");
-            });
+            }, "thrift-C");
             serverThread.start();
             return transport.address;
         } catch (Exception e) {

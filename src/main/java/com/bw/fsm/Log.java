@@ -96,7 +96,7 @@ public class Log {
     private static void logInternal(PrintStream ps, String context, String message, Object[] arguments) {
         try {
             String msg = String.format(message, arguments);
-            String output = String.format("[%5s] [%6s] [+%7d] %s\n", context,
+            String output = String.format("[%5s] [%8s] [+%7d] %s\n", context,
                     Thread.currentThread().getName(),
                     (System.currentTimeMillis() - start_time), msg);
             PrintStream writer = thread_writer.get();

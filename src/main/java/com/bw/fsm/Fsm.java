@@ -102,7 +102,9 @@ public class Fsm {
             tracer.registerSession(session_id, this.name);
         }
 
-        executor.state.sessions.put(session_id, session);
+        synchronized (executor.state.sessions) {
+            executor.state.sessions.put(session_id, session);
+        }
         final var options = executor.state.datamodel_options;
 
         session.global_data.actions = actions;
@@ -150,6 +152,10 @@ public class Fsm {
                         Log.exception("SM terminated with exception.", e);
                     } finally {
                         Log.releaseStream();
+                        if (StaticOptions.trace && tracer != null) {
+                            tracer.removeSession(session_id);
+                        }
+                        executor.remove_session(session_id);
                     }
                 }, String.format("sm_%s", THREAD_ID_COUNTER.incrementAndGet()));
 

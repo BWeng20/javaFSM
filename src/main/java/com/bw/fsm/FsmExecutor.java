@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 public class FsmExecutor {
@@ -164,14 +165,19 @@ public class FsmExecutor {
      * Called by FSM after session ends and FinishMode.DISPOSE.
      */
     public void remove_session(Integer session_id) {
-        this.state.sessions.remove(session_id);
+        synchronized (this.state.sessions) {
+            this.state.sessions.remove(session_id);
+        }
     }
 
     /**
      * Sends some event to a session.
      */
     public void send_to_session(Integer session_id, Event event) {
-        ScxmlSession session = this.state.sessions.get(session_id);
+        ScxmlSession session;
+        synchronized (this.state.sessions) {
+            session = this.state.sessions.get(session_id);
+        }
         if (session == null) {
             Log.panic("TODO: Handling of unknown session");
         } else {
@@ -179,4 +185,21 @@ public class FsmExecutor {
         }
     }
 
+    public void join() {
+        while (true) {
+            List<Thread> toWait;
+            synchronized (this.state.sessions) {
+                if (state.sessions.isEmpty())
+                    return;
+                toWait = state.sessions.values().stream().map(scxmlSession -> scxmlSession.thread).toList();
+            }
+            try {
+                for (Thread t : toWait)
+                    t.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
 }

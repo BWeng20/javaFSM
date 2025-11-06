@@ -70,4 +70,9 @@ public class TraceSession {
             traces.addLast(e);
         }
     }
+
+    @Override
+    public String toString() {
+        return fsmId + "@" + clientAddress + "#" + session;
+    }
 }

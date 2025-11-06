@@ -15,6 +15,9 @@ import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.Locale;
 
+/**
+ * CLI tool to execute FMSs.
+ */
 public class Main {
 
     public static void usage(PrintStream os) {
@@ -58,20 +61,11 @@ public class Main {
             NullDatamodel.register();
             RFsmExpressionDatamodel.register();
 
-            RunConfiguration config = null;
-
             String arg = arguments.final_args.get(0);
 
-            final String ext;
-            int extIdx = arg.lastIndexOf('.');
-            if (extIdx >= 0) {
-                ext = arg.substring(extIdx + 1);
-            } else {
-                ext = "";
-            }
             Path runConfigPath = Paths.get(arg);
             Path runConfigFolder = runConfigPath.getParent().toAbsolutePath();
-            config = load_run_config(runConfigPath);
+            RunConfiguration config = load_run_config(runConfigPath);
 
             IncludePaths ic = new IncludePaths();
             for (String p : config.includes) {
@@ -116,8 +110,13 @@ public class Main {
                 }
             }
 
-            for (String fsm : arguments.final_args) {
-                executor.execute(fsm, null, arguments.getTraceMode());
+            try {
+                for (String fsm : arguments.final_args) {
+                    executor.execute(fsm, null, arguments.getTraceMode());
+                }
+            } finally {
+                executor.join();
+                Tracer.getInstance().stop();
             }
         } else {
             usage(System.out);

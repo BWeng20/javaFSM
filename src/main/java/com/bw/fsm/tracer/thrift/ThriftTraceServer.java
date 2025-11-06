@@ -26,8 +26,8 @@ public class ThriftTraceServer implements TraceServer.Iface {
 
     @Override
     public String registerFsm(String clientAddress, String fsmName, int session) {
-        info("registerFsm(address:%s,session:%d)", clientAddress, session);
         TraceSession ts = new TraceSession("TS" + (fsmCount.incrementAndGet()), clientAddress, fsmName, session);
+        info("registerFsm(%s)", ts);
         synchronized (sessions) {
             sessions.put(ts.fsmId, ts);
         }
@@ -143,7 +143,7 @@ public class ThriftTraceServer implements TraceServer.Iface {
                     Log.exception("ThriftTrace Server failed", e);
                 }
                 info("ThriftTrace Server stopped");
-            });
+            }, "thrift-S");
             serverThread.start();
         } catch (Exception e) {
             Log.exception("ThriftTraceServer failed", e);
