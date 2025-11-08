@@ -89,5 +89,9 @@ tasks.named('test', Test) {
     useJUnitPlatform()
 }
 
+tasks.withType(JavaCompile).configureEach {
+    dependsOn tasks.named('generateThrift')
+}
+
 javadoc.options.addStringOption('Xdoclint:none', '-quiet')
 javadoc.options.addStringOption('stylesheetfile', '../doc/javadoc.css')
