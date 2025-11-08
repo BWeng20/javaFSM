@@ -2,9 +2,9 @@
 <!-- A Simple FSM that demonstrate use of custom actions.  -->
 <scxml xmlns="http://www.w3.org/2005/07/scxml" initial="s0" version="1.0" datamodel="ecmascript"
        name="CustomActionExample">
-<script>
-    log("Hello");
-</script>
+    <script>
+        log("Hello");
+    </script>
     <state id="s0">
         <onentry>
             <send delay="1s" event="leave"/>
