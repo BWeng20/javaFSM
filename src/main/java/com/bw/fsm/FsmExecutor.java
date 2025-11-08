@@ -179,7 +179,7 @@ public class FsmExecutor {
             session = this.state.sessions.get(session_id);
         }
         if (session == null) {
-            Log.panic("TODO: Handling of unknown session");
+            Log.error("Tried to send to unknown session %s", session_id);
         } else {
             session.sender.enqueue(event);
         }
