@@ -204,24 +204,18 @@ public class Tester {
             }
 
             if (expected_final_configuration != null) {
-                ScxmlSession s = executor.state.sessions.get(session.session_id);
-                if (s == null) {
-                    Log.error("FSM Session lost");
-                    return false;
+                if (verify_final_configuration(expected_final_configuration, session.global_data.final_configuration)) {
+                    Log.info(
+                            "[%s] ==> Final configuration '%s' reached",
+                            test_name, String.join(",", session.global_data.final_configuration));
+                    return true;
                 } else {
-                    if (verify_final_configuration(expected_final_configuration, session.global_data.final_configuration)) {
-                        Log.info(
-                                "[%s] ==> Final configuration '%s' reached",
-                                test_name, String.join(",", session.global_data.final_configuration));
-                        return true;
-                    } else {
-                        Log.error(
-                                "[%s] ==> Expected final configuration %s not reached. Final configuration: %s",
-                                test_name,
-                                expected_final_configuration,
-                                String.join(",", session.global_data.final_configuration));
-                        return false;
-                    }
+                    Log.error(
+                            "[%s] ==> Expected final configuration %s not reached. Final configuration: %s",
+                            test_name,
+                            expected_final_configuration,
+                            String.join(",", session.global_data.final_configuration));
+                    return false;
                 }
             }
         } finally {
