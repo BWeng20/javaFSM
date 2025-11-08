@@ -1,0 +1,36 @@
+/**
+ * Build Script for building UI sub project.
+ */
+
+repositories {
+    mavenCentral()
+}
+
+group = 'io.github.bweng20'
+version = '1.0-SNAPSHOT'
+
+apply plugin: 'java'
+apply plugin: 'distribution'
+apply plugin: 'application'
+
+dependencies {
+    implementation "com.formdev:flatlaf:3.6.1"
+    implementation "com.formdev:flatlaf-fonts-roboto:2.137"
+    implementation "io.github.bweng20:jSVGIcon:1.6"
+    implementation 'org.netbeans.api:org-netbeans-swing-outline:RELEASE270'
+    implementation project(":javaFSM-minimal")
+
+    compileOnly 'org.jetbrains:annotations:26.0.2'
+}
+
+application {
+    mainClass = 'com.bw.fsm.us.ThriftServerUI'
+    applicationName = 'fsm-thrift-trace-server'
+}
+
+distributions {
+    main {
+        contents {
+        }
+    }
+}

@@ -1,3 +1,10 @@
 rootProject.name = 'javaFSM'
+include 'testBuild'
 include 'minimalBuild'
 include 'thriftTraceBuild'
+include 'ui'
+
+project(':minimalBuild').name = 'javaFSM-minimal'
+project(':testBuild').name = 'javaFSM-test'
+project(':thriftTraceBuild').name = 'javaFSM-trace'
+project(':ui').name = 'javaFSM-traceServerUI'

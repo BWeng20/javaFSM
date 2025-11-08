@@ -6,7 +6,7 @@ See [class W3CTest](src/test/java/com/bw/fsm/W3CTest.java).
 
 ## Usage
 
-The run the default test application, use the gradle task `w3cTest`.
+The run the default test application, use the gradle task `w3cTest` of subproject `javaFSM-test`.
 
 It will print the progress to the console.<br> 
 Log output of each test is also redirected to a file in folder "w3ctest/logs".<br>

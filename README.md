@@ -36,7 +36,7 @@ The file "StaticOptions.java" is generated from a [template](src/main/templates/
 setting in the build-script. See `StaticOptionsConfig` in the build scripts for [Main](build.gradle) and the variants [Thrift-Trace-Build](thriftTraceBuild/build.gradle) 
 and [Minimal-Build](minimalBuild/build.gradle).
 
-You can add new variante easily.
+You can add new variants easily.
 
 | Switch (StaticOptions) | Description                                                         | Runtime dependency<br/>if switched on |
 |------------------------|---------------------------------------------------------------------|---------------------------------------|
@@ -50,11 +50,25 @@ You can add new variante easily.
 | thrift_trace           | Enabled the Thrift-based Tracer.                                    | thrift                                |
 
 
+## Distributed variants
+
+The project defines some pre-configured subprojects to be used in case no custom implementations are needed. 
+This may be unlikely, but perhaps this is usefully for evaluation and demonstration.<br>
+Build them via their gradle tasks - the tasks also support creating distributions.
+
+| Variant name          | Description                                                                                              |
+|-----------------------|----------------------------------------------------------------------------------------------------------|
+| javaFSM-minimal       | A minimal build without ECMA support and without traceing.                                               |
+| javaFSM-trace         | A build with full tracing enabled and with the Thrift-Trace-Server.                                      |
+| javaFSM-test          | A build to execute the W3C Test suit.                                                                    |
+| javaFSM-traceServerUI | A UI to demonstrate the Thrift-Trace-Server. Connects to an running javaFSM-trace (or similar) instance. |
+
+
 ## About SCXML files
 
 SCXML is an XML format, so you need some parser. FSMs will not get easily huge, but XML parsing is expensive.
 As alternative this project has a binary (but platform independent) file format. 
-It has no XML parser dependency and it is much faster.</br>
+It has no XML parser dependency, and it is much faster.</br>
 But you need to convert your SCXML files with the `scxml_to_fsm` application.
 
 FSM can create SCXML source dynamically via the scripting features. Such stuff will again need XML parsing.<br>
@@ -64,10 +78,16 @@ But we think this can easily be avoided.
 
 The Tracer package can be used to monitor the FSM.<br/>
 The default-tracer simply prints the traced actions. If the Remote-Trace-Server-Feature is enabled, a Server is
-started that can be used by remote-clients (_to be done_).
+started that can be used by remote-clients.
+
+The project contains an implementation using Apache Thrift.
 
 The Tracer has different flags to control what is traced, see Enum [TraceMode](src/main/java/com/bw/fsm/tracer/TraceMode.java) for details.<br>
 Remind, that these runtime flags only work, if these features are statically enabled (see above).
+
+For a basic UI for remote-control, see the subproject `javaFSM-traceServerUI`. 
+The ui project is not designed for production, but you can use is as base for own extensions (with or without some grafical UI).
+
 
 ## How To Use
 
