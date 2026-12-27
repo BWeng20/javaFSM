@@ -63,7 +63,7 @@ Build them via their gradle tasks - the tasks also support creating distribution
 | javaFSM-traceServerUI | A UI to monitor and control running FSMs, see [Trace UI](#trace-ui).                                     |
 
 The build needs a JDK 25. Gradle finds it by itself if it is installed in one of the usual places, `JAVA_HOME` can point to 
-any other JDK from 17 on. The result runs with Java 17 or newer. Both versions are defined in [java-version.gradle](java-version.gradle), 
+any other JDK from 17 on. The result runs with Java 21 or newer. Both versions are defined in [java-version.gradle](java-version.gradle), 
 the one for Gradle itself in [gradle-daemon-jvm.properties](gradle/gradle-daemon-jvm.properties).
 
 ## About SCXML files
@@ -152,7 +152,7 @@ To add new data-models, use function ``.
 
 + EMCAScript-Datamodel, use `datamodel="ecmascript"`. Available if feature _"ECMAScriptModel"_ is turned on.
   Scripts are executed in strict mode only if option `-datamodel:ecma:strict` is set. 
-  It uses GraalJS 25.0, tested with Java 17, 18, 20, 21 and 24 to 27. Since Java 24, the JVM shows warnings about native access
+  It uses GraalJS 25.0, tested with Java 21 and 24 to 27. Since Java 24, the JVM shows warnings about native access
   and `sun.misc.Unsafe`. The first ones can be avoided with the JVM option `--enable-native-access=ALL-UNNAMED`.
 + The Null-Datamodel, use `datamodel="null"`
 + Internal Expression Engine Datamodel, use `datamodel="rfsm-expression"`. Available if switch _"rfsm_expression_model"_ is turned on.
