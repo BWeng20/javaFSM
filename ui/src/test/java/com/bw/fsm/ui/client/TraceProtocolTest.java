@@ -151,6 +151,30 @@ public class TraceProtocolTest {
     }
 
     @Test
+    public void resultsBelongToTheirExpression() throws TraceProtocol.ProtocolException {
+        List<String> results = new ArrayList<>();
+        hello(false);
+        expectThrows(IllegalStateException.class, () -> protocol.evaluate(1, "x", results::add));
+        createProtocol("");
+        hello(false);
+        snapshot(1, 0, "s1");
+        handle("{'type':'ok','id':2}");
+        for (String expression : List.of("x", "y")) {
+            protocol.evaluate(1, expression, value -> results.add(expression + ": " + value));
+        }
+        protocol.stepSession(1);
+        assertEquals(sent.subList(2, sent.size()),
+                List.of("{'id':3,'request':'evaluate','session':1,'expression':'x'}",
+                        "{'id':4,'request':'evaluate','session':1,'expression':'y'}",
+                        "{'id':5,'request':'stepSession','session':1}"));
+        handle("{'type':'error','id':5,'message':'Session 1 is not paused'}");
+        handle("{'type':'error','id':4,'message':'Unknown y '}");
+        handle("{'type':'result','id':3,'value':{'a':[1,null,'b']}}");
+        assertEquals(results, List.of("y: Unknown y", "x: {\"a\":[1,null,\"b\"]}"));
+        assertEquals(errors, List.of("Session 1 is not paused"));
+    }
+
+    @Test
     public void loginIsSentIfNeeded() throws TraceProtocol.ProtocolException {
         assertTrue(expectThrows(TraceProtocol.ProtocolException.class, () -> hello(true)).getMessage()
                 .contains("token"));

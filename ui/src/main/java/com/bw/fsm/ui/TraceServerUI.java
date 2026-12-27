@@ -19,6 +19,7 @@ import java.awt.*;
 import java.net.URI;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * A basic UI to monitor and control FSMs. Connects to the trace server of a running program.
@@ -191,6 +192,26 @@ public class TraceServerUI extends JPanel {
         @Override
         public void cancelSession(TraceSession session) {
             protocol.cancelSession(session.getId());
+        }
+
+        @Override
+        public void pauseSession(TraceSession session) {
+            protocol.pauseSession(session.getId());
+        }
+
+        @Override
+        public void resumeSession(TraceSession session) {
+            protocol.resumeSession(session.getId());
+        }
+
+        @Override
+        public void stepSession(TraceSession session) {
+            protocol.stepSession(session.getId());
+        }
+
+        @Override
+        public void evaluate(TraceSession session, String expression, Consumer<String> resultListener) {
+            protocol.evaluate(session.getId(), expression, resultListener);
         }
     }
 

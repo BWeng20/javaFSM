@@ -78,13 +78,14 @@ public final class SessionStore {
         for (JsonNode node : snapshot) {
             TraceSession session = createSession(node);
             session.setPhase(switch (node.path("phase").asText()) {
+                case "paused" -> TraceSession.Phase.PAUSED;
                 case "ended" -> TraceSession.Phase.ENDED;
                 case "failed" -> TraceSession.Phase.FAILED;
                 default -> TraceSession.Phase.RUNNING;
             });
             toList(node.path("activeStates")).forEach(session::enterState);
             sessions.put(session.getId(), session);
-            if (session.getPhase() != TraceSession.Phase.RUNNING) {
+            if (session.getPhase().hasEnded()) {
                 endedSessions.add(session);
             }
         }
@@ -143,6 +144,14 @@ public final class SessionStore {
                 endedSessions.add(session);
                 yield failed ? "Session failed" : "Session ended";
             }
+            case "sessionPaused" -> {
+                session.setPhase(TraceSession.Phase.PAUSED);
+                yield "Session paused";
+            }
+            case "sessionResumed" -> {
+                session.setPhase(TraceSession.Phase.RUNNING);
+                yield "Session resumed";
+            }
             case "stateEntered" -> {
                 session.enterState(state);
                 yield "Entered " + state;
@@ -154,7 +163,8 @@ public final class SessionStore {
             case "transitionTaken" -> {
                 String source = node.path("source").asText();
                 session.takeTransition(getTransitionId(source, node.path("index").asInt()));
-                yield "Transition " + source + " \u2192 " + String.join(" ", toList(node.path("targets")));
+                List<String> targets = toList(node.path("targets"));
+                yield "Transition " + source + (targets.isEmpty() ? "" : " \u2192 " + String.join(" ", targets));
             }
             case "internalEventSent" -> "Raised " + toText(event);
             case "internalEventReceived" -> "Received internal " + toText(event);

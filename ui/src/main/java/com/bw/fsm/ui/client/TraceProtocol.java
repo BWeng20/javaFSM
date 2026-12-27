@@ -7,7 +7,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -38,6 +40,7 @@ public final class TraceProtocol {
     private final Consumer<String> sender;
     private final Consumer<String> errorListener;
     private final Set<Long> commandIds = new HashSet<>();
+    private final Map<Long, Consumer<String>> evaluations = new HashMap<>();
     private final Set<Integer> requestedModels = new HashSet<>();
 
     private long lastRequestId;
@@ -57,7 +60,7 @@ public final class TraceProtocol {
      * @param store         Is updated by the messages.
      * @param token         Used if the server needs a login, can be empty.
      * @param sender        Sends a message to the server.
-     * @param errorListener Gets the reason if an event can't be sent or if a session can't be cancelled.
+     * @param errorListener Gets the reason if a session can't be controlled, e.g. because it has already ended.
      */
     public TraceProtocol(SessionStore store, String token, Consumer<String> sender, Consumer<String> errorListener) {
         this.store = store;
@@ -105,16 +108,58 @@ public final class TraceProtocol {
      * Cancels a session and all sessions that were invoked by it.
      */
     public void cancelSession(int sessionId) {
-        ObjectNode request = createRequest("cancelSession");
+        sendCommand("cancelSession", sessionId);
+    }
+
+    /**
+     * Pauses a session after the current event.
+     */
+    public void pauseSession(int sessionId) {
+        sendCommand("pauseSession", sessionId);
+    }
+
+    /**
+     * Continues a paused session.
+     */
+    public void resumeSession(int sessionId) {
+        sendCommand("resumeSession", sessionId);
+    }
+
+    /**
+     * Lets a paused session handle one event.
+     */
+    public void stepSession(int sessionId) {
+        sendCommand("stepSession", sessionId);
+    }
+
+    /**
+     * Evaluates an expression in the datamodel of a session.
+     *
+     * @param resultListener Gets the result as JSON or the text of the error.
+     */
+    public void evaluate(int sessionId, String expression, Consumer<String> resultListener) {
+        ObjectNode request = createRequest("evaluate");
+        request.put("session", sessionId);
+        request.put("expression", expression);
+        checkReady();
+        evaluations.put(send(request), resultListener);
+    }
+
+    private void sendCommand(String name, int sessionId) {
+        ObjectNode request = createRequest(name);
         request.put("session", sessionId);
         sendCommand(request);
     }
 
     private void sendCommand(ObjectNode request) {
+        checkReady();
+        commandIds.add(send(request));
+    }
+
+    private void checkReady() {
         if (!ready) {
             throw new IllegalStateException("The sessions are not known yet");
         }
-        commandIds.add(send(request));
     }
 
     /**
@@ -166,9 +211,12 @@ public final class TraceProtocol {
             }
             case "model" -> store.setModel(message.path("session").asInt(), message.path("model"));
             case "traces" -> handleTraces(message);
+            case "result" -> endEvaluation(id, message.path("value").toString());
             case "error" -> {
                 // Models are possibly not available anymore, all others are needed.
-                if (commandIds.remove(id)) {
+                if (evaluations.containsKey(id)) {
+                    endEvaluation(id, message.path("message").asText().trim());
+                } else if (commandIds.remove(id)) {
                     errorListener.accept(message.path("message").asText());
                 } else if (id == -1 || id == loginId || id == snapshotId || id == subscribeId) {
                     throw new ProtocolException(message.path("message").asText());
@@ -177,6 +225,13 @@ public final class TraceProtocol {
             default -> {
                 // Something new, not needed.
             }
+        }
+    }
+
+    private void endEvaluation(long id, String result) {
+        Consumer<String> listener = evaluations.remove(id);
+        if (listener != null) {
+            listener.accept(result);
         }
     }
 

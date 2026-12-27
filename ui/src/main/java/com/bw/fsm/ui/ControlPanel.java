@@ -7,13 +7,17 @@ import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import java.awt.*;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
- * Sends events to a session and cancels it.
+ * Controls a session: Sends events, evaluates expressions, pauses and cancels it.
  */
 class ControlPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
+
+    private static final String PAUSE = "Pause";
+    private static final String RESUME = "Resume";
 
     /**
      * Executes the commands of the user. Exceptions are shown as error.
@@ -25,6 +29,20 @@ class ControlPanel extends JPanel {
         void sendEvent(TraceSession session, String event, String data);
 
         void cancelSession(TraceSession session);
+
+        void pauseSession(TraceSession session);
+
+        void resumeSession(TraceSession session);
+
+        /**
+         * Lets a paused session handle one event.
+         */
+        void stepSession(TraceSession session);
+
+        /**
+         * @param resultListener Gets the result or the error as text.
+         */
+        void evaluate(TraceSession session, String expression, Consumer<String> resultListener);
     }
 
     private final transient Listener listener;
@@ -32,6 +50,11 @@ class ControlPanel extends JPanel {
     private final JTextField data = new JTextField(16);
     private final JButton send = new JButton("Send");
     private final JButton cancel = new JButton("Cancel Session");
+    private final JButton pause = new JButton(PAUSE);
+    private final JButton step = new JButton("Step");
+    private final JTextField expression = new JTextField(16);
+    private final JButton evaluate = new JButton("Evaluate");
+    private final JTextField result = new JTextField();
     private final JLabel error = new JLabel(" ");
     private transient TraceSession session;
     private transient List<String> shownEvents = List.of();
@@ -44,6 +67,14 @@ class ControlPanel extends JPanel {
         event.setPrototypeDisplayValue("some.long.event.name");
         event.setToolTipText("The list contains the events that are expected by the active states");
         data.setToolTipText("Content of _event.data as JSON, e.g. {\"x\": 1}. Can be empty");
+        pause.setToolTipText("A session is paused after the current event. It continues if this program ends");
+        step.setToolTipText("Handles one event. If there is none, the next one that arrives");
+        expression.setToolTipText("Evaluated in the datamodel of the session, can also change data");
+        result.setEditable(false);
+        // The buttons shall not move if the text changes.
+        Dimension size = pause.getPreferredSize();
+        size.width = Math.max(size.width, new JButton(RESUME).getPreferredSize().width);
+        pause.setPreferredSize(size);
         error.setForeground(Color.RED);
         error.setBorder(BorderFactory.createEmptyBorder(0, 5, 3, 5));
 
@@ -58,8 +89,31 @@ class ControlPanel extends JPanel {
         controls.add(dataLabel);
         controls.add(data);
         controls.add(send);
-        controls.add(cancel);
-        add(BorderLayout.CENTER, controls);
+
+        JPanel sessionControls = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 5));
+        sessionControls.add(pause);
+        sessionControls.add(step);
+        sessionControls.add(cancel);
+
+        JLabel expressionLabel = new JLabel("Expression");
+        expressionLabel.setLabelFor(expression);
+        JPanel input = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 5));
+        input.add(expressionLabel);
+        input.add(expression);
+        input.add(evaluate);
+        JPanel evaluation = new JPanel(new GridBagLayout());
+        evaluation.add(input);
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.weightx = 1;
+        gc.fill = GridBagConstraints.HORIZONTAL;
+        evaluation.add(result, gc);
+        evaluation.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 5));
+
+        add(BorderLayout.NORTH, sessionControls);
+        JPanel center = new JPanel(new BorderLayout());
+        center.add(BorderLayout.NORTH, controls);
+        center.add(BorderLayout.SOUTH, evaluation);
+        add(BorderLayout.CENTER, center);
         add(BorderLayout.SOUTH, error);
 
         event.addPopupMenuListener(new PopupMenuListener() {
@@ -82,6 +136,16 @@ class ControlPanel extends JPanel {
         send.addActionListener(e -> sendEvent());
         data.addActionListener(e -> sendEvent());
         cancel.addActionListener(e -> cancelSession());
+        pause.addActionListener(e -> execute(() -> {
+            if (session.getPhase() == TraceSession.Phase.PAUSED) {
+                listener.resumeSession(session);
+            } else {
+                listener.pauseSession(session);
+            }
+        }));
+        step.addActionListener(e -> execute(() -> listener.stepSession(session)));
+        evaluate.addActionListener(e -> evaluate());
+        expression.addActionListener(e -> evaluate());
         setSession(null);
     }
 
@@ -92,13 +156,20 @@ class ControlPanel extends JPanel {
      */
     void setSession(TraceSession newSession) {
         if (session != newSession) {
+            boolean isOther = session == null || newSession == null || session.getId() != newSession.getId();
             session = newSession;
-            showError(" ");
+            if (isOther) {
+                showError(" ");
+                result.setText("");
+            }
         }
-        boolean enabled = session != null && session.getPhase() == TraceSession.Phase.RUNNING;
-        for (JComponent component : new JComponent[]{event, data, send, cancel}) {
+        boolean enabled = session != null && !session.getPhase().hasEnded();
+        for (JComponent component : new JComponent[]{event, data, send, cancel, pause, expression, evaluate}) {
             component.setEnabled(enabled);
         }
+        boolean paused = session != null && session.getPhase() == TraceSession.Phase.PAUSED;
+        step.setEnabled(paused);
+        pause.setText(paused ? RESUME : PAUSE);
         updateEvents();
     }
 
@@ -126,6 +197,21 @@ class ControlPanel extends JPanel {
             showError("Enter the name of an event");
         } else {
             execute(() -> listener.sendEvent(session, name, data.getText()));
+        }
+    }
+
+    private void evaluate() {
+        String text = expression.getText();
+        if (session != null && !text.isBlank()) {
+            int id = session.getId();
+            result.setText("");
+            execute(() -> listener.evaluate(session, text, value -> {
+                // Possibly another session was selected meanwhile.
+                if (session != null && session.getId() == id) {
+                    result.setText(value);
+                    result.setCaretPosition(0);
+                }
+            }));
         }
     }
 

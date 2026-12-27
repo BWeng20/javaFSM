@@ -84,7 +84,8 @@ Remind, that these runtime flags only work, if these features are statically ena
 ### Trace UI
 
 The subproject `javaFSM-traceServerUI` shows the sessions of a running program, their traces and a diagram with the active 
-states. It can also send events to the sessions and cancel them. It is not designed for production, but you can use it as base for own extensions.
+states. It can also send events to the sessions, pause them, execute them step 
+by step, evaluate expressions and cancel them. It is not designed for production, but you can use it as base for own extensions.
 
 It connects to a trace server via WebSocket. Currently only [rFSM](https://github.com/BWeng20/ruFSM) has such a server, 
 the one for javaFSM is still missing. Start a FSM with rFSM and then the UI: 

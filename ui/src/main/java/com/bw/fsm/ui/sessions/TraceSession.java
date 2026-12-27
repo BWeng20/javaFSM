@@ -18,11 +18,20 @@ import java.util.Set;
 public final class TraceSession {
 
     public enum Phase {
-        RUNNING, ENDED,
+        RUNNING,
+        /**
+         * Handles events only step by step.
+         */
+        PAUSED,
+        ENDED,
         /**
          * Aborted by an internal error.
          */
-        FAILED
+        FAILED;
+
+        public boolean hasEnded() {
+            return this == ENDED || this == FAILED;
+        }
     }
 
     /**

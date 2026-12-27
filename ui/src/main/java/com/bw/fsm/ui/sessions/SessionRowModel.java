@@ -23,6 +23,7 @@ public class SessionRowModel implements RowModel {
             return switch (column) {
                 case COLUMN_PHASE -> switch (session.getPhase()) {
                     case RUNNING -> "Running";
+                    case PAUSED -> "Paused";
                     case ENDED -> "Ended";
                     case FAILED -> "Failed";
                 };

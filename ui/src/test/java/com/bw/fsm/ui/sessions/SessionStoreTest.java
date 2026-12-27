@@ -90,6 +90,7 @@ public class SessionStoreTest {
         String taken = "{'session':1,'type':'transitionTaken','source':'%s','index':0,'targets':[]}";
         store.addTraces(json("[" + taken.formatted("a") + "," + taken.formatted("b") + "]"));
         assertEquals(List.copyOf(store.getSession(1).getLastTransitions()), List.of("a[0]", "b[0]"));
+        assertEquals(store.getSession(1).getTraces().get(0).text(), "Transition a");
         store.addTraces(json("[{'session':1,'type':'externalEventReceived','event':{'name':'e'}},"
                 + taken.formatted("c") + "]"));
         assertEquals(List.copyOf(store.getSession(1).getLastTransitions()), List.of("c[0]"));
@@ -115,6 +116,17 @@ public class SessionStoreTest {
         assertNull(store.getSession(2));
         assertEquals(store.getSessions().size(), SessionStore.MAX_ENDED_SESSIONS + 1);
         assertEquals(calls.stream().filter(call -> call.startsWith("removed")).toList(), List.of("removed #2"));
+    }
+
+    @Test
+    public void pausedSessionHasNotEnded() throws JsonProcessingException {
+        store.replaceSessions(json("[{'session':1,'name':'main','phase':'paused','activeStates':[]}]"));
+        TraceSession session = store.getSession(1);
+        assertEquals(session.getPhase(), TraceSession.Phase.PAUSED);
+        store.addTraces(json("[{'session':1,'type':'sessionResumed'}]"));
+        assertEquals(session.getPhase(), TraceSession.Phase.RUNNING);
+        store.addTraces(json("[{'session':1,'type':'sessionPaused'},{'session':1,'type':'sessionEnded'}]"));
+        assertEquals(session.getPhase(), TraceSession.Phase.ENDED);
     }
 
     @Test
