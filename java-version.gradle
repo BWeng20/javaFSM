@@ -1,0 +1,17 @@
+/**
+ * Defines the Java version for all projects, independent of the Java version that starts Gradle.
+ * The version for Gradle itself is defined in "gradle/gradle-daemon-jvm.properties".
+ */
+
+// Used to compile, to test and to run.
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+// The oldest version that can execute the result.
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}

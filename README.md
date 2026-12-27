@@ -62,6 +62,9 @@ Build them via their gradle tasks - the tasks also support creating distribution
 | javaFSM-test          | A build to execute the W3C Test suit.                                                                    |
 | javaFSM-traceServerUI | A UI to monitor and control running FSMs, see [Trace UI](#trace-ui).                                     |
 
+The build needs a JDK 25. Gradle finds it by itself if it is installed in one of the usual places, `JAVA_HOME` can point to 
+any other JDK from 17 on. The result runs with Java 17 or newer. Both versions are defined in [java-version.gradle](java-version.gradle), 
+the one for Gradle itself in [gradle-daemon-jvm.properties](gradle/gradle-daemon-jvm.properties).
 
 ## About SCXML files
 

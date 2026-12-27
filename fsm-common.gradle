@@ -23,6 +23,7 @@ println "maven: $project.group : $project.version"
 
 project.ext.'configureGenDir' = layout.buildDirectory.dir('generated/sources/configuration').get()
 apply plugin: 'java'
+apply from: rootProject.file('java-version.gradle')
 
 // Create the StaticOptions that contains boolean flags to control compile-time features.
 tasks.register('generateStaticOptions', Copy) {
