@@ -60,7 +60,7 @@ Build them via their gradle tasks - the tasks also support creating distribution
 | javaFSM-minimal       | A minimal build without ECMA support and without traceing.                                               |
 | javaFSM-trace         | A build with full tracing enabled.                                                                       |
 | javaFSM-test          | A build to execute the W3C Test suit.                                                                    |
-| javaFSM-traceServerUI | A UI to monitor running FSMs, see [Trace UI](#trace-ui).                                                 |
+| javaFSM-traceServerUI | A UI to monitor and control running FSMs, see [Trace UI](#trace-ui).                                     |
 
 
 ## About SCXML files
@@ -84,7 +84,7 @@ Remind, that these runtime flags only work, if these features are statically ena
 ### Trace UI
 
 The subproject `javaFSM-traceServerUI` shows the sessions of a running program, their traces and a diagram with the active 
-states. It is not designed for production, but you can use it as base for own extensions.
+states. It can also send events to the sessions and cancel them. It is not designed for production, but you can use it as base for own extensions.
 
 It connects to a trace server via WebSocket. Currently only [rFSM](https://github.com/BWeng20/ruFSM) has such a server, 
 the one for javaFSM is still missing. Start a FSM with rFSM and then the UI: 

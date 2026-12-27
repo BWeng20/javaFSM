@@ -2,6 +2,7 @@ package com.bw.fsm.ui.client;
 
 import com.bw.fsm.ui.sessions.SessionStore;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -30,10 +31,13 @@ public final class TraceProtocol {
         }
     }
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new ObjectMapper()
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private final SessionStore store;
     private final String token;
     private final Consumer<String> sender;
+    private final Consumer<String> errorListener;
+    private final Set<Long> commandIds = new HashSet<>();
     private final Set<Integer> requestedModels = new HashSet<>();
 
     private long lastRequestId;
@@ -47,16 +51,19 @@ public final class TraceProtocol {
     private long sequence = -1;
     private long snapshotSequence;
     private String program = "";
+    private boolean ready;
 
     /**
-     * @param store  Is updated by the messages.
-     * @param token  Used if the server needs a login, can be empty.
-     * @param sender Sends a message to the server.
+     * @param store         Is updated by the messages.
+     * @param token         Used if the server needs a login, can be empty.
+     * @param sender        Sends a message to the server.
+     * @param errorListener Gets the reason if an event can't be sent or if a session can't be cancelled.
      */
-    public TraceProtocol(SessionStore store, String token, Consumer<String> sender) {
+    public TraceProtocol(SessionStore store, String token, Consumer<String> sender, Consumer<String> errorListener) {
         this.store = store;
         this.token = token;
         this.sender = sender;
+        this.errorListener = errorListener;
     }
 
     /**
@@ -64,6 +71,50 @@ public final class TraceProtocol {
      */
     public String getProgram() {
         return program;
+    }
+
+    /**
+     * Checks if the sessions of this server are known. Before that, the store possibly contains sessions of another
+     * server.
+     */
+    public boolean isReady() {
+        return ready;
+    }
+
+    /**
+     * Sends an event to a session.
+     *
+     * @param data JSON or an empty text for none.
+     * @throws IllegalArgumentException If the data is no valid JSON.
+     */
+    public void sendEvent(int sessionId, String event, String data) {
+        ObjectNode request = createRequest("sendEvent");
+        request.put("session", sessionId);
+        request.put("event", event);
+        if (!data.isBlank()) {
+            try {
+                request.set("data", mapper.readTree(data));
+            } catch (JsonProcessingException e) {
+                throw new IllegalArgumentException("The data is no valid JSON: " + e.getOriginalMessage(), e);
+            }
+        }
+        sendCommand(request);
+    }
+
+    /**
+     * Cancels a session and all sessions that were invoked by it.
+     */
+    public void cancelSession(int sessionId) {
+        ObjectNode request = createRequest("cancelSession");
+        request.put("session", sessionId);
+        sendCommand(request);
+    }
+
+    private void sendCommand(ObjectNode request) {
+        if (!ready) {
+            throw new IllegalStateException("The sessions are not known yet");
+        }
+        commandIds.add(send(request));
     }
 
     /**
@@ -98,6 +149,8 @@ public final class TraceProtocol {
                 } else if (id == subscribeId) {
                     // All traces before this message belong to an older subscription.
                     sequence = snapshotSequence;
+                } else {
+                    commandIds.remove(id);
                 }
             }
             case "snapshot" -> {
@@ -107,6 +160,7 @@ public final class TraceProtocol {
                     request.put("after", snapshotSequence);
                     subscribeId = send(request);
                     requestedModels.clear();
+                    ready = true;
                     store.replaceSessions(message.path("sessions"));
                 }
             }
@@ -114,7 +168,9 @@ public final class TraceProtocol {
             case "traces" -> handleTraces(message);
             case "error" -> {
                 // Models are possibly not available anymore, all others are needed.
-                if (id == -1 || id == loginId || id == snapshotId || id == subscribeId) {
+                if (commandIds.remove(id)) {
+                    errorListener.accept(message.path("message").asText());
+                } else if (id == -1 || id == loginId || id == snapshotId || id == subscribeId) {
                     throw new ProtocolException(message.path("message").asText());
                 }
             }

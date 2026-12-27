@@ -118,6 +118,19 @@ public class SessionStoreTest {
     }
 
     @Test
+    public void expectedEventsDependOnTheActiveStates() throws JsonProcessingException {
+        replaceSessions();
+        TraceSession session = store.getSession(1);
+        assertEquals(session.getExpectedEvents(), List.of());
+        store.setModel(1, json("""
+                {'name':'main','states':[
+                  {'name':'on','kind':'state','transitions':[{'events':['off','next','error.x','done.state.on']}],
+                   'states':[{'name':'red','kind':'state','transitions':[{'events':['next','*','a.b']}]},
+                             {'name':'green','kind':'state','transitions':[{'events':['other']}]}]}]}"""));
+        assertEquals(session.getExpectedEvents(), List.of("next", "a.b", "off"));
+    }
+
+    @Test
     public void modelIsConvertedToChart() throws JsonProcessingException {
         replaceSessions();
         store.setModel(1, json("""

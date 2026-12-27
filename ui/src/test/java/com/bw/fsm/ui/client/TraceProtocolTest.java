@@ -35,6 +35,7 @@ public class TraceProtocolTest {
     }
 
     private final List<String> sent = new ArrayList<>();
+    private final List<String> errors = new ArrayList<>();
     private SessionStore store;
     private TraceProtocol protocol;
 
@@ -45,8 +46,9 @@ public class TraceProtocolTest {
 
     private void createProtocol(String token) {
         sent.clear();
+        errors.clear();
         store = new SessionStore(new NoListener());
-        protocol = new TraceProtocol(store, token, message -> sent.add(message.replace('"', '\'')));
+        protocol = new TraceProtocol(store, token, message -> sent.add(message.replace('"', '\'')), errors::add);
     }
 
     private void handle(String message) throws TraceProtocol.ProtocolException {
@@ -120,6 +122,32 @@ public class TraceProtocolTest {
         assertNotNull(store.getSession(1).getChart());
         // The session is already removed in the server.
         handle("{'type':'error','id':3,'message':'Unknown session'}");
+    }
+
+    @Test
+    public void commandsAreSent() throws TraceProtocol.ProtocolException {
+        hello(false);
+        // The sessions of this server are still unknown.
+        expectThrows(IllegalStateException.class, () -> protocol.cancelSession(1));
+        createProtocol("");
+        hello(false);
+        snapshot(1, 0, "s1");
+        assertTrue(protocol.isReady());
+        handle("{'type':'ok','id':2}");
+        protocol.sendEvent(1, "e", " ");
+        protocol.sendEvent(1, "e", "{\"x\": [1, null]}");
+        protocol.cancelSession(1);
+        assertEquals(sent.subList(2, sent.size()), List.of("{'id':3,'request':'sendEvent','session':1,'event':'e'}",
+                "{'id':4,'request':'sendEvent','session':1,'event':'e','data':{'x':[1,null]}}",
+                "{'id':5,'request':'cancelSession','session':1}"));
+        for (String data : List.of("{", "x", "1 2", "{} }")) {
+            expectThrows(IllegalArgumentException.class, () -> protocol.sendEvent(1, "e", data));
+        }
+        assertEquals(sent.size(), 5);
+        handle("{'type':'ok','id':3}");
+        assertEquals(errors, List.of());
+        handle("{'type':'error','id':5,'message':'Session 1 has already ended'}");
+        assertEquals(errors, List.of("Session 1 has already ended"));
     }
 
     @Test

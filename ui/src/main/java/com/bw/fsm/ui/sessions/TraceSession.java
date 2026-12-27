@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -38,6 +39,7 @@ public final class TraceSession {
     private Phase phase = Phase.RUNNING;
     private boolean inTransitions;
     private StateChart chart;
+    private Map<String, List<String>> eventsByState = Map.of();
 
     /**
      * @param parentId Id of the session that invoked this one or null.
@@ -125,8 +127,22 @@ public final class TraceSession {
         return chart;
     }
 
-    void setChart(StateChart chart) {
+    /**
+     * @param eventsByState The names of the events that are used by the transitions of each state.
+     */
+    void setChart(StateChart chart, Map<String, List<String>> eventsByState) {
         this.chart = chart;
+        this.eventsByState = eventsByState;
+    }
+
+    /**
+     * Gets the events that are used by the transitions of the active states. The innermost states are first.
+     */
+    public List<String> getExpectedEvents() {
+        List<String> states = new ArrayList<>(activeStates);
+        Collections.reverse(states);
+        return states.stream().flatMap(state -> eventsByState.getOrDefault(state, List.of()).stream()).distinct()
+                .toList();
     }
 
     @Override

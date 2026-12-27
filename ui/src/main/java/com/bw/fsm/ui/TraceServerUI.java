@@ -18,9 +18,10 @@ import javax.swing.*;
 import java.awt.*;
 import java.net.URI;
 import java.util.Collection;
+import java.util.List;
 
 /**
- * A basic UI to monitor FSMs. Connects to the trace server of a running program.
+ * A basic UI to monitor and control FSMs. Connects to the trace server of a running program.
  */
 public class TraceServerUI extends JPanel {
 
@@ -34,6 +35,7 @@ public class TraceServerUI extends JPanel {
     private final ChartPanel chartPanel;
     private final JTable traceTable;
     private final TraceTableModel traceModel;
+    private final ControlPanel controlPanel;
 
     private final transient SessionStore store = new SessionStore(new StoreListener());
     private transient StateChart shownChart;
@@ -76,7 +78,11 @@ public class TraceServerUI extends JPanel {
                 new JScrollPane(traceTable));
         left.setResizeWeight(0.4);
         left.setPreferredSize(new Dimension(420, 600));
-        JSplitPane center = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, chartPanel.createScrollPane());
+        controlPanel = new ControlPanel(new ControlListener());
+        JPanel right = new JPanel(new BorderLayout());
+        right.add(BorderLayout.CENTER, chartPanel.createScrollPane());
+        right.add(BorderLayout.SOUTH, controlPanel);
+        JSplitPane center = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
         center.setPreferredSize(new Dimension(1100, 700));
 
         JPanel status = new JPanel(new BorderLayout());
@@ -127,7 +133,9 @@ public class TraceServerUI extends JPanel {
         setStatus(Color.ORANGE, "Connecting to " + uri);
         setConnected(true);
         connection = new TraceConnection(uri, SwingUtilities::invokeLater, new ConnectionListener());
-        protocol = new TraceProtocol(store, new String(token.getPassword()), connection::send);
+        protocol = new TraceProtocol(store, new String(token.getPassword()), connection::send,
+                controlPanel::showError);
+        showSelected();
     }
 
     private void setDisconnected(String message) {
@@ -135,6 +143,7 @@ public class TraceServerUI extends JPanel {
         protocol = null;
         setConnected(false);
         setStatus(Color.RED, message);
+        showSelected();
     }
 
     private void setConnected(boolean connected) {
@@ -153,6 +162,7 @@ public class TraceServerUI extends JPanel {
         if (session != null && session.getChart() == null && protocol != null) {
             protocol.requestModel(session.getId());
         }
+        controlPanel.setSession(protocol != null && protocol.isReady() ? session : null);
         StateChart chart = session == null ? null : session.getChart();
         if (chart != shownChart) {
             shownChart = chart;
@@ -165,10 +175,22 @@ public class TraceServerUI extends JPanel {
         // Follow the traces, except if the user looks at older ones.
         Rectangle visible = traceTable.getVisibleRect();
         boolean atEnd = visible.y + visible.height >= traceTable.getHeight() - traceTable.getRowHeight();
-        traceModel.setTraces(session == null ? java.util.List.of() : session.getTraces());
+        traceModel.setTraces(session == null ? List.of() : session.getTraces());
         if (atEnd) {
             SwingUtilities.invokeLater(() ->
                     traceTable.scrollRectToVisible(traceTable.getCellRect(traceTable.getRowCount() - 1, 0, true)));
+        }
+    }
+
+    private final class ControlListener implements ControlPanel.Listener {
+        @Override
+        public void sendEvent(TraceSession session, String event, String data) {
+            protocol.sendEvent(session.getId(), event, data);
+        }
+
+        @Override
+        public void cancelSession(TraceSession session) {
+            protocol.cancelSession(session.getId());
         }
     }
 

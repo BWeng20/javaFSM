@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -178,12 +179,14 @@ public final class SessionStore {
         TraceSession session = sessions.get(sessionId);
         if (session != null) {
             List<ChartTransition> transitions = new ArrayList<>();
-            session.setChart(new StateChart(toStates(model, transitions), transitions));
+            Map<String, List<String>> events = new HashMap<>();
+            session.setChart(new StateChart(toStates(model, transitions, events), transitions), events);
             listener.sessionsChanged(List.of(session));
         }
     }
 
-    private static List<ChartState> toStates(JsonNode parent, List<ChartTransition> transitions) {
+    private static List<ChartState> toStates(JsonNode parent, List<ChartTransition> transitions,
+                                             Map<String, List<String>> events) {
         List<ChartState> states = new ArrayList<>();
         for (JsonNode node : parent.path("states")) {
             String name = node.path("name").asText();
@@ -196,11 +199,16 @@ public final class SessionStore {
             int index = 0;
             for (JsonNode transition : node.path("transitions")) {
                 String id = getTransitionId(name, index++);
+                for (String event : toList(transition.path("events"))) {
+                    if (isSentByUser(event)) {
+                        events.computeIfAbsent(name, key -> new ArrayList<>()).add(event);
+                    }
+                }
                 for (String target : toList(transition.path("targets"))) {
                     transitions.add(new ChartTransition(id, name, target));
                 }
             }
-            states.add(new ChartState(name, name, kind, toStates(node, transitions)));
+            states.add(new ChartState(name, name, kind, toStates(node, transitions, events)));
         }
         // The layout expects the initial state as first one.
         List<String> initial = toList(parent.path("initial"));
@@ -214,6 +222,14 @@ public final class SessionStore {
             }
         }
         return states;
+    }
+
+    /**
+     * Excludes wildcards and the events that are created by the FSM itself.
+     */
+    private static boolean isSentByUser(String event) {
+        return !event.contains("*") && !event.startsWith("done.") && !event.equals("error")
+                && !event.startsWith("error.");
     }
 
     private static String getTransitionId(String source, int index) {
