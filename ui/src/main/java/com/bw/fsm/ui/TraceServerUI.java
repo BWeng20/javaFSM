@@ -1,126 +1,247 @@
 package com.bw.fsm.ui;
 
-import com.bw.fsm.ui.sessions.SessionRowModel;
+import com.bw.fsm.ui.client.TraceConnection;
+import com.bw.fsm.ui.client.TraceProtocol;
+import com.bw.fsm.ui.sessions.SessionStore;
+import com.bw.fsm.ui.sessions.SessionTree;
+import com.bw.fsm.ui.sessions.TraceSession;
+import com.bw.fsm.ui.sessions.TraceTableModel;
+import com.bw.jStateLayout.swing.ChartColors;
+import com.bw.jStateLayout.swing.ChartPanel;
+import com.bw.jStateLayout.swing.StateChart;
+import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.fonts.roboto.FlatRobotoFont;
 import com.formdev.flatlaf.util.SystemInfo;
 
 import javax.swing.*;
-import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
 import java.awt.*;
-import org.netbeans.swing.outline.*;
+import java.net.URI;
+import java.util.Collection;
 
 /**
- * A basic UI to run a Remote Trace Server to monitor and control the FSM runtime.
+ * A basic UI to monitor FSMs. Connects to the trace server of a running program.
  */
 public class TraceServerUI extends JPanel {
 
+    private static final String DEFAULT_ADDRESS = "127.0.0.1:4711";
+
     private final JLabel connectionStatusLabel;
     private final JTextField address;
+    private final JPasswordField token;
     private final JButton startStop;
-    private final Outline events;
+    private final SessionTree sessionTree;
+    private final ChartPanel chartPanel;
+    private final JTable traceTable;
+    private final TraceTableModel traceModel;
 
-    private RowModel rowModel;
-
-
-    private boolean running = false;
+    private final transient SessionStore store = new SessionStore(new StoreListener());
+    private transient StateChart shownChart;
+    private transient TraceConnection connection;
+    private transient TraceProtocol protocol;
 
     public TraceServerUI() {
-        super(new BorderLayout(5,5));
+        super(new BorderLayout(5, 5));
 
         connectionStatusLabel = new JLabel(IconTool.getIcon("connection"));
-        startStop = new JButton("Start");
+        address = new JTextField(DEFAULT_ADDRESS, 24);
+        token = new JPasswordField(12);
+        startStop = new JButton("Connect");
+        startStop.addActionListener(e -> toggle());
+        address.addActionListener(e -> toggle());
+        token.addActionListener(e -> toggle());
 
-        JPanel controls = new JPanel(new GridBagLayout());
-
-        GridBagConstraints gc = new GridBagConstraints();
-        gc.weighty = 0;
-        gc.weightx = 0;
-        gc.gridx = 0;
-        gc.gridy = 0;
-        gc.fill = GridBagConstraints.NONE;
-        gc.insets = new Insets( 0, 5, 5, 5 );
-
-        address = new JTextField(30);
-        JLabel addressLabel =  new JLabel("Address" );
+        JLabel addressLabel = new JLabel("Address");
         addressLabel.setLabelFor(address);
-        controls.add(addressLabel, gc);
-        gc.gridx ++;
-        gc.weightx = 1;
-        gc.fill = GridBagConstraints.HORIZONTAL;
-        controls.add(address, gc);
+        JLabel tokenLabel = new JLabel("Token");
+        tokenLabel.setLabelFor(token);
+        token.setToolTipText("Only needed if the server was started with a token");
 
-        startStop.addActionListener(e -> {
-            if ( running )
-                stop();
-            else
-                start();
-        });
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 5));
+        controls.add(addressLabel);
+        controls.add(address);
+        controls.add(tokenLabel);
+        controls.add(token);
+        controls.add(startStop);
 
-        gc.gridx = 0;
-        gc.gridy ++;
-        gc.weightx = 0;
-        gc.gridwidth = 2;
-        gc.fill = GridBagConstraints.NONE;
-        controls.add( startStop, gc );
+        sessionTree = new SessionTree(session -> showSelected());
+        chartPanel = new ChartPanel();
+        chartPanel.setColors(FlatLaf.isLafDark() ? ChartColors.DARK : ChartColors.LIGHT);
+        traceModel = new TraceTableModel();
+        traceTable = new JTable(traceModel);
+        traceTable.getColumnModel().getColumn(0).setMinWidth(100);
+        traceTable.getColumnModel().getColumn(0).setMaxWidth(140);
 
-        gc.weightx = 1;
-        gc.weighty = 1;
-        gc.gridy ++;
-        gc.fill = GridBagConstraints.BOTH;
-
-        DefaultTreeModel model = new DefaultTreeModel(new DefaultMutableTreeNode());
-        rowModel = new SessionRowModel();
-
-        OutlineModel outlineModel = DefaultOutlineModel.createOutlineModel(model, rowModel);
-        events = new Outline(outlineModel);
-        controls.add( new JScrollPane(events), gc );
+        JSplitPane left = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(sessionTree),
+                new JScrollPane(traceTable));
+        left.setResizeWeight(0.4);
+        left.setPreferredSize(new Dimension(420, 600));
+        JSplitPane center = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, chartPanel.createScrollPane());
+        center.setPreferredSize(new Dimension(1100, 700));
 
         JPanel status = new JPanel(new BorderLayout());
-        status.setBorder( BorderFactory.createEmptyBorder(3,5,3, 5));
+        status.setBorder(BorderFactory.createEmptyBorder(3, 5, 3, 5));
+        status.add(BorderLayout.LINE_START, connectionStatusLabel);
 
-        connectionStatusLabel.setForeground(Color.RED);
-
-        status.add( BorderLayout.LINE_START, connectionStatusLabel);
-
-
-        add( BorderLayout.CENTER, controls);
-        add( BorderLayout.SOUTH, status);
+        add(BorderLayout.NORTH, controls);
+        add(BorderLayout.CENTER, center);
+        add(BorderLayout.SOUTH, status);
+        setStatus(Color.RED, "Not connected");
     }
 
+    private void toggle() {
+        if (connection == null) {
+            start();
+        } else {
+            stop();
+        }
+    }
+
+    /**
+     * Connects to the specified server.
+     */
+    public void connect(String serverAddress) {
+        stop();
+        address.setText(serverAddress);
+        start();
+    }
+
+    /**
+     * Closes the connection. The last status of the sessions is still shown.
+     */
     protected void stop() {
-        running = false;
-        connectionStatusLabel.setForeground(Color.RED);
-        address.setEditable(true);
+        if (connection != null) {
+            connection.close();
+            setDisconnected("Not connected");
+        }
     }
 
     protected void start() {
-        running = true;
-        connectionStatusLabel.setForeground(Color.GREEN);
-        address.setEditable(false);
+        URI uri;
+        try {
+            uri = TraceConnection.toUri(address.getText());
+        } catch (IllegalArgumentException e) {
+            setStatus(Color.RED, "Illegal address. " + e.getMessage());
+            return;
+        }
+        setStatus(Color.ORANGE, "Connecting to " + uri);
+        setConnected(true);
+        connection = new TraceConnection(uri, SwingUtilities::invokeLater, new ConnectionListener());
+        protocol = new TraceProtocol(store, new String(token.getPassword()), connection::send);
     }
 
+    private void setDisconnected(String message) {
+        connection = null;
+        protocol = null;
+        setConnected(false);
+        setStatus(Color.RED, message);
+    }
 
+    private void setConnected(boolean connected) {
+        address.setEditable(!connected);
+        token.setEditable(!connected);
+        startStop.setText(connected ? "Disconnect" : "Connect");
+    }
 
-    public static void main(String[] args) {
+    private void setStatus(Color color, String message) {
+        connectionStatusLabel.setForeground(color);
+        connectionStatusLabel.setText(message);
+    }
 
-        FlatRobotoFont.installLazy();
-        if (SystemInfo.isLinux) {
-            JFrame.setDefaultLookAndFeelDecorated(true);
-            JDialog.setDefaultLookAndFeelDecorated(true);
+    private void showSelected() {
+        TraceSession session = sessionTree.getSelected();
+        if (session != null && session.getChart() == null && protocol != null) {
+            protocol.requestModel(session.getId());
+        }
+        StateChart chart = session == null ? null : session.getChart();
+        if (chart != shownChart) {
+            shownChart = chart;
+            chartPanel.setChart(chart);
+        }
+        if (chart != null) {
+            chartPanel.setActive(session.getActiveStates(), session.getLastTransitions());
         }
 
-        com.formdev.flatlaf.FlatDarkLaf.setup();
-
-        JFrame frame = new JFrame("FSM Trace Server");
-
-        TraceServerUI panel = new TraceServerUI();
-        frame.setContentPane( panel );
-
-        frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        frame.pack();
-        frame.setLocationByPlatform(true);
-        frame.setVisible(true);
+        // Follow the traces, except if the user looks at older ones.
+        Rectangle visible = traceTable.getVisibleRect();
+        boolean atEnd = visible.y + visible.height >= traceTable.getHeight() - traceTable.getRowHeight();
+        traceModel.setTraces(session == null ? java.util.List.of() : session.getTraces());
+        if (atEnd) {
+            SwingUtilities.invokeLater(() ->
+                    traceTable.scrollRectToVisible(traceTable.getCellRect(traceTable.getRowCount() - 1, 0, true)));
+        }
     }
 
+    private final class ConnectionListener implements TraceConnection.Listener {
+        @Override
+        public void messageReceived(String message) {
+            try {
+                protocol.handle(message);
+                // The model can't be requested before the sessions are known.
+                if (sessionTree.getSelected() != null) {
+                    protocol.requestModel(sessionTree.getSelected().getId());
+                }
+                setStatus(Color.GREEN, "Connected to " + protocol.getProgram());
+            } catch (TraceProtocol.ProtocolException | RuntimeException e) {
+                connection.close();
+                setDisconnected("Disconnected: " + e.getMessage());
+            }
+        }
+
+        @Override
+        public void connectionClosed(String reason) {
+            setDisconnected("Disconnected: " + reason);
+        }
+    }
+
+    private final class StoreListener implements SessionStore.Listener {
+        @Override
+        public void sessionsReplaced() {
+            sessionTree.setSessions(store.getSessions());
+            showSelected();
+        }
+
+        @Override
+        public void sessionAdded(TraceSession session) {
+            sessionTree.addSession(session);
+        }
+
+        @Override
+        public void sessionRemoved(TraceSession session) {
+            sessionTree.removeSession(session);
+        }
+
+        @Override
+        public void sessionsChanged(Collection<TraceSession> sessions) {
+            sessionTree.repaint();
+            if (sessions.contains(sessionTree.getSelected())) {
+                showSelected();
+            }
+        }
+    }
+
+    /**
+     * Starts the UI. If an address is specified as argument, it is connected at once.
+     */
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            FlatRobotoFont.installLazy();
+            if (SystemInfo.isLinux) {
+                JFrame.setDefaultLookAndFeelDecorated(true);
+                JDialog.setDefaultLookAndFeelDecorated(true);
+            }
+            FlatDarkLaf.setup();
+
+            JFrame frame = new JFrame("FSM Trace Client");
+            TraceServerUI panel = new TraceServerUI();
+            frame.setContentPane(panel);
+            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            frame.pack();
+            frame.setLocationByPlatform(true);
+            frame.setVisible(true);
+            if (args.length > 0) {
+                panel.connect(args[0]);
+            }
+        });
+    }
 }

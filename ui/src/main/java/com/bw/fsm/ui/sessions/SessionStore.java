@@ -1,0 +1,228 @@
+package com.bw.fsm.ui.sessions;
+
+import com.bw.jStateLayout.swing.ChartState;
+import com.bw.jStateLayout.swing.ChartTransition;
+import com.bw.jStateLayout.swing.StateChart;
+import com.fasterxml.jackson.databind.JsonNode;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * All known sessions of a trace server. Updated by the messages of the server.<br>
+ * Not thread-safe, the user interface uses it only in the event dispatch thread.
+ */
+public final class SessionStore {
+
+    /**
+     * Number of ended sessions that are kept, same as in the server.
+     */
+    static final int MAX_ENDED_SESSIONS = 100;
+
+    /**
+     * Informed about changes.
+     */
+    public interface Listener {
+        /**
+         * All sessions were replaced.
+         */
+        void sessionsReplaced();
+
+        void sessionAdded(TraceSession session);
+
+        void sessionRemoved(TraceSession session);
+
+        /**
+         * States, traces or the chart of some sessions are changed.
+         */
+        void sessionsChanged(Collection<TraceSession> sessions);
+    }
+
+    private final Map<Integer, TraceSession> sessions = new TreeMap<>();
+    private final Deque<TraceSession> endedSessions = new ArrayDeque<>();
+    private final Listener listener;
+
+    public SessionStore(Listener listener) {
+        this.listener = listener;
+    }
+
+    /**
+     * Gets all sessions, ordered by id. So parents are always before their children.
+     */
+    public Collection<TraceSession> getSessions() {
+        return Collections.unmodifiableCollection(sessions.values());
+    }
+
+    /**
+     * Gets a session or null if it is unknown.
+     */
+    public TraceSession getSession(int id) {
+        return sessions.get(id);
+    }
+
+    /**
+     * Replaces all sessions.
+     *
+     * @param snapshot The sessions as described by the trace protocol.
+     */
+    public void replaceSessions(JsonNode snapshot) {
+        sessions.clear();
+        endedSessions.clear();
+        for (JsonNode node : snapshot) {
+            TraceSession session = createSession(node);
+            session.setPhase(switch (node.path("phase").asText()) {
+                case "ended" -> TraceSession.Phase.ENDED;
+                case "failed" -> TraceSession.Phase.FAILED;
+                default -> TraceSession.Phase.RUNNING;
+            });
+            toList(node.path("activeStates")).forEach(session::enterState);
+            sessions.put(session.getId(), session);
+            if (session.getPhase() != TraceSession.Phase.RUNNING) {
+                endedSessions.add(session);
+            }
+        }
+        listener.sessionsReplaced();
+    }
+
+    private static TraceSession createSession(JsonNode node) {
+        JsonNode parent = node.path("parent");
+        return new TraceSession(node.path("session").asInt(), node.path("name").asText(),
+                parent.isNumber() ? parent.asInt() : null);
+    }
+
+    /**
+     * Updates the sessions.
+     *
+     * @param records The traces as described by the trace protocol.
+     */
+    public void addTraces(JsonNode records) {
+        Map<Integer, TraceSession> changed = new TreeMap<>();
+        for (JsonNode node : records) {
+            int id = node.path("session").asInt();
+            if ("sessionStarted".equals(node.path("type").asText())) {
+                TraceSession session = createSession(node);
+                sessions.put(id, session);
+                listener.sessionAdded(session);
+            }
+            TraceSession session = sessions.get(id);
+            if (session != null) {
+                addTrace(session, node);
+                changed.put(id, session);
+            }
+        }
+        while (endedSessions.size() > MAX_ENDED_SESSIONS) {
+            TraceSession oldest = endedSessions.removeFirst();
+            sessions.remove(oldest.getId());
+            changed.remove(oldest.getId());
+            listener.sessionRemoved(oldest);
+        }
+        if (!changed.isEmpty()) {
+            listener.sessionsChanged(changed.values());
+        }
+    }
+
+    private void addTrace(TraceSession session, JsonNode node) {
+        String type = node.path("type").asText();
+        String state = node.path("state").asText();
+        JsonNode event = node.path("event");
+        if (!type.equals("transitionTaken")) {
+            session.endTransitions();
+        }
+        String text = switch (type) {
+            case "sessionStarted" -> "Session started";
+            case "sessionEnded" -> {
+                boolean failed = node.path("failed").asBoolean();
+                session.setPhase(failed ? TraceSession.Phase.FAILED : TraceSession.Phase.ENDED);
+                endedSessions.add(session);
+                yield failed ? "Session failed" : "Session ended";
+            }
+            case "stateEntered" -> {
+                session.enterState(state);
+                yield "Entered " + state;
+            }
+            case "stateExited" -> {
+                session.exitState(state);
+                yield "Exited " + state;
+            }
+            case "transitionTaken" -> {
+                String source = node.path("source").asText();
+                session.takeTransition(getTransitionId(source, node.path("index").asInt()));
+                yield "Transition " + source + " \u2192 " + String.join(" ", toList(node.path("targets")));
+            }
+            case "internalEventSent" -> "Raised " + toText(event);
+            case "internalEventReceived" -> "Received internal " + toText(event);
+            case "externalEventSent" -> "Sent to #" + node.path("to").asInt() + ": " + toText(event);
+            case "externalEventReceived" -> "Received " + toText(event);
+            default -> type;
+        };
+        session.addTrace(new TraceEntry(node.path("timeMs").asLong(), text));
+    }
+
+    private static String toText(JsonNode event) {
+        JsonNode data = event.path("data");
+        return event.path("name").asText() + (data.isMissingNode() ? "" : " " + data);
+    }
+
+    /**
+     * Sets the chart of a session.
+     *
+     * @param model The FSM as described by the trace protocol.
+     */
+    public void setModel(int sessionId, JsonNode model) {
+        TraceSession session = sessions.get(sessionId);
+        if (session != null) {
+            List<ChartTransition> transitions = new ArrayList<>();
+            session.setChart(new StateChart(toStates(model, transitions), transitions));
+            listener.sessionsChanged(List.of(session));
+        }
+    }
+
+    private static List<ChartState> toStates(JsonNode parent, List<ChartTransition> transitions) {
+        List<ChartState> states = new ArrayList<>();
+        for (JsonNode node : parent.path("states")) {
+            String name = node.path("name").asText();
+            ChartState.Kind kind = switch (node.path("kind").asText()) {
+                case "parallel" -> ChartState.Kind.PARALLEL;
+                case "final" -> ChartState.Kind.FINAL;
+                case "shallowHistory", "deepHistory" -> ChartState.Kind.HISTORY;
+                default -> ChartState.Kind.STATE;
+            };
+            int index = 0;
+            for (JsonNode transition : node.path("transitions")) {
+                String id = getTransitionId(name, index++);
+                for (String target : toList(transition.path("targets"))) {
+                    transitions.add(new ChartTransition(id, name, target));
+                }
+            }
+            states.add(new ChartState(name, name, kind, toStates(node, transitions)));
+        }
+        // The layout expects the initial state as first one.
+        List<String> initial = toList(parent.path("initial"));
+        if (!initial.isEmpty()) {
+            for (ChartState state : states) {
+                if (state.contains(initial.get(0))) {
+                    states.remove(state);
+                    states.add(0, state);
+                    break;
+                }
+            }
+        }
+        return states;
+    }
+
+    private static String getTransitionId(String source, int index) {
+        return source + "[" + index + "]";
+    }
+
+    private static List<String> toList(JsonNode names) {
+        List<String> list = new ArrayList<>();
+        names.forEach(name -> list.add(name.asText()));
+        return list;
+    }
+}

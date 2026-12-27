@@ -60,7 +60,7 @@ Build them via their gradle tasks - the tasks also support creating distribution
 | javaFSM-minimal       | A minimal build without ECMA support and without traceing.                                               |
 | javaFSM-trace         | A build with full tracing enabled.                                                                       |
 | javaFSM-test          | A build to execute the W3C Test suit.                                                                    |
-| javaFSM-traceServerUI | A UI to monitor FSMs. Not finished, the trace server is still missing.                                   |
+| javaFSM-traceServerUI | A UI to monitor running FSMs, see [Trace UI](#trace-ui).                                                 |
 
 
 ## About SCXML files
@@ -81,8 +81,20 @@ The default-tracer simply prints the traced actions.
 The Tracer has different flags to control what is traced, see Enum [TraceMode](src/main/java/com/bw/fsm/tracer/TraceMode.java) for details.<br>
 Remind, that these runtime flags only work, if these features are statically enabled (see above).
 
-For a basic UI for remote-control (not finished), see the subproject `javaFSM-traceServerUI`. 
-The ui project is not designed for production, but you can use is as base for own extensions (with or without some grafical UI).
+### Trace UI
+
+The subproject `javaFSM-traceServerUI` shows the sessions of a running program, their traces and a diagram with the active 
+states. It is not designed for production, but you can use it as base for own extensions.
+
+It connects to a trace server via WebSocket. Currently only [rFSM](https://github.com/BWeng20/ruFSM) has such a server, 
+the one for javaFSM is still missing. Start a FSM with rFSM and then the UI: 
+
+```
+cargo run --features TraceServer --bin fsm -- -trace:port 4711 <scxml-file>
+gradlew :javaFSM-traceServerUI:run --args="127.0.0.1:4711"
+```
+
+To build the UI, the project `jStateLayout` has to be checked out next to this project. All other variants don't need it.
 
 
 ## How To Use

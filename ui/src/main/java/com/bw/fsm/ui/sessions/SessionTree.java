@@ -1,0 +1,116 @@
+package com.bw.fsm.ui.sessions;
+
+import org.netbeans.swing.outline.DefaultOutlineModel;
+import org.netbeans.swing.outline.Outline;
+
+import javax.swing.ListSelectionModel;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.DefaultTreeModel;
+import javax.swing.tree.TreePath;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * Shows sessions, invoked sessions are below their parent.
+ */
+public class SessionTree extends Outline {
+
+    private static final long serialVersionUID = 1L;
+
+    private final transient Map<Integer, DefaultMutableTreeNode> nodes = new HashMap<>();
+    private final DefaultMutableTreeNode root = new DefaultMutableTreeNode();
+    private final DefaultTreeModel treeModel = new DefaultTreeModel(root);
+    private transient TraceSession selected;
+
+    /**
+     * @param selectionListener Gets the selected session or null.
+     */
+    public SessionTree(Consumer<TraceSession> selectionListener) {
+        setModel(DefaultOutlineModel.createOutlineModel(treeModel, new SessionRowModel(), false, "Session"));
+        setRootVisible(false);
+        setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        getSelectionModel().addListSelectionListener(event -> {
+            TraceSession session = findSelected();
+            if (!event.getValueIsAdjusting() && session != selected) {
+                selected = session;
+                selectionListener.accept(session);
+            }
+        });
+    }
+
+    private TraceSession findSelected() {
+        int row = getSelectedRow();
+        return row >= 0 && getValueAt(row, 0) instanceof DefaultMutableTreeNode node
+                && node.getUserObject() instanceof TraceSession session ? session : null;
+    }
+
+    /**
+     * Gets the selected session or null.
+     */
+    public TraceSession getSelected() {
+        return selected;
+    }
+
+    /**
+     * Shows other sessions. The selection is kept if there is still a session with the same id.
+     */
+    public void setSessions(Collection<TraceSession> sessions) {
+        Integer selectedId = selected == null ? null : selected.getId();
+        root.removeAllChildren();
+        nodes.clear();
+        treeModel.nodeStructureChanged(root);
+        sessions.forEach(this::insert);
+        if (selectedId != null && nodes.containsKey(selectedId)) {
+            select(nodes.get(selectedId));
+        } else if (!sessions.isEmpty()) {
+            select((DefaultMutableTreeNode) root.getFirstChild());
+        }
+    }
+
+    /**
+     * Adds a session. It is selected if it is the first one.
+     */
+    public void addSession(TraceSession session) {
+        DefaultMutableTreeNode node = insert(session);
+        if (selected == null) {
+            select(node);
+        }
+    }
+
+    private DefaultMutableTreeNode insert(TraceSession session) {
+        DefaultMutableTreeNode node = new DefaultMutableTreeNode(session);
+        // The parent is possibly already removed.
+        DefaultMutableTreeNode parent = nodes.getOrDefault(session.getParentId(), root);
+        nodes.put(session.getId(), node);
+        treeModel.insertNodeInto(node, parent, parent.getChildCount());
+        expandPath(new TreePath(parent.getPath()));
+        return node;
+    }
+
+    /**
+     * Removes a session. Its children are kept as top-level sessions.
+     */
+    public void removeSession(TraceSession session) {
+        DefaultMutableTreeNode node = nodes.remove(session.getId());
+        if (node != null) {
+            while (node.getChildCount() > 0) {
+                DefaultMutableTreeNode child = (DefaultMutableTreeNode) node.getFirstChild();
+                treeModel.removeNodeFromParent(child);
+                treeModel.insertNodeInto(child, root, root.getChildCount());
+            }
+            treeModel.removeNodeFromParent(node);
+        }
+    }
+
+    private void select(DefaultMutableTreeNode node) {
+        for (int row = 0; row < getRowCount(); row++) {
+            if (getValueAt(row, 0) == node) {
+                setRowSelectionInterval(row, row);
+                scrollRectToVisible(getCellRect(row, 0, true));
+                return;
+            }
+        }
+    }
+}

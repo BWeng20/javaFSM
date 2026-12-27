@@ -1,11 +1,136 @@
 package com.bw.fsm.ui.sessions;
 
+import com.bw.jStateLayout.swing.StateChart;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
 /**
  * A session of a monitored FSM.
- *
- * @param address The address of the trace server.
- * @param id      The session id.
- * @param name    The name of the FSM.
  */
-public record TraceSession(String address, int id, String name) {
+public final class TraceSession {
+
+    public enum Phase {
+        RUNNING, ENDED,
+        /**
+         * Aborted by an internal error.
+         */
+        FAILED
+    }
+
+    /**
+     * Number of traces that are kept for each session.
+     */
+    static final int MAX_TRACES = 1000;
+
+    private final int id;
+    private final String name;
+    private final Integer parentId;
+    private final Set<String> activeStates = new LinkedHashSet<>();
+    private final Set<String> lastTransitions = new LinkedHashSet<>();
+    private final Deque<TraceEntry> traces = new ArrayDeque<>();
+    private Phase phase = Phase.RUNNING;
+    private boolean inTransitions;
+    private StateChart chart;
+
+    /**
+     * @param parentId Id of the session that invoked this one or null.
+     */
+    TraceSession(int id, String name, Integer parentId) {
+        this.id = id;
+        this.name = name;
+        this.parentId = parentId;
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public Integer getParentId() {
+        return parentId;
+    }
+
+    public Phase getPhase() {
+        return phase;
+    }
+
+    void setPhase(Phase phase) {
+        this.phase = phase;
+    }
+
+    /**
+     * Gets the names of the active states in the order they were entered.
+     */
+    public Collection<String> getActiveStates() {
+        return Collections.unmodifiableCollection(activeStates);
+    }
+
+    void enterState(String state) {
+        activeStates.add(state);
+        inTransitions = false;
+    }
+
+    void exitState(String state) {
+        activeStates.remove(state);
+        inTransitions = false;
+    }
+
+    /**
+     * Gets the ids of the transitions that were taken last. In parallel states several transitions are possible.
+     */
+    public Collection<String> getLastTransitions() {
+        return Collections.unmodifiableCollection(lastTransitions);
+    }
+
+    void takeTransition(String transition) {
+        // Transitions that are taken together are traced directly one after the other.
+        if (!inTransitions) {
+            lastTransitions.clear();
+            inTransitions = true;
+        }
+        lastTransitions.add(transition);
+    }
+
+    /**
+     * Has to be called for all traces that are no transitions.
+     */
+    void endTransitions() {
+        inTransitions = false;
+    }
+
+    /**
+     * Gets the last traces, the oldest first.
+     */
+    public List<TraceEntry> getTraces() {
+        return new ArrayList<>(traces);
+    }
+
+    void addTrace(TraceEntry entry) {
+        if (traces.size() == MAX_TRACES) {
+            traces.removeFirst();
+        }
+        traces.addLast(entry);
+    }
+
+    /**
+     * Gets the chart or null if it is not loaded yet.
+     */
+    public StateChart getChart() {
+        return chart;
+    }
+
+    void setChart(StateChart chart) {
+        this.chart = chart;
+    }
+
+    @Override
+    public String toString() {
+        return "#" + id + (name.isEmpty() ? "" : " " + name);
+    }
 }

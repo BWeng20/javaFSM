@@ -2,11 +2,15 @@ package com.bw.fsm.ui.sessions;
 
 import org.netbeans.swing.outline.RowModel;
 
-public class SessionRowModel implements RowModel  {
+import javax.swing.tree.DefaultMutableTreeNode;
 
-    public static final int COLUMN_SESSION = 0;
-    public static final int COLUMN_DETAILS = 1;
+/**
+ * The columns of the session tree. The first column of the tree shows the session itself.
+ */
+public class SessionRowModel implements RowModel {
 
+    public static final int COLUMN_PHASE = 0;
+    public static final int COLUMN_STATES = 1;
 
     @Override
     public int getColumnCount() {
@@ -15,10 +19,14 @@ public class SessionRowModel implements RowModel  {
 
     @Override
     public Object getValueFor(Object node, int column) {
-        if ( node instanceof TraceSession session) {
+        if (node instanceof DefaultMutableTreeNode treeNode && treeNode.getUserObject() instanceof TraceSession session) {
             return switch (column) {
-                case COLUMN_SESSION ->  session.address() + "#" + session.id();
-                case COLUMN_DETAILS -> "todo";
+                case COLUMN_PHASE -> switch (session.getPhase()) {
+                    case RUNNING -> "Running";
+                    case ENDED -> "Ended";
+                    case FAILED -> "Failed";
+                };
+                case COLUMN_STATES -> String.join(", ", session.getActiveStates());
                 default -> "";
             };
         }
@@ -43,8 +51,8 @@ public class SessionRowModel implements RowModel  {
     @Override
     public String getColumnName(int column) {
         return switch (column) {
-            case COLUMN_SESSION ->  "Sesssion";
-            case COLUMN_DETAILS -> "todo";
+            case COLUMN_PHASE -> "Status";
+            case COLUMN_STATES -> "Active States";
             default -> "";
         };
     }
