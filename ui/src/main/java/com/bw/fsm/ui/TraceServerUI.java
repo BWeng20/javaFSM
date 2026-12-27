@@ -13,7 +13,7 @@ import org.netbeans.swing.outline.*;
 /**
  * A basic UI to run a Remote Trace Server to monitor and control the FSM runtime.
  */
-public class ThriftServerUI extends JPanel {
+public class TraceServerUI extends JPanel {
 
     private final JLabel connectionStatusLabel;
     private final JTextField address;
@@ -25,7 +25,7 @@ public class ThriftServerUI extends JPanel {
 
     private boolean running = false;
 
-    public ThriftServerUI() {
+    public TraceServerUI() {
         super(new BorderLayout(5,5));
 
         connectionStatusLabel = new JLabel(IconTool.getIcon("connection"));
@@ -112,9 +112,9 @@ public class ThriftServerUI extends JPanel {
 
         com.formdev.flatlaf.FlatDarkLaf.setup();
 
-        JFrame frame = new JFrame("FSM ThriftServer");
+        JFrame frame = new JFrame("FSM Trace Server");
 
-        ThriftServerUI panel = new ThriftServerUI();
+        TraceServerUI panel = new TraceServerUI();
         frame.setContentPane( panel );
 
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);

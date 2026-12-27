@@ -29,8 +29,6 @@ public class FsmExecutor {
             /* TODO
             var w = new BasicHTTPEventIOProcessor(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)), "localhost", 5555, e.state )
             this.add_processor(w);
-            w = Box::new( ThriftEventIOProcessor::new(e.state.clone()) );
-            this.add_processor(w);
            */
         }
     }

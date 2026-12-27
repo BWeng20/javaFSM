@@ -1,7 +1,6 @@
 package com.bw.fsm.ui.sessions;
 
 import org.netbeans.swing.outline.RowModel;
-import com.bw.fsm.tracer.thrift.*;
 
 public class SessionRowModel implements RowModel  {
 
@@ -18,7 +17,7 @@ public class SessionRowModel implements RowModel  {
     public Object getValueFor(Object node, int column) {
         if ( node instanceof TraceSession session) {
             return switch (column) {
-                case COLUMN_SESSION ->  session.clientAddress+"#"+session.fsmId;
+                case COLUMN_SESSION ->  session.address() + "#" + session.id();
                 case COLUMN_DETAILS -> "todo";
                 default -> "";
             };

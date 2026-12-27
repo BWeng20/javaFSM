@@ -1,5 +1,5 @@
 /**
- * Build Script for variant with thrift-trace features turned on.
+ * Build Script for variant with trace features turned on.
  * The source needs to be re-compiled with different flags for each variant.
  * The compile-time flags are defined in interface "StaticSettings" which is generated from a template.
  * The template is configured with "StaticOptionsConfig" below.
@@ -16,11 +16,7 @@ dependencies {
     implementation "org.graalvm.sdk:graal-sdk:${graalvmVersion}"
     implementation "org.graalvm.js:js:${graalvmVersion}"
 
-    implementation "org.apache.thrift:libthrift:${thriftVersion}"
 
-    // Needed by thrift
-    implementation "org.slf4j:slf4j-api:${slf4jVersion}"
-    implementation "org.slf4j:slf4j-simple:${slf4jVersion}"
 
     implementation "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
     implementation "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:${jacksonVersion}"
@@ -28,6 +24,7 @@ dependencies {
     compileOnly 'org.jetbrains:annotations:26.0.2'
     testImplementation platform("org.junit:junit-bom:${junitVersion}")
     testImplementation "org.junit.jupiter:junit-jupiter-engine:${junitVersion}"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
     testImplementation "net.sf.saxon:Saxon-HE:${saxonVersion}"
 }
 
@@ -46,8 +43,7 @@ ext.'StaticOptionsConfig' =
                                 'Method': true,
                                 'Event': true,
                                 'State': true,
-                                'Script': true,
-                                'Thrift': true
+                                'Script': true
                         ],
                 'Datamodels':
                         [
@@ -55,15 +51,10 @@ ext.'StaticOptionsConfig' =
                         ]
         ]
 
-tasks.named('compileJava') {
-    dependsOn(tasks.named('generateThrift'))
-}
-
 sourceSets {
     main {
         java {
             srcDir '../src/main/java'
-            srcDir thriftOutputDir
             srcDir 'build/generated/sources/configuration'
         }
         resources {

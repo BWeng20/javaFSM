@@ -16,9 +16,6 @@ dependencies {
     compileOnly "org.graalvm.sdk:graal-sdk:${graalvmVersion}"
     compileOnly "org.graalvm.js:js:${graalvmVersion}"
 
-    compileOnly "org.apache.thrift:libthrift:${thriftVersion}"
-    compileOnly "org.slf4j:slf4j-api:${slf4jVersion}"
-    compileOnly "org.slf4j:slf4j-simple:${slf4jVersion}"
 
     implementation "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
     implementation "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:${jacksonVersion}"
@@ -26,6 +23,7 @@ dependencies {
     compileOnly 'org.jetbrains:annotations:26.0.2'
     testImplementation platform("org.junit:junit-bom:${junitVersion}")
     testImplementation "org.junit.jupiter:junit-jupiter-engine:${junitVersion}"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
     testImplementation "net.sf.saxon:Saxon-HE:${saxonVersion}"
 }
 
@@ -43,8 +41,7 @@ ext.'StaticOptionsConfig' =
                                 'Method': false,
                                 'Event': false,
                                 'State': false,
-                                'Script': false,
-                                'Thrift': false
+                                'Script': false
                         ],
                 'Datamodels':
                         [
@@ -57,7 +54,6 @@ sourceSets {
     main {
         java {
             srcDir '../src/main/java'
-            srcDir thriftOutputDir
             srcDir 'build/generated/sources/configuration'
         }
         resources {

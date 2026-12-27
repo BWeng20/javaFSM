@@ -24,8 +24,8 @@ dependencies {
 }
 
 application {
-    mainClass = 'com.bw.fsm.us.ThriftServerUI'
-    applicationName = 'fsm-thrift-trace-server'
+    mainClass = 'com.bw.fsm.ui.TraceServerUI'
+    applicationName = 'fsm-trace-server-ui'
 }
 
 distributions {

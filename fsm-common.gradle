@@ -7,13 +7,8 @@ repositories {
 }
 
 ext {
-    thriftVersion = '0.22.0'
-    thriftOutputDir = layout.buildDirectory.dir('generated-sources/java').get().asFile.absolutePath
-    thriftSourceDir = rootProject.layout.projectDirectory.dir('src/main/thrift').asFile.absolutePath
-
     graalvmVersion = '22.3.0'
 
-    slf4jVersion = '2.0.9'
     jacksonVersion = '2.17.2'
     junitVersion = '5.11.0'
     saxonVersion = '12.8'
@@ -54,43 +49,8 @@ afterEvaluate {
     }
 }
 
-tasks.register('generateThrift') {
-
-    def outputDir = file(thriftOutputDir)
-
-    inputs.dir thriftSourceDir
-    outputs.dir outputDir
-
-    doLast {
-        file(thriftOutputDir).mkdirs()
-
-        def thriftExecutable
-        def compilerDir = rootProject.layout.projectDirectory.dir("thrift")
-        if (System.getProperty('os.name').toLowerCase().contains('windows')) {
-            thriftExecutable = compilerDir.file("thrift-${thriftVersion}.exe").getAsFile().absolutePath
-        } else {
-            thriftExecutable = compilerDir.file("thrift-${thriftVersion}").getAsFile().absolutePath
-        }
-
-        fileTree(thriftSourceDir) {
-            include '**/*.thrift'
-        }.each { thriftFile ->
-            println "Compiling Thrift: ${thriftFile.name} with ${thriftExecutable}"
-
-            project.exec {
-                workingDir layout.projectDirectory
-                commandLine thriftExecutable, '--gen', 'java:generated_annotations=suppress', '-out', thriftOutputDir, '-I', thriftSourceDir, thriftFile
-            }
-        }
-    }
-}
-
 tasks.named('test', Test) {
     useJUnitPlatform()
-}
-
-tasks.withType(JavaCompile).configureEach {
-    dependsOn tasks.named('generateThrift')
 }
 
 javadoc.options.addStringOption('Xdoclint:none', '-quiet')

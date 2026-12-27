@@ -33,7 +33,7 @@ These switches can be used to increase performance and reduce the library size a
 But you need to compile the source separately for each configuration.<br>
 
 The file "StaticOptions.java" is generated from a [template](src/main/templates/StaticOptions.template) which is feed by configuration 
-setting in the build-script. See `StaticOptionsConfig` in the build scripts for [Main](build.gradle) and the variants [Thrift-Trace-Build](thriftTraceBuild/build.gradle) 
+setting in the build-script. See `StaticOptionsConfig` in the build scripts for [Main](build.gradle) and the variants [Trace-Build](traceBuild/build.gradle) 
 and [Minimal-Build](minimalBuild/build.gradle).
 
 You can add new variants easily.
@@ -47,7 +47,6 @@ You can add new variants easily.
 | trace_event            | Enables tracing of events in the FSM (if "trace" is enabled)        |                                       |
 | trace_state            | Enables tracing of state changes in the FSM (if "trace" is enabled) |                                       |
 | ecma                   | Enabled ECMA Datamodel                                              | graalvm.js                            |
-| thrift_trace           | Enabled the Thrift-based Tracer.                                    | thrift                                |
 
 
 ## Distributed variants
@@ -59,9 +58,9 @@ Build them via their gradle tasks - the tasks also support creating distribution
 | Variant name          | Description                                                                                              |
 |-----------------------|----------------------------------------------------------------------------------------------------------|
 | javaFSM-minimal       | A minimal build without ECMA support and without traceing.                                               |
-| javaFSM-trace         | A build with full tracing enabled and with the Thrift-Trace-Server.                                      |
+| javaFSM-trace         | A build with full tracing enabled.                                                                       |
 | javaFSM-test          | A build to execute the W3C Test suit.                                                                    |
-| javaFSM-traceServerUI | A UI to demonstrate the Thrift-Trace-Server. Connects to an running javaFSM-trace (or similar) instance. |
+| javaFSM-traceServerUI | A UI to monitor FSMs. Not finished, the trace server is still missing.                                   |
 
 
 ## About SCXML files
@@ -77,15 +76,12 @@ But we think this can easily be avoided.
 ## Tracer
 
 The Tracer package can be used to monitor the FSM.<br/>
-The default-tracer simply prints the traced actions. If the Remote-Trace-Server-Feature is enabled, a Server is
-started that can be used by remote-clients.
-
-The project contains an implementation using Apache Thrift.
+The default-tracer simply prints the traced actions.
 
 The Tracer has different flags to control what is traced, see Enum [TraceMode](src/main/java/com/bw/fsm/tracer/TraceMode.java) for details.<br>
 Remind, that these runtime flags only work, if these features are statically enabled (see above).
 
-For a basic UI for remote-control, see the subproject `javaFSM-traceServerUI`. 
+For a basic UI for remote-control (not finished), see the subproject `javaFSM-traceServerUI`. 
 The ui project is not designed for production, but you can use is as base for own extensions (with or without some grafical UI).
 
 
