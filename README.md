@@ -60,6 +60,7 @@ Build them via their gradle tasks - the tasks also support creating distribution
 | javaFSM-minimal       | A minimal build without ECMA support and without traceing.                                               |
 | javaFSM-trace         | A build with full tracing enabled.                                                                       |
 | javaFSM-test          | A build to execute the W3C Test suit.                                                                    |
+| javaFSM-traceServer   | A tool to execute FSMs that can be monitored and controlled, see [Trace Server](#trace-server).          |
 | javaFSM-traceServerUI | A UI to monitor and control running FSMs, see [Trace UI](#trace-ui).                                     |
 
 The build needs a JDK 25. Gradle finds it by itself if it is installed in one of the usual places, `JAVA_HOME` can point to 
@@ -96,6 +97,39 @@ The default-tracer simply prints the traced actions.
 The Tracer has different flags to control what is traced, see Enum [TraceMode](src/main/java/com/bw/fsm/tracer/TraceMode.java) for details.<br>
 Remind, that these runtime flags only work, if these features are statically enabled (see above).
 
+Each session has its own tracer. Use `Tracer.set_tracer_factory` to create your own ones.
+
+### Trace Server
+
+The subproject `javaFSM-traceServer` contains a WebSocket server that sends the sessions, their states and all traces to 
+local clients. The clients can also control the sessions, upload FSMs, start, stop and restart them.
+It uses the same [Trace Protocol](https://github.com/BWeng20/ruFSM/blob/main/doc/TraceProtocol.md) as rFSM, so clients work with both.
+
+```
+gradlew :javaFSM-traceServer:run --args="-trace:port 4711 [<scxml-file> ...]"
+```
+
+Without a file, the tool waits for clients that upload and start FSMs, and runs until it is stopped. With files, it starts 
+them immediately and ends if all runs have ended. `gradlew :javaFSM-traceServer:installDist` creates a version with a start 
+script in `server/build/install`. Option `-help` lists all options.
+
+The tool can only be reached from the same computer. With `-trace:token <text>`, clients have to log in.
+Remind, that clients can execute any code by uploaded FSMs. These have the same rights as all others, so they can also start FSMs 
+from files and from the web.
+
+To use the server in your own program, set the tracer factory before the first session is started:
+
+```java
+TraceHistory history = new TraceHistory(10_000);
+Tracer.set_tracer_factory(RecordTracer.create_factory(history));
+TraceServer server = new TraceServer(history, TraceServerOptions.local(4711, null), null);
+```
+
+The last argument is an optional [FsmServer](src/main/java/com/bw/fsm/FsmServer.java), needed to upload and start FSMs. 
+This class can also be used without a trace server.
+
+TODO: Global restrictions, e.g. which files and web addresses can be used by FSMs.
+
 ### Trace UI
 
 The subproject `javaFSM-traceServerUI` shows the sessions of a running program, their traces and a diagram with the active 
@@ -103,11 +137,10 @@ states. It can also send events to the sessions, pause them, execute them step
 by step, evaluate expressions and cancel them. FSMs can be uploaded with all files they need, started, stopped and 
 restarted. It is not designed for production, but you can use it as base for own extensions.
 
-It connects to a trace server via WebSocket. Currently only [rFSM](https://github.com/BWeng20/ruFSM) has such a server, 
-the one for javaFSM is still missing. Start rFSM, with or without a FSM, and then the UI: 
+It connects to a trace server via WebSocket, either the [one of this project](#trace-server) or the one of 
+[rFSM](https://github.com/BWeng20/ruFSM). Start the server and then the UI: 
 
 ```
-cargo run --features TraceServer --bin fsm -- -trace:port 4711 [<scxml-file>]
 gradlew :javaFSM-traceServerUI:run --args="127.0.0.1:4711"
 ```
 

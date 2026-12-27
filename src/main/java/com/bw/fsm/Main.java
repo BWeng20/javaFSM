@@ -5,7 +5,6 @@ import com.bw.fsm.datamodel.ecma.ECMAScriptDatamodel;
 import com.bw.fsm.datamodel.expression_engine.RFsmExpressionDatamodel;
 import com.bw.fsm.datamodel.null_datamodel.NullDatamodel;
 import com.bw.fsm.serializer.FsmReader;
-import com.bw.fsm.tracer.Tracer;
 
 import javax.swing.*;
 import java.io.IOException;
@@ -118,7 +117,6 @@ public class Main {
                 }
             } finally {
                 executor.join();
-                Tracer.getInstance().stop();
             }
         } else {
             usage(System.out);

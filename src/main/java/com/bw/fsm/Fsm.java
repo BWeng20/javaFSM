@@ -13,7 +13,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.PrintStream;
-import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -61,9 +60,9 @@ public class Fsm {
     public String file;
 
     /**
-     * The local file this FSM was loaded from or null. Relative paths of invoked FSMs start there.
+     * The file this FSM was loaded from or null. Relative paths of invoked FSMs start there.
      */
-    public @Nullable Path source_file;
+    public @Nullable SourceFile source_file;
 
     /**
      * An FSM can have actual multiple initial-target-states, so this state may be artificial.
@@ -99,20 +98,19 @@ public class Fsm {
             TraceMode trace) {
         BlockingQueue<Event> externalQueue = new BlockingQueue<>();
 
-        tracer = Tracer.getInstance();
+        tracer = Tracer.create_tracer();
         tracer.enable_trace(trace);
 
         Integer session_id = SESSION_ID_COUNTER.incrementAndGet();
         final var session = new ScxmlSession(session_id, externalQueue, tracer);
         session.global_data.source = this.name;
 
-        if (StaticOptions.trace && tracer != null) {
-            tracer.registerSession(session_id, this.name);
-        }
+        final SessionControl control = new SessionControl(session);
+        session.global_data.control = control;
+        executor.add_session(session);
+        if (StaticOptions.trace)
+            tracer.session_started(session_id, this, control, session.run_id);
 
-        synchronized (executor.state.sessions) {
-            executor.state.sessions.put(session_id, session);
-        }
         final var options = executor.state.datamodel_options;
         session.global_data.error_limit = executor.state.error_limit;
 
@@ -128,6 +126,7 @@ public class Fsm {
 
         var thread = new Thread(
                 () -> {
+                    boolean failed = true;
                     try {
                         Log.setLogStream(os);
                         if (StaticOptions.debug)
@@ -155,17 +154,18 @@ public class Fsm {
                             }
                         }
                         this.interpret(datamodel);
+                        failed = false;
                         if (StaticOptions.debug)
                             Log.debug("SM finished");
                     } catch (Exception e) {
                         Log.exception("SM terminated with exception.", e);
                     } finally {
                         stop_timer();
-                        Log.releaseStream();
-                        if (StaticOptions.trace && tracer != null) {
-                            tracer.removeSession(session_id);
-                        }
+                        control.close();
                         executor.remove_session(session_id);
+                        if (StaticOptions.trace)
+                            tracer.session_ended(session_id, failed);
+                        Log.releaseStream();
                     }
                 }, String.format("sm_%s", THREAD_ID_COUNTER.incrementAndGet()));
 
@@ -414,6 +414,8 @@ public class Fsm {
             this.tracer.enter_method(gd.session_id, "mainEventLoop");
         }
         final var caller_invoke_id = this.caller_invoke_id == null ? "" : this.caller_invoke_id;
+        // Received events that are not handled yet
+        final Deque<Event> waiting = new ArrayDeque<>();
 
         while (gd.running) {
             OrderedSet<Transition> enabledTransitions;
@@ -482,7 +484,7 @@ public class Fsm {
                 gd.restart_error_count(null);
                 if (StaticOptions.trace_method)
                     this.tracer.enter_method(gd.session_id, "externalQueue.dequeue");
-                externalEvent = next_external_event(gd, caller_invoke_id);
+                externalEvent = next_external_event(datamodel, waiting, caller_invoke_id);
                 if (StaticOptions.trace_method)
                     this.tracer.exit_method(gd.session_id, "externalQueue.dequeue");
                 if (externalEvent == null) {
@@ -556,17 +558,44 @@ public class Fsm {
     }
 
     /**
-     * Waits for the next external event.
+     * Waits for the next external event. As long as the session is paused, all events except "cancel" are moved
+     * to "waiting".
      *
-     * @return null if there are internal events, e.g. added by a timer.
+     * @return null if there are internal events, e.g. added by a timer. They have to be handled before.
      */
-    private @Nullable Event next_external_event(GlobalData gd, String caller_invoke_id) {
-        while (gd.running && gd.internalQueue.isEmpty()) {
+    private @Nullable Event next_external_event(Datamodel datamodel, Deque<Event> waiting, String caller_invoke_id) {
+        final GlobalData gd = datamodel.global();
+        final SessionControl control = gd.control;
+        while (true) {
+            if (control != null) {
+                for (var e = control.next_evaluation(); e != null; e = control.next_evaluation())
+                    e.callback().accept(evaluate(datamodel, e.expression()));
+            }
+            while (!waiting.isEmpty() && is_ignored_event(gd, waiting.peek(), caller_invoke_id))
+                waiting.remove();
+            // The internal queue is not empty if e.g. a delayed event was added by a timer.
+            final boolean has_internal_event = !gd.internalQueue.isEmpty();
+            if ((has_internal_event || !waiting.isEmpty()) && (control == null || control.permit_event()))
+                return has_internal_event ? null : waiting.remove();
             final Event event = gd.externalQueue.dequeue();
-            if (event != null && !EVENT_WAKE_UP.equals(event.name) && !is_ignored_event(gd, event, caller_invoke_id))
+            if (this.isCancelEvent(event)) {
+                // Only overtakes other events if the session is paused.
                 return event;
+            }
+            if (event != null && !EVENT_WAKE_UP.equals(event.name))
+                waiting.add(event);
         }
-        return null;
+    }
+
+    /**
+     * Evaluates an expression that was entered by a user. Errors have no effect on the session.
+     */
+    private static Data evaluate(Datamodel datamodel, String expression) {
+        try {
+            return datamodel.execute_expression(new Data.Source(expression));
+        } catch (Exception | StackOverflowError e) {
+            return new Data.Error(e.getMessage() == null ? e.toString() : e.getMessage());
+        }
     }
 
     /**
@@ -930,6 +959,10 @@ public class Fsm {
                     Log.debug("Enabled Transition %s", enabledTransitions.head());
                 }
             }
+        }
+        if (StaticOptions.trace_state) {
+            for (var t : enabledTransitions.data)
+                this.tracer.trace_transition(datamodel.global().session_id, t);
         }
         this.exitStates(datamodel, enabledTransitions);
         this.executeTransitionContent(datamodel, enabledTransitions);

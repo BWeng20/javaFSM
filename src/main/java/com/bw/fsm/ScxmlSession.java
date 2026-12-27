@@ -23,6 +23,9 @@ public class ScxmlSession {
     /// State of the invoke or null.
     public State state;
 
+    /// Number of the run this session belongs to. Null if it was not started by a FsmServer.
+    public Integer run_id;
+
     public ScxmlSession(Integer id, BlockingQueue<Event> sender, Tracer tracer) {
         this.session_id = id;
         this.sender = sender;

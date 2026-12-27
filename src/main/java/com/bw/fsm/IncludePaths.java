@@ -42,27 +42,34 @@ public class IncludePaths {
      * Try to resolve the file name relative to the working directory or include paths.
      */
     public Path resolvePath(String ps) throws FileNotFoundException {
-        return resolvePath(ps, null, true);
+        return resolve(ps, null, true).get_path();
     }
 
     /**
      * Finds a file. The search order is:<ol>
      * <li>Relative to the file that contains the path.</li>
-     * <li>The working directory, if "search_working_directory" is set or if there is no such file.</li>
+     * <li>The working directory, if "search_working_directory" is set, if there is no such file or if it's
+     * part of a package.</li>
      * <li>The include paths.</li>
      * <li>The path is absolute.</li>
      * </ol>
      */
-    public Path resolvePath(String ps, @Nullable Path containing_file, boolean search_working_directory) throws FileNotFoundException {
+    public SourceFile resolve(String ps, @Nullable SourceFile containing_file, boolean search_working_directory) throws FileNotFoundException {
         // The path of a URL like "file:a.scxml" starts with "/".
         String relative = ps;
         while (relative.startsWith("\\") || relative.startsWith("/")) {
             relative = relative.substring(1);
         }
         List<Path> folders = new ArrayList<>();
-        if (containing_file != null)
-            folders.add(containing_file.toAbsolutePath().getParent());
-        if (containing_file == null || search_working_directory)
+        final Path containing_path = containing_file == null ? null : containing_file.get_path();
+        if (containing_path != null) {
+            folders.add(containing_path.toAbsolutePath().getParent());
+        } else if (containing_file != null) {
+            final SourceFile file = containing_file.find_in_package(relative);
+            if (file != null)
+                return file;
+        }
+        if (containing_path == null || search_working_directory)
             folders.add(Paths.get(""));
         folders.addAll(this.includePaths);
 
@@ -70,11 +77,11 @@ public class IncludePaths {
             for (Path folder : folders) {
                 Path file = folder.resolve(relative);
                 if (Files.exists(file))
-                    return file;
+                    return SourceFile.local(file);
             }
             Path absolute = Paths.get(ps);
             if (absolute.getRoot() != null && Files.exists(absolute))
-                return absolute;
+                return SourceFile.local(absolute);
         } catch (InvalidPathException e) {
             // Can't be a file
         }

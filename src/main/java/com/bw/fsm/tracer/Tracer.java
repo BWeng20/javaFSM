@@ -2,6 +2,8 @@ package com.bw.fsm.tracer;
 
 import com.bw.fsm.*;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.stream.Collectors;
 
 /**
@@ -12,11 +14,37 @@ import java.util.stream.Collectors;
 public abstract class Tracer {
 
     /**
-     * Needs to be called before session is traces..
+     * Called before the session is started, so always before all other traces of the session.
+     *
+     * @param control Can be used to control the session until it ends.
+     * @param run     Number of the run if the session was started by a {@link com.bw.fsm.FsmServer} or null.
      */
-    public abstract void registerSession(int session, String fsmName);
+    public void session_started(int sessionId, Fsm fsm, SessionControl control, @Nullable Integer run) {
+        if (StaticOptions.trace_state && this.is_trace(TraceMode.STATES)) {
+            this.trace(sessionId, String.format("Session started <%s>", fsm.name));
+        }
+    }
 
-    public abstract void removeSession(int session);
+    /**
+     * Called after the end of the session.
+     *
+     * @param failed True if the session was aborted by an exception.
+     */
+    public void session_ended(int sessionId, boolean failed) {
+        if (StaticOptions.trace_state && this.is_trace(TraceMode.STATES)) {
+            this.trace(sessionId, failed ? "Session failed" : "Session ended");
+        }
+    }
+
+    /**
+     * Called by FSM if a transition is taken, before the states are exited and entered.
+     */
+    public void trace_transition(int sessionId, Transition t) {
+        if (StaticOptions.trace_state && this.is_trace(TraceMode.STATES)) {
+            this.trace(sessionId, String.format("Transition <%s> -> <%s>", t.source,
+                    t.target.stream().map(s -> s.name).collect(Collectors.joining(" "))));
+        }
+    }
 
     /**
      * Needed by a minimalistic implementation. Default methods below call this
@@ -150,34 +178,22 @@ public abstract class Tracer {
         }
     }
 
-    /**
-     * Tracer should stop all activities and release all sessions.
-     */
-    public void stop() {
-        // Default has nothing to do.
-    }
-
     private static TracerFactory tracer_factory = new DefaultTracerFactory();
-    private static Tracer tracer;
 
-    public static synchronized void set_tracer_factory(TracerFactory tracer_factory) {
-        if (tracer_factory != Tracer.tracer_factory
-                && !(tracer_factory == null && Tracer.tracer_factory instanceof DefaultTracerFactory)) {
-            if (tracer_factory == null) {
-                tracer_factory = new DefaultTracerFactory();
-            }
-            Tracer.tracer_factory = tracer_factory;
-            if (tracer != null) {
-                tracer.stop();
-                tracer = tracer_factory.create();
-            }
-        }
+    /**
+     * Sets the factory for all sessions that are started later.
+     *
+     * @param tracer_factory The factory or null for the default one.
+     */
+    public static synchronized void set_tracer_factory(@Nullable TracerFactory tracer_factory) {
+        Tracer.tracer_factory = tracer_factory == null ? new DefaultTracerFactory() : tracer_factory;
     }
 
-    public static synchronized Tracer getInstance() {
-        if (tracer == null)
-            tracer = tracer_factory.create();
-        return tracer;
+    /**
+     * Creates the tracer for a new session.
+     */
+    public static synchronized Tracer create_tracer() {
+        return tracer_factory.create();
     }
 
     protected String value_to_string(Object d) {

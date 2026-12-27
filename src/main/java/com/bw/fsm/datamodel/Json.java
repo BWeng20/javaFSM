@@ -5,11 +5,15 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Converts JSON to {@link Data}.
@@ -39,7 +43,51 @@ public final class Json {
         }
     }
 
-    private static Data to_data(JsonNode node, long max_integer) {
+    /**
+     * Converts data to JSON.
+     * <ul>
+     * <li>Errors and sources are converted to texts.</li>
+     * <li>Members of maps that are undefined are omitted.</li>
+     * <li>Undefined elements of arrays and numbers that don't exist in JSON are replaced by null.</li>
+     * </ul>
+     */
+    public static JsonNode from_data(Data data) {
+        final JsonNodeFactory factory = MAPPER.getNodeFactory();
+        if (data instanceof Data.Integer integer)
+            return factory.numberNode(integer.value);
+        if (data instanceof Data.Double number) {
+            if (!Double.isFinite(number.value))
+                return factory.nullNode();
+            return number.value % 1 == 0 && Math.abs(number.value) < 1e15
+                    ? factory.numberNode((long) number.value) : factory.numberNode(number.value);
+        }
+        if (data instanceof Data.Boolean bool)
+            return factory.booleanNode(bool.value);
+        if (data instanceof Data.Array array) {
+            final ArrayNode node = factory.arrayNode();
+            for (Data item : array.values)
+                node.add(from_data(item));
+            return node;
+        }
+        if (data instanceof Data.Map map) {
+            final ObjectNode node = factory.objectNode();
+            for (var member : new TreeMap<>(map.values).entrySet()) {
+                if (member.getValue() != Data.None.NONE)
+                    node.set(member.getKey(), from_data(member.getValue()));
+            }
+            return node;
+        }
+        if (data == null || data == Data.Null.NULL || data == Data.None.NONE)
+            return factory.nullNode();
+        return factory.textNode(data.toString());
+    }
+
+    /**
+     * Converts JSON to data.
+     *
+     * @param max_integer Integers with a larger absolute value are converted to a Double.
+     */
+    public static Data to_data(JsonNode node, long max_integer) {
         if (node.isArray()) {
             List<Data> values = new ArrayList<>(node.size());
             for (JsonNode item : node)

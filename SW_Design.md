@@ -8,6 +8,9 @@ A Datamodel-instance is associated with each FSM-instance.
 
 All active FSM-sessions are managed by the FsmExecutor. 
 
+The FsmServer keeps uploaded FSMs ("packages") in memory and starts them as "runs". A run consists of the started session and all 
+sessions that are invoked by it. Sessions of different runs can't send events to each other, except by other I/O processors.
+
 ## Details
 
 The Fsm implements the algorithm described in the W3C Recommendation. The main loop is executed in a work-thread. The application sends events via a "BlockingQueue".

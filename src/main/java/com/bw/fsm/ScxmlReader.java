@@ -107,13 +107,23 @@ public class ScxmlReader {
      * Read and parse the FSM from an XML file
      */
     public Fsm parse_from_xml_file(Path path) throws IOException {
-        com.bw.fsm.Log.info("Reading " + path);
-        try (InputStream input = new BufferedInputStream(Files.newInputStream(path))) {
-            Fsm fsm = parse(input, path, false);
-            if (fsm.name == null)
-                fsm.name = path.toString();
-            return fsm;
+        return parse_from_source_file(SourceFile.local(path));
+    }
+
+    Fsm parse_from_source_file(SourceFile file) throws IOException {
+        com.bw.fsm.Log.info("Reading " + file);
+        final Fsm fsm;
+        if (file.get_path() == null) {
+            final String xml = file.read();
+            fsm = parse(new StringReader(xml.startsWith("\uFEFF") ? xml.substring(1) : xml), file, false);
+        } else {
+            try (InputStream input = new BufferedInputStream(Files.newInputStream(file.get_path()))) {
+                fsm = parse(input, file, false);
+            }
         }
+        if (fsm.name == null)
+            fsm.name = file.toString();
+        return fsm;
     }
 
     /**
@@ -133,12 +143,12 @@ public class ScxmlReader {
     /**
      * Read and parse the FSM from a URL or a path. Relative paths start at the file that contains the URL.
      */
-    private Fsm parse_from_url_in_file(String uri, @Nullable Path containing_file) throws IOException {
+    private Fsm parse_from_url_in_file(String uri, @Nullable SourceFile containing_file) throws IOException {
         final long start = System.currentTimeMillis();
-        final Path file = find_file(uri, containing_file);
+        final SourceFile file = find_file(uri, containing_file);
         final Fsm fsm;
         if (file != null) {
-            fsm = parse_from_xml_file(file);
+            fsm = parse_from_source_file(file);
         } else {
             try (InputStream input = new BufferedInputStream(new URL(uri).openStream())) {
                 fsm = parse(input, null, false);
@@ -154,7 +164,7 @@ public class ScxmlReader {
      *
      * @param containing_file The file of the FSM that starts the session or null.
      */
-    Fsm parse_for_session(String uri, @Nullable Path containing_file) throws IOException {
+    Fsm parse_for_session(String uri, @Nullable SourceFile containing_file) throws IOException {
         return parse_from_url_in_file(uri, containing_file);
     }
 
@@ -165,17 +175,17 @@ public class ScxmlReader {
      * @return null if it has to be loaded from the web.
      */
     @Nullable
-    Path find_file(String uri, @Nullable Path containing_file) throws IOException {
+    SourceFile find_file(String uri, @Nullable SourceFile containing_file) throws IOException {
         try {
             // Paths can contain characters that are not legal in a URL.
             final Path path = Paths.get(uri);
             if ((containing_file == null || path.getRoot() != null) && Files.exists(path))
-                return path;
+                return SourceFile.local(path);
         } catch (InvalidPathException e) {
             // Possibly a URL
         }
         final String path = get_local_path(uri);
-        return path == null ? null : includePaths.resolvePath(path, containing_file, true);
+        return path == null ? null : includePaths.resolve(path, containing_file, true);
     }
 
     /**
@@ -217,7 +227,7 @@ public class ScxmlReader {
     /**
      * Reads the FSM from an XML String that is part of some file.
      */
-    Fsm parse_content(String xml, @Nullable Path containing_file) throws IOException {
+    Fsm parse_content(String xml, @Nullable SourceFile containing_file) throws IOException {
         return parse(new StringReader(xml), containing_file, true);
     }
 
@@ -232,7 +242,7 @@ public class ScxmlReader {
         return parse(statefulReader, input, true);
     }
 
-    private Fsm parse(Object input, @Nullable Path file, boolean search_working_directory) throws IOException {
+    private Fsm parse(Object input, @Nullable SourceFile file, boolean search_working_directory) throws IOException {
         final StatefulReader statefulReader = new StatefulReader();
         statefulReader.file = file;
         return parse(statefulReader, input, search_working_directory);
@@ -249,7 +259,7 @@ public class ScxmlReader {
                     ? factory.createXMLStreamReader(stream)
                     : factory.createXMLStreamReader((Reader) input), 0);
         } catch (XMLStreamException xs) {
-            throw new IOException(xs);
+            throw new IOException(xs.getMessage(), xs);
         } catch (InternalError e) {
             // Thrown by Log.panic if the document is illegal.
             throw new IOException(e.getMessage(), e);
@@ -307,7 +317,7 @@ public class ScxmlReader {
         int id_count;
         /// The file that is currently read or null.
         @Nullable
-        Path file;
+        SourceFile file;
         boolean search_working_directory;
         // The resulting fsm
         Fsm fsm;
@@ -645,7 +655,7 @@ public class ScxmlReader {
         protected String read_from_uri(String uri) throws IOException {
             final String path = get_local_path(uri);
             if (path != null)
-                return Files.readString(get_resolved_path(path), StandardCharsets.UTF_8);
+                return get_resolved_path(path).read();
             if (debug)
                 com.bw.fsm.Log.debug("read from URL %s", uri);
             try (InputStream is = new URL(uri).openStream()) {
@@ -656,8 +666,8 @@ public class ScxmlReader {
         /**
          * Finds the file relative to the current file or include paths.
          */
-        private Path get_resolved_path(String path) throws IOException {
-            return include_paths.resolvePath(path, this.file, this.search_working_directory);
+        private SourceFile get_resolved_path(String path) throws IOException {
+            return include_paths.resolve(path, this.file, this.search_working_directory);
         }
 
         /**
@@ -1654,10 +1664,10 @@ public class ScxmlReader {
             // remove "include" from parent-stack as long as we read the content.
             this.pop();
 
-            final Path included = this.get_resolved_path(href);
-            final Path current_file = this.file;
+            final SourceFile included = this.get_resolved_path(href);
+            final SourceFile current_file = this.file;
             // The file possibly contains several elements, but XML needs exactly one root element.
-            final String xml = xml_declaration.matcher(Files.readString(included, StandardCharsets.UTF_8)).replaceFirst("");
+            final String xml = xml_declaration.matcher(included.read()).replaceFirst("");
             try {
                 this.file = included;
                 this.process(factory.createXMLStreamReader(new StringReader("<include>" + xml + "</include>")), 1);

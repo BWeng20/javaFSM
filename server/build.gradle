@@ -1,0 +1,45 @@
+/**
+ * Build Script for the trace server.
+ * Only this project needs a WebSocket library, so programs without a trace server don't get it.
+ */
+
+plugins {
+    id 'java'
+    id 'application'
+}
+
+apply from: rootProject.file('java-version.gradle')
+
+repositories {
+    mavenCentral()
+}
+
+group = 'io.github.bweng20'
+version = '1.0-SNAPSHOT'
+
+dependencies {
+    implementation project(':javaFSM-trace')
+    implementation "com.fasterxml.jackson.core:jackson-databind:2.17.2"
+    implementation "org.java-websocket:Java-WebSocket:1.6.1"
+    runtimeOnly "org.slf4j:slf4j-nop:2.0.18"
+
+    compileOnly 'org.jetbrains:annotations:26.0.2'
+
+    testImplementation "org.testng:testng:7.13.0"
+}
+
+tasks.named('test') {
+    useTestNG()
+}
+
+tasks.named('jar') {
+    manifest {
+        attributes('Implementation-Version': project.version)
+    }
+}
+
+application {
+    mainClass = 'com.bw.fsm.server.Main'
+    applicationName = 'fsm-trace-server'
+    applicationDefaultJvmArgs = ['--enable-native-access=ALL-UNNAMED']
+}

@@ -13,10 +13,10 @@ import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
-import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class FsmExecutor {
 
@@ -35,6 +35,8 @@ public class FsmExecutor {
     }
 
     public FsmExecutor(boolean withIoProcessors) {
+        this.include_paths = new IncludePaths();
+        this.run = null;
         this.add_processor(new ScxmlEventIOProcessor());
         if (withIoProcessors) {
             /* TODO
@@ -44,8 +46,21 @@ public class FsmExecutor {
         }
     }
 
-    private IncludePaths include_paths = new IncludePaths();
+    private final IncludePaths include_paths;
 
+    /**
+     * Set if this executor is only used for the sessions of a {@link FsmServer} run.
+     */
+    private final @Nullable Run run;
+
+    /**
+     * Creates an executor for a run. The state is shared with the source.
+     */
+    FsmExecutor(FsmExecutor source, Run run) {
+        this.state = source.state;
+        this.include_paths = source.include_paths;
+        this.run = run;
+    }
 
     public void set_global_options_from_arguments(Map<String, String> named_arguments) {
         final String error_limit = named_arguments.get(ERROR_LIMIT_OPTION);
@@ -141,7 +156,7 @@ public class FsmExecutor {
             Integer parent,
             String invoke_id,
             TraceMode trace,
-            @Nullable Path containing_file
+            @Nullable SourceFile containing_file
     ) {
         final Fsm fsm;
         try {
@@ -150,12 +165,27 @@ public class FsmExecutor {
             Log.error("Failed to load %s: %s", uri, e.getMessage());
             throw new RuntimeException(e);
         }
-        fsm.file = uri;
         return start(fsm, actions, data, parent, invoke_id, trace);
     }
 
-    private Fsm load(String uri, @Nullable Path containing_file) throws IOException {
-        final ScxmlReader reader = new ScxmlReader().withIncludePaths(this.include_paths);
+    /**
+     * Creates a reader that uses the include paths of this executor.
+     */
+    ScxmlReader create_reader() {
+        return new ScxmlReader().withIncludePaths(this.include_paths);
+    }
+
+    /**
+     * Loads an FSM without starting it.
+     */
+    Fsm load(String uri, @Nullable SourceFile containing_file) throws IOException {
+        final Fsm fsm = read(uri, containing_file);
+        fsm.file = uri;
+        return fsm;
+    }
+
+    private Fsm read(String uri, @Nullable SourceFile containing_file) throws IOException {
+        final ScxmlReader reader = create_reader();
         final String extension = IOTool.getFileExtension(uri);
         if ("scxml".equalsIgnoreCase(extension) || "xml".equalsIgnoreCase(extension)) {
             if (StaticOptions.debug)
@@ -164,9 +194,12 @@ public class FsmExecutor {
         } else if ("rfsm".equalsIgnoreCase(extension)) {
             if (StaticOptions.debug)
                 Log.debug("Loading FSM from binary %s", uri);
-            final Path file = reader.find_file(uri, containing_file);
-            if (file != null)
-                return FsmReader.read_from_file(file);
+            final SourceFile file = reader.find_file(uri, containing_file);
+            if (file != null) {
+                if (file.get_path() == null)
+                    throw new IOException(String.format("'%s': Packages can't contain binary FSMs", file));
+                return FsmReader.read_from_file(file.get_path());
+            }
             try (InputStream is = new BufferedInputStream(new URL(uri).openStream())) {
                 return new FsmReader(new DefaultProtocolReader(is)).read();
             }
@@ -207,11 +240,11 @@ public class FsmExecutor {
             Integer parent,
             String invoke_id,
             TraceMode trace,
-            @Nullable Path containing_file
+            @Nullable SourceFile containing_file
     ) throws IOException {
         if (StaticOptions.debug)
             Log.debug("Loading FSM from XML");
-        Fsm fsm = new ScxmlReader().withIncludePaths(this.include_paths).parse_content(xml, containing_file);
+        Fsm fsm = create_reader().parse_content(xml, containing_file);
         return start(fsm, actions, data, parent, invoke_id, trace);
     }
 
@@ -221,6 +254,82 @@ public class FsmExecutor {
     public void remove_session(Integer session_id) {
         synchronized (this.state.sessions) {
             this.state.sessions.remove(session_id);
+            this.state.sessions.notifyAll();
+        }
+    }
+
+    /**
+     * Adds a new session. It is cancelled if its run was already stopped.
+     */
+    void add_session(ScxmlSession session) {
+        synchronized (this.state.sessions) {
+            session.run_id = run_id();
+            if (this.run != null && this.run.stopped)
+                session.cancel();
+            this.state.sessions.put(session.session_id, session);
+        }
+    }
+
+    private @Nullable Integer run_id() {
+        return this.run == null ? null : this.run.id;
+    }
+
+    /**
+     * Sessions can only send events to sessions of the same run.
+     */
+    public boolean is_accessible(Integer session_id) {
+        synchronized (this.state.sessions) {
+            final ScxmlSession session = this.state.sessions.get(session_id);
+            return session == null || Objects.equals(session.run_id, run_id());
+        }
+    }
+
+    /**
+     * Cancels all sessions of the run, also if they are started later.
+     *
+     * @return false if the run is already stopped or ended.
+     */
+    boolean stop_run(Run run) {
+        synchronized (this.state.sessions) {
+            if (run.stopped || !is_active(run))
+                return false;
+            run.stopped = true;
+            for (ScxmlSession session : this.state.sessions.values()) {
+                if (Objects.equals(session.run_id, run.id))
+                    session.cancel();
+            }
+            return true;
+        }
+    }
+
+    /**
+     * Returns true if some session of the run is not ended.
+     */
+    boolean is_active(Run run) {
+        synchronized (this.state.sessions) {
+            return this.state.sessions.values().stream().anyMatch(session -> Objects.equals(session.run_id, run.id));
+        }
+    }
+
+    boolean has_sessions() {
+        synchronized (this.state.sessions) {
+            return !this.state.sessions.isEmpty();
+        }
+    }
+
+    /**
+     * Returns false if the timeout is exceeded.
+     */
+    boolean wait_for_end(Run run, long timeout_ms) throws InterruptedException {
+        final long end = System.nanoTime() + timeout_ms * 1_000_000;
+        synchronized (this.state.sessions) {
+            while (is_active(run)) {
+                final long remaining_ms = (end - System.nanoTime()) / 1_000_000;
+                if (remaining_ms <= 0)
+                    return false;
+                this.state.sessions.wait(remaining_ms);
+            }
+            return true;
         }
     }
 

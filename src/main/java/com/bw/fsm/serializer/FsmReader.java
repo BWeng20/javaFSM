@@ -36,7 +36,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
     public static Fsm read_from_file(@NotNull Path file) throws IOException {
         try (InputStream input = new BufferedInputStream(Files.newInputStream(file))) {
             final Fsm fsm = new FsmReader(new DefaultProtocolReader(input)).read();
-            fsm.source_file = file;
+            fsm.source_file = SourceFile.local(file);
             return fsm;
         }
     }

@@ -69,6 +69,12 @@ public class ScxmlEventIOProcessor extends EventIOProcessor {
         } else {
             if (StaticOptions.trace_event)
                 gd.tracer.event_external_sent(gd.session_id, toSessionId, event);
+            // W3C: The set of SCXML sessions that are accessible to a given SCXML Processor is platform-dependent.
+            if (!gd.executor.is_accessible(toSessionId)) {
+                Log.error("Can't send to session %s of another run", toSessionId);
+                gd.enqueue_internal(Event.error_communication(event));
+                return false;
+            }
             if (gd.executor.send_to_session(toSessionId, event))
                 return true;
             if (Fsm.EVENT_CANCEL_SESSION.equals(event.name)) {

@@ -67,6 +67,11 @@ public class GlobalData {
     public volatile boolean cancel_requested = false;
 
     /**
+     * Used to pause the session and to evaluate expressions. Null if the session was not started by an executor.
+     */
+    public @Nullable SessionControl control;
+
+    /**
      * Maximal number of "error.execution" events without an external event, 0 for no limit.
      * See {@link FsmExecutor#ERROR_LIMIT_OPTION}.
      */
