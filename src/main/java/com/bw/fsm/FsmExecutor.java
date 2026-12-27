@@ -94,9 +94,13 @@ public class FsmExecutor {
     }
 
     /**
-     * Shutdown of all FSMs and IO-Processors.
+     * Cancels all sessions and stops the I/O-Processors. Doesn't wait for the end of the sessions.
      */
     public void shutdown() {
+        synchronized (state.sessions) {
+            for (ScxmlSession session : state.sessions.values())
+                session.cancel();
+        }
         final var processors = state.processors;
         while (!processors.isEmpty()) {
             var pp = processors.remove(processors.size() - 1);

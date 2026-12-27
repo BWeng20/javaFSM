@@ -212,6 +212,16 @@ class FsmServerTest {
     }
 
     @Test
+    void shutdown_cancels_all_sessions() throws RequestException {
+        upload("p", Map.of("main.scxml", invoke("child.scxml"), "child.scxml", waiting("child")));
+        final RunInfo run = server.start("p", null, List.of());
+        wait_for("child");
+        executor.shutdown();
+        wait_for_end(run);
+        assertTrue(reports.contains("child left"));
+    }
+
+    @Test
     void wait_for_all_returns_after_the_last_run() throws Exception {
         upload("p", Map.of("main.scxml", scxml("<state id='s'><onentry><send event='x' delay='100ms'/></onentry>"
                 + "<transition event='x' target='end'/></state><final id='end'/>")));

@@ -4,9 +4,7 @@ import com.bw.fsm.*;
 import com.bw.fsm.datamodel.GlobalData;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Implementation of the SCXML I/O Event Processor.<br>
@@ -55,7 +53,6 @@ public class ScxmlEventIOProcessor extends EventIOProcessor {
     public static final String SCXML_TARGET_INVOKE_ID_PREFIX = "#_";
 
     public String location = SCXML_TARGET_SESSION_ID_PREFIX;
-    public Map<Integer, BlockingQueue<Event>> sessions = new HashMap<>();
 
     public ScxmlEventIOProcessor() {
         if (StaticOptions.debug)
@@ -99,11 +96,6 @@ public class ScxmlEventIOProcessor extends EventIOProcessor {
     @Override
     public List<String> get_types() {
         return TYPES;
-    }
-
-    @Override
-    public Map<Integer, BlockingQueue<Event>> get_external_queues() {
-        return this.sessions;
     }
 
     /**
@@ -195,6 +187,5 @@ public class ScxmlEventIOProcessor extends EventIOProcessor {
     public void shutdown() {
         if (StaticOptions.debug)
             Log.debug("Scxml Event IO Processor shutdown...");
-        shutdownQueues(this.sessions);
     }
 }
