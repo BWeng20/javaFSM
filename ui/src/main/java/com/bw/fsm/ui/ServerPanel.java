@@ -1,0 +1,225 @@
+package com.bw.fsm.ui;
+
+import com.bw.fsm.ui.client.PackageFiles;
+import com.bw.fsm.ui.client.PackageInfo;
+import com.bw.fsm.ui.sessions.FsmRun;
+
+import javax.swing.*;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import java.awt.*;
+import java.io.File;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * Uploads FSMs, starts, stops and restarts them.
+ */
+class ServerPanel extends JPanel {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Executes the commands of the user. Exceptions are shown as error.
+     */
+    interface Listener {
+        /**
+         * @param resultListener Gets all errors, the list is empty if the package was accepted.
+         */
+        void upload(String packageName, PackageFiles files, Consumer<List<String>> resultListener);
+
+        /**
+         * @param data JSON object, can be empty.
+         */
+        void startPackage(String packageName, String data);
+
+        void stopRun(FsmRun run);
+
+        void restartRun(FsmRun run);
+
+        /**
+         * Gets the newest active run of a package or null.
+         */
+        FsmRun getActiveRun(String packageName);
+
+        /**
+         * Requests the packages, as other clients can add some.
+         */
+        void updatePackages();
+
+        /**
+         * @param message The error or a blank text if there is none.
+         */
+        void showError(String message);
+    }
+
+    private final transient Listener listener;
+    private final JComboBox<PackageInfo> packages = new JComboBox<>();
+    private final JTextField data = new JTextField(14);
+    private final JButton start = new JButton("Start");
+    private final JLabel runLabel = new JLabel();
+    private final JButton restart = new JButton("Restart");
+    private final JButton stop = new JButton("Stop");
+    private final transient Map<File, String> uploadedNames = new HashMap<>();
+    private transient List<PackageInfo> shownPackages = List.of();
+    private transient FsmRun run;
+    private File lastFile;
+
+    ServerPanel(Listener listener) {
+        super(new FlowLayout(FlowLayout.LEADING, 5, 5));
+        this.listener = listener;
+
+        JButton upload = new JButton("Upload...");
+        upload.setToolTipText("Uploads an SCXML file with all files it needs");
+        packages.setPrototypeDisplayValue(new PackageInfo("some long package name", 10));
+        packages.setToolTipText("The FSMs that can be started, with their newest version");
+        data.setToolTipText("Initial values for the data of the FSM as JSON, e.g. {\"x\": 1}. Can be empty");
+        restart.setToolTipText("Replaces this run by the newest version, with the same start data");
+        stop.setToolTipText("Cancels all sessions of this run");
+        JLabel packageLabel = new JLabel("Package");
+        packageLabel.setLabelFor(packages);
+        JLabel dataLabel = new JLabel("Start data (JSON)");
+        dataLabel.setLabelFor(data);
+
+        add(upload);
+        add(packageLabel);
+        add(packages);
+        add(dataLabel);
+        add(data);
+        add(start);
+        add(Box.createHorizontalStrut(15));
+        add(runLabel);
+        add(restart);
+        add(stop);
+
+        packages.addPopupMenuListener(new PopupMenuListener() {
+            @Override
+            public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+                listener.updatePackages();
+            }
+
+            @Override
+            public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+                // Nothing to do.
+            }
+
+            @Override
+            public void popupMenuCanceled(PopupMenuEvent e) {
+                // Nothing to do.
+            }
+        });
+        upload.addActionListener(e -> chooseFile());
+        start.addActionListener(e -> startPackage());
+        data.addActionListener(e -> startPackage());
+        restart.addActionListener(e -> execute(() -> listener.restartRun(run)));
+        stop.addActionListener(e -> execute(() -> listener.stopRun(run)));
+        setPackages(List.of());
+        setRun(null, false);
+    }
+
+    /**
+     * Shows the packages of the server. The selection is kept if possible.
+     */
+    void setPackages(List<PackageInfo> newPackages) {
+        if (!newPackages.equals(shownPackages)) {
+            PackageInfo selected = (PackageInfo) packages.getSelectedItem();
+            boolean isOpen = packages.isPopupVisible();
+            packages.setPopupVisible(false);
+            shownPackages = List.copyOf(newPackages);
+            packages.setModel(new DefaultComboBoxModel<>(newPackages.toArray(new PackageInfo[0])));
+            if (selected != null) {
+                selectPackage(selected.name());
+            }
+            packages.setPopupVisible(isOpen);
+        }
+        packages.setEnabled(!shownPackages.isEmpty());
+        start.setEnabled(!shownPackages.isEmpty());
+    }
+
+    private void selectPackage(String name) {
+        shownPackages.stream().filter(info -> info.name().equals(name)).findFirst()
+                .ifPresent(packages::setSelectedItem);
+    }
+
+    /**
+     * Sets the run of the selected session.
+     *
+     * @param newRun Null if there is none.
+     */
+    void setRun(FsmRun newRun, boolean isActive) {
+        run = newRun;
+        runLabel.setText(run == null ? "No run selected" : "Run " + run);
+        restart.setEnabled(run != null && (isActive || run.isKnown()));
+        stop.setEnabled(run != null && isActive);
+    }
+
+    /**
+     * Has to be called if the connection is closed.
+     */
+    void disconnected() {
+        setPackages(List.of());
+        setRun(null, false);
+    }
+
+    private void startPackage() {
+        if (packages.getSelectedItem() instanceof PackageInfo info) {
+            execute(() -> listener.startPackage(info.name(), data.getText()));
+        }
+    }
+
+    private void execute(Runnable command) {
+        listener.showError(" ");
+        try {
+            command.run();
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            listener.showError(e.getMessage());
+        }
+    }
+
+    private void chooseFile() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Select the FSM to upload");
+        chooser.setFileFilter(new FileNameExtensionFilter("SCXML files", "scxml", "xml"));
+        if (lastFile != null) {
+            chooser.setSelectedFile(lastFile);
+        }
+        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            openUpload(chooser.getSelectedFile());
+        }
+    }
+
+    /**
+     * Shows the files that are needed by an FSM and uploads them if the user agrees.
+     */
+    void openUpload(File file) {
+        lastFile = file;
+        listener.showError(" ");
+        PackageFiles files;
+        try {
+            files = new PackageFiles(file.toPath());
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Upload", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        String name = uploadedNames.getOrDefault(file, file.getName().replaceFirst("(?i)\\.(scxml|xml)$", ""));
+        UploadDialog uploadDialog = new UploadDialog(SwingUtilities.getWindowAncestor(this), files, name, listener);
+        uploadDialog.setUploadedListener((uploadedName, action, replacedRun) -> {
+            uploadedNames.put(file, uploadedName);
+            selectPackage(uploadedName);
+            execute(() -> {
+                switch (action) {
+                    case RESTART -> listener.restartRun(replacedRun);
+                    case START -> listener.startPackage(uploadedName, data.getText());
+                    case NOTHING -> {
+                        // Can be started later.
+                    }
+                }
+            });
+        });
+        uploadDialog.setVisible(true);
+    }
+}

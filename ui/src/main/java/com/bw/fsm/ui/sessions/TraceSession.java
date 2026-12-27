@@ -42,6 +42,7 @@ public final class TraceSession {
     private final int id;
     private final String name;
     private final Integer parentId;
+    private FsmRun run;
     private final Set<String> activeStates = new LinkedHashSet<>();
     private final Set<String> lastTransitions = new LinkedHashSet<>();
     private final Deque<TraceEntry> traces = new ArrayDeque<>();
@@ -65,6 +66,17 @@ public final class TraceSession {
 
     public Integer getParentId() {
         return parentId;
+    }
+
+    /**
+     * Gets the run this session belongs to or null if there is none.
+     */
+    public FsmRun getRun() {
+        return run;
+    }
+
+    void setRun(FsmRun run) {
+        this.run = run;
     }
 
     public Phase getPhase() {

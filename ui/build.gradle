@@ -29,6 +29,7 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    options.release = 17
 }
 
 tasks.named('test') {
@@ -38,6 +39,67 @@ tasks.named('test') {
 application {
     mainClass = 'com.bw.fsm.ui.TraceServerUI'
     applicationName = 'fsm-trace-server-ui'
+}
+
+/**
+ * Several libraries can register services for the same interface.
+ */
+def mergeServices = tasks.register('mergeServices') {
+    def libraries = configurations.runtimeClasspath
+    def folder = layout.buildDirectory.dir('services')
+    inputs.files(libraries)
+    outputs.dir(folder)
+    doLast {
+        def services = new TreeMap<String, String>()
+        libraries.files.each { library ->
+            new java.util.zip.ZipFile(library).withCloseable { zip ->
+                zip.entries().findAll { !it.directory && it.name ==~ 'META-INF/services/[^/]+' }.each {
+                    def text = zip.getInputStream(it).getText('UTF-8').trim().normalize()
+                    services.merge(it.name, text, { a, b -> a + '\n' + b })
+                }
+            }
+        }
+        delete folder
+        services.each { name, text ->
+            def file = folder.get().file(name).asFile
+            file.parentFile.mkdirs()
+            file.setText(text + '\n', 'UTF-8')
+        }
+    }
+}
+
+/**
+ * A single file with the UI and all libraries, started with "java -jar".
+ * The same sources always create the same file.
+ */
+tasks.register('fatJar', Jar) {
+    description = 'Builds a jar with the UI and all libraries.'
+    group = 'distribution'
+    archiveFileName = 'fsm-trace-client.jar'
+    destinationDirectory = layout.buildDirectory.dir('dist')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    manifest {
+        attributes('Main-Class': application.mainClass, 'Multi-Release': 'true')
+    }
+
+    from sourceSets.main.output
+    from mergeServices
+    dependsOn configurations.runtimeClasspath
+    configurations.runtimeClasspath.files.each { library ->
+        from(zipTree(library)) {
+            exclude 'META-INF/MANIFEST.MF', 'META-INF/INDEX.LIST', 'META-INF/maven/**', '**/module-info.class',
+                    'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA', 'META-INF/services/*'
+            includeEmptyDirs = false
+            // Most libraries use the same names for these files.
+            eachFile { file ->
+                if (file.path ==~ /(META-INF\/)?[^\/]*(LICENSE|NOTICE)[^\/]*/) {
+                    file.path = "META-INF/licenses/${library.name - '.jar'}/${file.name}"
+                }
+            }
+        }
+    }
 }
 
 distributions {

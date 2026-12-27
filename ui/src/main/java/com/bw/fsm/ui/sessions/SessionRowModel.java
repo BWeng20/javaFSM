@@ -11,10 +11,11 @@ public class SessionRowModel implements RowModel {
 
     public static final int COLUMN_PHASE = 0;
     public static final int COLUMN_STATES = 1;
+    public static final int COLUMN_RUN = 2;
 
     @Override
     public int getColumnCount() {
-        return 2;
+        return 3;
     }
 
     @Override
@@ -28,6 +29,7 @@ public class SessionRowModel implements RowModel {
                     case FAILED -> "Failed";
                 };
                 case COLUMN_STATES -> String.join(", ", session.getActiveStates());
+                case COLUMN_RUN -> session.getRun() == null ? "" : session.getRun().toString();
                 default -> "";
             };
         }
@@ -54,6 +56,7 @@ public class SessionRowModel implements RowModel {
         return switch (column) {
             case COLUMN_PHASE -> "Status";
             case COLUMN_STATES -> "Active States";
+            case COLUMN_RUN -> "Run";
             default -> "";
         };
     }

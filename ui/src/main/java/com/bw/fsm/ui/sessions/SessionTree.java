@@ -23,6 +23,7 @@ public class SessionTree extends Outline {
     private final DefaultMutableTreeNode root = new DefaultMutableTreeNode();
     private final DefaultTreeModel treeModel = new DefaultTreeModel(root);
     private transient TraceSession selected;
+    private Integer awaitedId;
 
     /**
      * @param selectionListener Gets the selected session or null.
@@ -62,7 +63,9 @@ public class SessionTree extends Outline {
         nodes.clear();
         treeModel.nodeStructureChanged(root);
         sessions.forEach(this::insert);
-        if (selectedId != null && nodes.containsKey(selectedId)) {
+        if (awaitedId != null && nodes.containsKey(awaitedId)) {
+            selectSession(awaitedId);
+        } else if (selectedId != null && nodes.containsKey(selectedId)) {
             select(nodes.get(selectedId));
         } else if (!sessions.isEmpty()) {
             select((DefaultMutableTreeNode) root.getFirstChild());
@@ -70,11 +73,23 @@ public class SessionTree extends Outline {
     }
 
     /**
-     * Adds a session. It is selected if it is the first one.
+     * Selects a session. If it is still unknown, it will be selected as soon as it is added.
+     */
+    public void selectSession(int id) {
+        DefaultMutableTreeNode node = nodes.get(id);
+        awaitedId = node == null ? id : null;
+        if (node != null) {
+            select(node);
+        }
+    }
+
+    /**
+     * Adds a session. It is selected if it is the first one or if it was awaited.
      */
     public void addSession(TraceSession session) {
         DefaultMutableTreeNode node = insert(session);
-        if (selected == null) {
+        if (selected == null || Integer.valueOf(session.getId()).equals(awaitedId)) {
+            awaitedId = null;
             select(node);
         }
     }

@@ -1,7 +1,10 @@
 package com.bw.fsm.ui;
 
+import com.bw.fsm.ui.client.PackageFiles;
+import com.bw.fsm.ui.client.PackageInfo;
 import com.bw.fsm.ui.client.TraceConnection;
 import com.bw.fsm.ui.client.TraceProtocol;
+import com.bw.fsm.ui.sessions.FsmRun;
 import com.bw.fsm.ui.sessions.SessionStore;
 import com.bw.fsm.ui.sessions.SessionTree;
 import com.bw.fsm.ui.sessions.TraceSession;
@@ -22,7 +25,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * A basic UI to monitor and control FSMs. Connects to the trace server of a running program.
+ * A basic UI to monitor, control, upload and start FSMs. Connects to the trace server of a running program.
  */
 public class TraceServerUI extends JPanel {
 
@@ -37,6 +40,7 @@ public class TraceServerUI extends JPanel {
     private final JTable traceTable;
     private final TraceTableModel traceModel;
     private final ControlPanel controlPanel;
+    private final ServerPanel serverPanel;
 
     private final transient SessionStore store = new SessionStore(new StoreListener());
     private transient StateChart shownChart;
@@ -90,7 +94,14 @@ public class TraceServerUI extends JPanel {
         status.setBorder(BorderFactory.createEmptyBorder(3, 5, 3, 5));
         status.add(BorderLayout.LINE_START, connectionStatusLabel);
 
-        add(BorderLayout.NORTH, controls);
+        // Is only shown if the server can start FSMs.
+        serverPanel = new ServerPanel(new ServerListener());
+        serverPanel.setVisible(false);
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(BorderLayout.NORTH, controls);
+        top.add(BorderLayout.SOUTH, serverPanel);
+
+        add(BorderLayout.NORTH, top);
         add(BorderLayout.CENTER, center);
         add(BorderLayout.SOUTH, status);
         setStatus(Color.RED, "Not connected");
@@ -135,13 +146,16 @@ public class TraceServerUI extends JPanel {
         setConnected(true);
         connection = new TraceConnection(uri, SwingUtilities::invokeLater, new ConnectionListener());
         protocol = new TraceProtocol(store, new String(token.getPassword()), connection::send,
-                controlPanel::showError);
+                new ProtocolListener());
         showSelected();
     }
 
     private void setDisconnected(String message) {
+        TraceProtocol closedProtocol = protocol;
         connection = null;
         protocol = null;
+        closedProtocol.connectionClosed();
+        serverPanel.disconnected();
         setConnected(false);
         setStatus(Color.RED, message);
         showSelected();
@@ -163,7 +177,11 @@ public class TraceServerUI extends JPanel {
         if (session != null && session.getChart() == null && protocol != null) {
             protocol.requestModel(session.getId());
         }
-        controlPanel.setSession(protocol != null && protocol.isReady() ? session : null);
+        boolean isReady = protocol != null && protocol.isReady();
+        controlPanel.setSession(isReady ? session : null);
+        serverPanel.setVisible(isReady && protocol.isFsmServer());
+        FsmRun run = isReady && session != null ? session.getRun() : null;
+        serverPanel.setRun(run, run != null && store.isActive(run));
         StateChart chart = session == null ? null : session.getChart();
         if (chart != shownChart) {
             shownChart = chart;
@@ -215,6 +233,68 @@ public class TraceServerUI extends JPanel {
         }
     }
 
+    private final class ServerListener implements ServerPanel.Listener {
+        @Override
+        public void upload(String packageName, PackageFiles files, Consumer<List<String>> resultListener) {
+            getProtocol().upload(packageName, files, resultListener);
+        }
+
+        @Override
+        public void startPackage(String packageName, String data) {
+            getProtocol().startPackage(packageName, data);
+        }
+
+        @Override
+        public void stopRun(FsmRun run) {
+            getProtocol().stopRun(run);
+        }
+
+        @Override
+        public void restartRun(FsmRun run) {
+            getProtocol().restartRun(run);
+        }
+
+        @Override
+        public FsmRun getActiveRun(String packageName) {
+            return store.getActiveRun(packageName);
+        }
+
+        @Override
+        public void updatePackages() {
+            getProtocol().requestPackages();
+        }
+
+        @Override
+        public void showError(String message) {
+            controlPanel.showError(message);
+        }
+
+        private TraceProtocol getProtocol() {
+            if (protocol == null) {
+                // Possible while a dialog is open.
+                throw new IllegalStateException("Not connected");
+            }
+            return protocol;
+        }
+    }
+
+    private final class ProtocolListener implements TraceProtocol.Listener {
+        @Override
+        public void commandFailed(String message) {
+            controlPanel.showError(message);
+        }
+
+        @Override
+        public void packagesChanged(List<PackageInfo> packages) {
+            serverPanel.setPackages(packages);
+        }
+
+        @Override
+        public void runStarted(int sessionId) {
+            sessionTree.selectSession(sessionId);
+        }
+    }
+
     private final class ConnectionListener implements TraceConnection.Listener {
         @Override
         public void messageReceived(String message) {
@@ -257,7 +337,9 @@ public class TraceServerUI extends JPanel {
         @Override
         public void sessionsChanged(Collection<TraceSession> sessions) {
             sessionTree.repaint();
-            if (sessions.contains(sessionTree.getSelected())) {
+            TraceSession selected = sessionTree.getSelected();
+            // The run of the selected session also depends on the other sessions of this run.
+            if (selected != null && (sessions.contains(selected) || selected.getRun() != null)) {
                 showSelected();
             }
         }

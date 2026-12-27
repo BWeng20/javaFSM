@@ -1,15 +1,19 @@
 package com.bw.fsm.ui.client;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
+import com.bw.fsm.ui.sessions.FsmRun;
 import com.bw.fsm.ui.sessions.SessionStore;
 import com.bw.fsm.ui.sessions.TraceSession;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -36,6 +40,25 @@ public class TraceProtocolTest {
 
     private final List<String> sent = new ArrayList<>();
     private final List<String> errors = new ArrayList<>();
+    private final List<PackageInfo> packages = new ArrayList<>();
+    private final List<Integer> startedSessions = new ArrayList<>();
+    private final TraceProtocol.Listener listener = new TraceProtocol.Listener() {
+        @Override
+        public void commandFailed(String message) {
+            errors.add(message);
+        }
+
+        @Override
+        public void packagesChanged(List<PackageInfo> newPackages) {
+            packages.clear();
+            packages.addAll(newPackages);
+        }
+
+        @Override
+        public void runStarted(int sessionId) {
+            startedSessions.add(sessionId);
+        }
+    };
     private SessionStore store;
     private TraceProtocol protocol;
 
@@ -48,7 +71,7 @@ public class TraceProtocolTest {
         sent.clear();
         errors.clear();
         store = new SessionStore(new NoListener());
-        protocol = new TraceProtocol(store, token, message -> sent.add(message.replace('"', '\'')), errors::add);
+        protocol = new TraceProtocol(store, token, message -> sent.add(message.replace('"', '\'')), listener);
     }
 
     private void handle(String message) throws TraceProtocol.ProtocolException {
@@ -172,6 +195,118 @@ public class TraceProtocolTest {
         handle("{'type':'result','id':3,'value':{'a':[1,null,'b']}}");
         assertEquals(results, List.of("y: Unknown y", "x: {\"a\":[1,null,\"b\"]}"));
         assertEquals(errors, List.of("Session 1 is not paused"));
+    }
+
+    /**
+     * Connects to a server with one session of run 1. The next request has the id 5.
+     */
+    private void connectToFsmServer() throws TraceProtocol.ProtocolException {
+        createProtocol("");
+        startedSessions.clear();
+        handle("{'type':'hello','protocol':1,'program':'rFSM','version':'1','fsmServer':true}");
+        handle("{'type':'snapshot','id':1,'sequence':0,'sessions':["
+                + "{'session':1,'name':'a','run':1,'phase':'running','activeStates':[]}]}");
+        assertEquals(sent.subList(2, sent.size()),
+                List.of("{'id':3,'request':'packages'}", "{'id':4,'request':'runs'}"));
+        handle("{'type':'ok','id':2}");
+        handle("{'type':'packages','id':3,'packages':[{'name':'p','version':2}]}");
+        handle("{'type':'runs','id':4,'runs':[{'run':1,'package':'p','version':1,'session':1,'phase':'running'}]}");
+        assertEquals(packages, List.of(new PackageInfo("p", 2)));
+        assertEquals(store.getSession(1).getRun(), new FsmRun(1, "p", 1));
+        sent.clear();
+    }
+
+    @Test
+    public void runsAreControlled() throws TraceProtocol.ProtocolException {
+        hello(false);
+        snapshot(1, 0, "s1");
+        assertFalse(protocol.isFsmServer());
+        connectToFsmServer();
+        assertTrue(protocol.isFsmServer());
+        for (String data : List.of("{", "1", "[1]")) {
+            expectThrows(IllegalArgumentException.class, () -> protocol.startPackage("p", data));
+        }
+        sent.clear();
+        FsmRun first = store.getSession(1).getRun();
+        protocol.stopRun(first);
+        protocol.restartRun(first);
+        assertTrue(sent.get(0).endsWith("'request':'stop','run':1}"), sent.get(0));
+        // The data of a run that was not started by this client is unknown.
+        assertTrue(sent.get(1).endsWith("'request':'restart','run':1}"), sent.get(1));
+    }
+
+    private static String idOf(String request) {
+        return request.replaceFirst("^.'id':(\\d+).*", "$1");
+    }
+
+    @Test
+    public void restartUsesTheSameData() throws TraceProtocol.ProtocolException {
+        connectToFsmServer();
+        protocol.startPackage("p", "{\"x\":1}");
+        assertTrue(sent.get(0).endsWith("'request':'start','package':'p','data':{'x':1}}"), sent.get(0));
+        handle("{'type':'run','id':" + idOf(sent.get(0))
+                + ",'run':2,'package':'p','version':2,'session':5,'phase':'running'}");
+        assertEquals(startedSessions, List.of(5));
+        handle("{'type':'traces','records':[{'sequence':1,'session':5,'type':'sessionStarted','name':'a','run':2}]}");
+        FsmRun run = store.getSession(5).getRun();
+        assertEquals(run, new FsmRun(2, "p", 2));
+        assertEquals(store.getActiveRun("p"), run);
+        protocol.restartRun(run);
+        assertTrue(sent.get(1).endsWith("'request':'restart','run':2,'data':{'x':1}}"), sent.get(1));
+        // Refused, so the old run is still there.
+        handle("{'type':'error','id':" + idOf(sent.get(1)) + ",'message':'Broken'}");
+        assertEquals(errors, List.of("Broken"));
+        handle("{'type':'traces','records':[{'sequence':2,'session':5,'type':'sessionEnded'}]}");
+        assertEquals(store.getActiveRun("p"), new FsmRun(1, "p", 1));
+        // There is nothing to stop anymore.
+        protocol.restartRun(run);
+        assertTrue(sent.get(2).endsWith("'request':'start','package':'p','data':{'x':1}}"), sent.get(2));
+        assertEquals(sent.size(), 3);
+    }
+
+    @Test
+    public void unknownRunsAreRequestedOnce() throws TraceProtocol.ProtocolException {
+        connectToFsmServer();
+        handle("{'type':'traces','records':[{'sequence':1,'session':7,'type':'sessionStarted','name':'b','run':9}]}");
+        handle("{'type':'traces','records':[{'sequence':2,'session':7,'type':'stateEntered','state':'s'}]}");
+        assertEquals(sent.size(), 1);
+        assertTrue(sent.get(0).endsWith("'request':'runs'}"), sent.get(0));
+        assertFalse(store.getSession(7).getRun().isKnown());
+        expectThrows(IllegalStateException.class, () -> {
+            handle("{'type':'traces','records':[{'sequence':3,'session':7,'type':'sessionEnded'}]}");
+            protocol.restartRun(store.getSession(7).getRun());
+        });
+    }
+
+    @Test
+    public void uploadReturnsAllErrors() throws Exception {
+        Path folder = Files.createTempDirectory("upload");
+        try {
+            Path main = Files.writeString(folder.resolve("m.scxml"), "<scxml/>");
+            PackageFiles files = new PackageFiles(main);
+            List<List<String>> results = new ArrayList<>();
+            connectToFsmServer();
+            protocol.upload("p", files, results::add);
+            assertTrue(sent.get(0).endsWith(
+                    "'request':'upload','package':'p','main':'m.scxml','files':{'m.scxml':'<scxml/>'}}"), sent.get(0));
+            handle("{'type':'error','id':" + idOf(sent.get(0)) + ",'message':'Rejected','errors':['a','b']}");
+            protocol.upload("p", files, results::add);
+            handle("{'type':'uploaded','id':" + idOf(sent.get(1)) + ",'package':'p','version':3}");
+            assertTrue(sent.get(2).endsWith("'request':'packages'}"), sent.get(2));
+            protocol.upload("p", files, results::add);
+            protocol.connectionClosed();
+            assertEquals(results, List.of(List.of("a", "b"), List.of(), List.of("The connection was closed")));
+            assertEquals(errors, List.of());
+
+            connectToFsmServer();
+            files.add(Files.writeString(folder.resolve("large.txt"), "x".repeat(17_000_000)));
+            expectThrows(IllegalArgumentException.class, () -> protocol.upload("p", files, results::add));
+            assertEquals(sent, List.of());
+        } finally {
+            Files.deleteIfExists(folder.resolve("large.txt"));
+            Files.deleteIfExists(folder.resolve("m.scxml"));
+            Files.deleteIfExists(folder);
+        }
     }
 
     @Test

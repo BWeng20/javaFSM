@@ -9,6 +9,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
@@ -46,6 +47,7 @@ public final class SessionStore {
     }
 
     private final Map<Integer, TraceSession> sessions = new TreeMap<>();
+    private final Map<Integer, FsmRun> runs = new HashMap<>();
     private final Deque<TraceSession> endedSessions = new ArrayDeque<>();
     private final Listener listener;
 
@@ -74,6 +76,7 @@ public final class SessionStore {
      */
     public void replaceSessions(JsonNode snapshot) {
         sessions.clear();
+        runs.clear();
         endedSessions.clear();
         for (JsonNode node : snapshot) {
             TraceSession session = createSession(node);
@@ -92,10 +95,53 @@ public final class SessionStore {
         listener.sessionsReplaced();
     }
 
-    private static TraceSession createSession(JsonNode node) {
+    private TraceSession createSession(JsonNode node) {
         JsonNode parent = node.path("parent");
-        return new TraceSession(node.path("session").asInt(), node.path("name").asText(),
+        TraceSession session = new TraceSession(node.path("session").asInt(), node.path("name").asText(),
                 parent.isNumber() ? parent.asInt() : null);
+        JsonNode run = node.path("run");
+        if (run.isNumber()) {
+            session.setRun(runs.computeIfAbsent(run.asInt(), FsmRun::unknown));
+        }
+        return session;
+    }
+
+    /**
+     * Adds package and version of runs.
+     *
+     * @param nodes The runs as described by the trace protocol.
+     */
+    public void addRuns(Iterable<JsonNode> nodes) {
+        for (JsonNode node : nodes) {
+            int id = node.path("run").asInt();
+            runs.put(id, new FsmRun(id, node.path("package").asText(), node.path("version").asInt()));
+        }
+        List<TraceSession> changed = new ArrayList<>();
+        for (TraceSession session : sessions.values()) {
+            if (session.getRun() != null && !session.getRun().isKnown()) {
+                session.setRun(runs.get(session.getRun().id()));
+                changed.add(session);
+            }
+        }
+        if (!changed.isEmpty()) {
+            listener.sessionsChanged(changed);
+        }
+    }
+
+    /**
+     * Checks if some sessions of a run have not ended.
+     */
+    public boolean isActive(FsmRun run) {
+        return sessions.values().stream().anyMatch(session -> session.getRun() != null
+                && session.getRun().id() == run.id() && !session.getPhase().hasEnded());
+    }
+
+    /**
+     * Gets the newest active run of a package or null.
+     */
+    public FsmRun getActiveRun(String packageName) {
+        return runs.values().stream().filter(run -> packageName.equals(run.packageName()) && isActive(run))
+                .max(Comparator.comparingInt(FsmRun::id)).orElse(null);
     }
 
     /**

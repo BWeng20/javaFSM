@@ -85,17 +85,27 @@ Remind, that these runtime flags only work, if these features are statically ena
 
 The subproject `javaFSM-traceServerUI` shows the sessions of a running program, their traces and a diagram with the active 
 states. It can also send events to the sessions, pause them, execute them step 
-by step, evaluate expressions and cancel them. It is not designed for production, but you can use it as base for own extensions.
+by step, evaluate expressions and cancel them. FSMs can be uploaded with all files they need, started, stopped and 
+restarted. It is not designed for production, but you can use it as base for own extensions.
 
 It connects to a trace server via WebSocket. Currently only [rFSM](https://github.com/BWeng20/ruFSM) has such a server, 
-the one for javaFSM is still missing. Start a FSM with rFSM and then the UI: 
+the one for javaFSM is still missing. Start rFSM, with or without a FSM, and then the UI: 
 
 ```
-cargo run --features TraceServer --bin fsm -- -trace:port 4711 <scxml-file>
+cargo run --features TraceServer --bin fsm -- -trace:port 4711 [<scxml-file>]
 gradlew :javaFSM-traceServerUI:run --args="127.0.0.1:4711"
 ```
 
 To build the UI, the project `jStateLayout` has to be checked out next to this project. All other variants don't need it.
+
+To get a single file with the UI and all libraries, use
+
+```
+gradlew :javaFSM-traceServerUI:fatJar
+```
+
+The result `ui/build/dist/fsm-trace-client.jar` can be started with `java -jar` and is also part of rFSM (folder `tools`). 
+It has to be copied to rFSM manually after changes. 
 
 
 ## How To Use

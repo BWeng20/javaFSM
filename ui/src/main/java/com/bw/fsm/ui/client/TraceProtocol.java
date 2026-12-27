@@ -1,14 +1,19 @@
 package com.bw.fsm.ui.client;
 
+import com.bw.fsm.ui.sessions.FsmRun;
 import com.bw.fsm.ui.sessions.SessionStore;
+import com.bw.fsm.ui.sessions.TraceSession;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -21,6 +26,33 @@ import java.util.function.Consumer;
 public final class TraceProtocol {
 
     private static final int VERSION = 1;
+
+    /**
+     * The server closes the connection if a request is larger.
+     */
+    private static final int MAX_REQUEST_SIZE = 16 * 1024 * 1024;
+
+    /**
+     * Informed about responses of the server.
+     */
+    public interface Listener {
+        /**
+         * A command was rejected, e.g. because the session has already ended.
+         */
+        void commandFailed(String message);
+
+        /**
+         * @param packages All packages of the server.
+         */
+        void packagesChanged(List<PackageInfo> packages);
+
+        /**
+         * A run was started by this client.
+         *
+         * @param sessionId The started session, possibly it is not in the store yet.
+         */
+        void runStarted(int sessionId);
+    }
 
     /**
      * The connection can't be used.
@@ -38,10 +70,18 @@ public final class TraceProtocol {
     private final SessionStore store;
     private final String token;
     private final Consumer<String> sender;
-    private final Consumer<String> errorListener;
+    private final Listener listener;
     private final Set<Long> commandIds = new HashSet<>();
     private final Map<Long, Consumer<String>> evaluations = new HashMap<>();
+    private final Map<Long, Consumer<List<String>>> uploads = new HashMap<>();
     private final Set<Integer> requestedModels = new HashSet<>();
+    private final Set<Integer> requestedRuns = new HashSet<>();
+
+    /**
+     * Initial data of the runs, the first map is for requests without a response. A run without data has no entry.
+     */
+    private final Map<Long, JsonNode> requestedData = new HashMap<>();
+    private final Map<Integer, JsonNode> dataByRun = new HashMap<>();
 
     private long lastRequestId;
     private long loginId = -1;
@@ -55,18 +95,18 @@ public final class TraceProtocol {
     private long snapshotSequence;
     private String program = "";
     private boolean ready;
+    private boolean fsmServer;
 
     /**
      * @param store         Is updated by the messages.
      * @param token         Used if the server needs a login, can be empty.
      * @param sender        Sends a message to the server.
-     * @param errorListener Gets the reason if a session can't be controlled, e.g. because it has already ended.
      */
-    public TraceProtocol(SessionStore store, String token, Consumer<String> sender, Consumer<String> errorListener) {
+    public TraceProtocol(SessionStore store, String token, Consumer<String> sender, Listener listener) {
         this.store = store;
         this.token = token;
         this.sender = sender;
-        this.errorListener = errorListener;
+        this.listener = listener;
     }
 
     /**
@@ -85,6 +125,107 @@ public final class TraceProtocol {
     }
 
     /**
+     * Checks if FSMs can be uploaded and started.
+     */
+    public boolean isFsmServer() {
+        return ready && fsmServer;
+    }
+
+    /**
+     * Uploads a package as new version.
+     *
+     * @param resultListener Gets all errors, the list is empty if the package was accepted.
+     * @throws IllegalArgumentException If the package is too large.
+     */
+    public void upload(String packageName, PackageFiles files, Consumer<List<String>> resultListener) {
+        ObjectNode request = createRequest("upload");
+        request.put("package", packageName);
+        request.put("main", files.getMainName());
+        ObjectNode contents = request.putObject("files");
+        files.getContents().forEach(contents::put);
+        checkReady();
+        if (request.toString().getBytes(StandardCharsets.UTF_8).length > MAX_REQUEST_SIZE) {
+            throw new IllegalArgumentException("The files are too large, only 16 MiB are possible");
+        }
+        uploads.put(send(request), resultListener);
+    }
+
+    /**
+     * Starts the newest version of a package.
+     *
+     * @param data JSON object with initial values for the data of the FSM or an empty text for none.
+     * @throws IllegalArgumentException If the data is no valid JSON object.
+     */
+    public void startPackage(String packageName, String data) {
+        JsonNode values = data.isBlank() ? null : parseData(data);
+        if (values != null && !values.isObject()) {
+            throw new IllegalArgumentException("The start data has to be a JSON object, e.g. {\"x\": 1}");
+        }
+        startPackage(packageName, values);
+    }
+
+    private void startPackage(String packageName, JsonNode data) {
+        ObjectNode request = createRequest("start");
+        request.put("package", packageName);
+        sendStart(request, data);
+    }
+
+    private void sendStart(ObjectNode request, JsonNode data) {
+        if (data != null) {
+            request.set("data", data);
+        }
+        sendCommand(request);
+        if (data != null) {
+            requestedData.put(request.path("id").asLong(), data);
+        }
+    }
+
+    /**
+     * Stops all sessions of a run.
+     */
+    public void stopRun(FsmRun run) {
+        ObjectNode request = createRequest("stop");
+        request.put("run", run.id());
+        sendCommand(request);
+    }
+
+    /**
+     * Replaces a run by the newest version of its package. If the run was started by this client, the same data is used
+     * again. A run that has already ended is only started again.
+     */
+    public void restartRun(FsmRun run) {
+        JsonNode data = dataByRun.get(run.id());
+        if (store.isActive(run)) {
+            ObjectNode request = createRequest("restart");
+            request.put("run", run.id());
+            sendStart(request, data);
+        } else if (run.isKnown()) {
+            startPackage(run.packageName(), data);
+        } else {
+            throw new IllegalStateException("The package of this run is not known");
+        }
+    }
+
+    /**
+     * Requests the packages, also other clients can add some.
+     */
+    public void requestPackages() {
+        if (isFsmServer()) {
+            send(createRequest("packages"));
+        }
+    }
+
+    /**
+     * Has to be called if the connection is closed.
+     */
+    public void connectionClosed() {
+        ready = false;
+        List<Consumer<List<String>>> waiting = List.copyOf(uploads.values());
+        uploads.clear();
+        waiting.forEach(upload -> upload.accept(List.of("The connection was closed")));
+    }
+
+    /**
      * Sends an event to a session.
      *
      * @param data JSON or an empty text for none.
@@ -95,13 +236,17 @@ public final class TraceProtocol {
         request.put("session", sessionId);
         request.put("event", event);
         if (!data.isBlank()) {
-            try {
-                request.set("data", mapper.readTree(data));
-            } catch (JsonProcessingException e) {
-                throw new IllegalArgumentException("The data is no valid JSON: " + e.getOriginalMessage(), e);
-            }
+            request.set("data", parseData(data));
         }
         sendCommand(request);
+    }
+
+    private JsonNode parseData(String data) {
+        try {
+            return mapper.readTree(data);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("The data is no valid JSON: " + e.getOriginalMessage(), e);
+        }
     }
 
     /**
@@ -206,18 +351,47 @@ public final class TraceProtocol {
                     subscribeId = send(request);
                     requestedModels.clear();
                     ready = true;
+                    requestedRuns.clear();
                     store.replaceSessions(message.path("sessions"));
+                    requestPackages();
+                    requestRuns();
                 }
             }
             case "model" -> store.setModel(message.path("session").asInt(), message.path("model"));
             case "traces" -> handleTraces(message);
+            case "packages" -> {
+                List<PackageInfo> packages = new ArrayList<>();
+                for (JsonNode node : message.path("packages")) {
+                    packages.add(new PackageInfo(node.path("name").asText(), node.path("version").asInt()));
+                }
+                listener.packagesChanged(packages);
+            }
+            case "uploaded" -> {
+                requestPackages();
+                endUpload(id, List.of());
+            }
+            case "runs" -> store.addRuns(message.path("runs"));
+            case "run" -> {
+                commandIds.remove(id);
+                JsonNode data = requestedData.remove(id);
+                if (data != null) {
+                    dataByRun.put(message.path("run").asInt(), data);
+                }
+                store.addRuns(List.of(message));
+                listener.runStarted(message.path("session").asInt());
+            }
             case "result" -> endEvaluation(id, message.path("value").toString());
             case "error" -> {
                 // Models are possibly not available anymore, all others are needed.
                 if (evaluations.containsKey(id)) {
                     endEvaluation(id, message.path("message").asText().trim());
+                } else if (uploads.containsKey(id)) {
+                    List<String> errors = new ArrayList<>();
+                    message.path("errors").forEach(error -> errors.add(error.asText()));
+                    endUpload(id, errors.isEmpty() ? List.of(message.path("message").asText()) : errors);
                 } else if (commandIds.remove(id)) {
-                    errorListener.accept(message.path("message").asText());
+                    requestedData.remove(id);
+                    listener.commandFailed(message.path("message").asText());
                 } else if (id == -1 || id == loginId || id == snapshotId || id == subscribeId) {
                     throw new ProtocolException(message.path("message").asText());
                 }
@@ -235,12 +409,34 @@ public final class TraceProtocol {
         }
     }
 
+    private void endUpload(long id, List<String> errors) {
+        Consumer<List<String>> upload = uploads.remove(id);
+        if (upload != null) {
+            upload.accept(errors);
+        }
+    }
+
+    /**
+     * Requests packages and versions of runs that were started by other clients or before this client was connected.
+     */
+    private void requestRuns() {
+        boolean isMissing = false;
+        for (TraceSession session : store.getSessions()) {
+            FsmRun run = session.getRun();
+            isMissing |= run != null && !run.isKnown() && requestedRuns.add(run.id());
+        }
+        if (isMissing) {
+            send(createRequest("runs"));
+        }
+    }
+
     private void handleHello(JsonNode message) throws ProtocolException {
         int version = message.path("protocol").asInt();
         if (version != VERSION) {
             throw new ProtocolException("Protocol version " + version + " is not supported");
         }
         program = message.path("program").asText() + " " + message.path("version").asText();
+        fsmServer = message.path("fsmServer").asBoolean();
         if (!message.path("loginRequired").asBoolean()) {
             requestSnapshot();
         } else if (token.isEmpty()) {
@@ -262,6 +458,7 @@ public final class TraceProtocol {
         } else {
             sequence = records.get(records.size() - 1).path("sequence").asLong();
             store.addTraces(records);
+            requestRuns();
         }
     }
 
