@@ -3,13 +3,18 @@ package com.bw.fsm.datamodel;
 import com.bw.fsm.*;
 import com.bw.fsm.actions.ActionWrapper;
 import com.bw.fsm.eventIoProcessor.EventIOProcessor;
+import com.bw.fsm.eventIoProcessor.ScxmlEventIOProcessor;
 import com.bw.fsm.tracer.Tracer;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * <b>W3C says</b>:<br>
@@ -26,7 +31,15 @@ public class GlobalData {
 
     public String source;
     public FsmExecutor executor;
+    /**
+     * Custom actions, shared with invoked sessions.
+     */
     public ActionWrapper actions = new ActionWrapper();
+
+    /**
+     * Functions of the datamodel. Custom actions with the same name are preferred.
+     */
+    public final ActionWrapper internal_functions = new ActionWrapper();
     public @NotNull
     final Tracer tracer;
     public OrderedSet<State> configuration = new OrderedSet<>();
@@ -41,7 +54,24 @@ public class GlobalData {
     /**
      * Invoked Sessions. Key: InvokeId.
      */
-    public HashMap<String, ScxmlSession> child_sessions = new HashMap<>();
+    public Map<String, ScxmlSession> child_sessions = new ConcurrentHashMap<>();
+
+    /**
+     * Ids of cancelled invocations. Events from these sessions are ignored.
+     */
+    public final Set<String> cancelled_invokes = new HashSet<>();
+
+    /**
+     * Set to end the session after the current transition.
+     */
+    public volatile boolean cancel_requested = false;
+
+    /**
+     * Maximal number of "error.execution" events without an external event, 0 for no limit.
+     * See {@link FsmExecutor#ERROR_LIMIT_OPTION}.
+     */
+    public int error_limit = FsmExecutor.DEFAULT_ERROR_LIMIT;
+    private long error_count = 0;
 
     /**
      * Set if this FSM was created as result of some invoke.
@@ -63,7 +93,7 @@ public class GlobalData {
     /**
      * Stores any delayed send (with a "sendid"), Key: sendid
      */
-    public Map<String, FsmTimer> delayed_send = new HashMap<>();
+    public Map<String, FsmTimer> delayed_send = new ConcurrentHashMap<>();
     public Map<String, EventIOProcessor> io_processors = new HashMap<>();
 
     /**
@@ -71,14 +101,86 @@ public class GlobalData {
      */
     public final Map<String, Data> data = new HashMap<>();
 
+    /**
+     * Names of system variables in {@link #data}.
+     */
+    private final Set<String> readonly_names = new HashSet<>();
+
     public GlobalData(@NotNull Tracer tracer) {
         this.tracer = Objects.requireNonNull(tracer);
     }
 
-    public void enqueue_internal(Event event) {
+    /**
+     * Checks if the name belongs to a system variable.
+     */
+    public boolean is_readonly(String name) {
+        return readonly_names.contains(name);
+    }
+
+    /**
+     * Sets a system variable. Expressions can't modify the variable or its elements.
+     */
+    public void set_readonly(String name, Data value) {
+        // Events and constants can be shared with other sessions.
+        final Data copy = value.getCopy();
+        copy.set_readonly(true);
+        readonly_names.add(name);
+        data.put(name, copy);
+    }
+
+    /**
+     * Executes the custom action or, if there is none with this name, the internal function of the datamodel.
+     */
+    public Data execute_action(String name, java.util.List<Data> arguments) throws Exception {
+        final boolean is_custom = actions.actions.containsKey(name);
+        return (is_custom ? actions : internal_functions).execute(name, arguments, this);
+    }
+
+    /**
+     * Adds the event to the internal queue.<br>
+     * The number of "error.execution" events is limited, see {@link FsmExecutor#ERROR_LIMIT_OPTION}.
+     */
+    public synchronized void enqueue_internal(Event event) {
+        if (error_limit > 0 && event.etype == EventType.platform && Event.ERROR_EXECUTION.equals(event.name)) {
+            ++error_count;
+            if (error_count > error_limit) {
+                if (error_count == error_limit + 1L) {
+                    Log.error("Session %s: more than %d '%s' events, possibly an endless loop. Further ones are " +
+                                    "ignored until the session handles an event from outside (see option '%s').",
+                            session_id, error_limit, Event.ERROR_EXECUTION, FsmExecutor.ERROR_LIMIT_OPTION);
+                }
+                return;
+            }
+        }
         if (StaticOptions.trace_event) {
             tracer.event_internal_send(session_id, event);
         }
         this.internalQueue.enqueue(event);
+    }
+
+    /**
+     * Restarts the count of errors, see {@link FsmExecutor#ERROR_LIMIT_OPTION}.<br>
+     * Has to be called without an event if the session starts to wait for external events, and
+     * with each external event.<br>
+     * If the limit was exceeded, the event has to come from outside. An error handler possibly sent
+     * events to its own session, they would start the endless loop again.
+     */
+    public synchronized void restart_error_count(@Nullable Event external_event) {
+        if (error_count == 0)
+            return;
+        final boolean is_from_outside = external_event != null
+                && !(ScxmlEventIOProcessor.SCXML_TARGET_SESSION_ID_PREFIX + session_id).equals(external_event.origin);
+        if (is_from_outside || error_count <= error_limit)
+            error_count = 0;
+    }
+
+    /**
+     * Ensures that the session handles the events in the internal queue.<br>
+     * Has to be called if possibly some internal events were added outside the thread of the
+     * session, e.g. by a timer, as the session normally waits for external events only.
+     */
+    public void wake_up() {
+        if (!this.internalQueue.isEmpty())
+            this.externalQueue.enqueue(Event.new_simple(Fsm.EVENT_WAKE_UP));
     }
 }

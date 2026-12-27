@@ -12,7 +12,12 @@ public class Expression implements ExecutableContent {
 
     @Override
     public boolean execute(Datamodel datamodel, Fsm fsm) {
-        datamodel.execute(this.content);
+        if (this.content.is_empty())
+            return true;
+        if (datamodel.execute(this.content) instanceof Data.Error) {
+            datamodel.internal_error_execution();
+            return false;
+        }
         return true;
     }
 

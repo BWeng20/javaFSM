@@ -7,15 +7,26 @@ import com.bw.fsm.eventIoProcessor.ScxmlEventIOProcessor;
 import com.bw.fsm.serializer.DefaultProtocolReader;
 import com.bw.fsm.serializer.FsmReader;
 import com.bw.fsm.tracer.TraceMode;
+import org.jetbrains.annotations.Nullable;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 public class FsmExecutor {
+
+    /**
+     * Option to limit the number of "error.execution" events a session can raise without waiting for an
+     * event. A handler for the error that fails itself would be an endless loop. 0 disables the limit.
+     */
+    public static final String ERROR_LIMIT_OPTION = "error:limit";
+    public static final int DEFAULT_ERROR_LIMIT = 10;
+    public static final Arguments.Option ERROR_LIMIT_ARGUMENT = new Arguments.Option(ERROR_LIMIT_OPTION).withValue();
 
     public ExecutorState state = new ExecutorState();
 
@@ -37,7 +48,10 @@ public class FsmExecutor {
 
 
     public void set_global_options_from_arguments(Map<String, String> named_arguments) {
-        // Currently only Datamodel options are relevant. Ignore all other stuff.
+        final String error_limit = named_arguments.get(ERROR_LIMIT_OPTION);
+        if (error_limit != null)
+            this.state.error_limit = parse_error_limit(error_limit);
+        // Ignore all other stuff.
         for (var entry : named_arguments.entrySet()) {
             if (entry.getKey().startsWith(Datamodel.DATAMODEL_OPTION_PREFIX)) {
                 this.state
@@ -46,6 +60,18 @@ public class FsmExecutor {
                                 entry.getValue());
             }
         }
+    }
+
+    private static int parse_error_limit(String value) {
+        try {
+            final int limit = Integer.parseInt(value.trim());
+            if (limit >= 0)
+                return limit;
+        } catch (NumberFormatException e) {
+            // Reported below
+        }
+        throw new IllegalArgumentException(String.format(
+                "Illegal value '%s' for option '%s', a number of errors is expected", value, ERROR_LIMIT_OPTION));
     }
 
     public void set_include_paths(IncludePaths include_path) {
@@ -85,55 +111,82 @@ public class FsmExecutor {
 
     /**
      * Loads and starts the specified FSM with some data set.
-     * <br> Normally used if a child-FSM is started from a parent FSM.
      *
-     * @param parent The session if of the parent session or null.
+     * @param uri       A URL or a path.
+     * @param parent    The session if of the parent session or null.
+     * @param invoke_id The id of the invocation or null.
+     * @throws RuntimeException If the FSM can't be loaded.
      */
     public ScxmlSession execute_with_data(
-            String url,
+            String uri,
             ActionWrapper actions,
             java.util.List<ParamPair> data,
             Integer parent,
             String invoke_id,
             TraceMode trace
     ) {
-        String extension = IOTool.getFileExtension(url);
-
-        Fsm fsm = null;
-
-        // Use reader to parse the scxml file:
-        try {
-            if ("scxml".equalsIgnoreCase(extension) || "xml".equalsIgnoreCase(extension)) {
-                if (StaticOptions.debug)
-                    Log.debug("Loading FSM from XML %s", url);
-                ScxmlReader sr = new ScxmlReader().withIncludePaths(this.include_paths);
-                fsm = sr.parse_from_url(new URL(url));
-            } else if ("rfsm".equalsIgnoreCase(extension)) {
-                if (StaticOptions.debug)
-                    Log.debug("Loading FSM from binary %s", url);
-                try (InputStream is = new URL(url).openStream()) {
-                    FsmReader reader = new FsmReader(new DefaultProtocolReader(is));
-                    fsm = reader.read();
-                }
-            }
-        } catch (Exception e) {
-            Log.error("Failed to parse %s", url);
-            throw new RuntimeException(e);
-        }
-
-
-        if (fsm != null) {
-            fsm.file = url;
-            fsm.caller_invoke_id = invoke_id;
-            fsm.parent_session_id = parent;
-            return fsm.start_fsm_with_data(actions, this, data, trace);
-        } else {
-            return null;
-        }
+        return execute_with_data(uri, actions, data, parent, invoke_id, trace, null);
     }
 
-    /// Loads and starts the specified FSM with some data set.\
-    /// Normally used if a child-FSM is started from a parent FSM, in this case via inline content.
+    /**
+     * Loads and starts the specified FSM with some data set.
+     * <br> Used if a child-FSM is started from a parent FSM.
+     *
+     * @param containing_file The file of the parent FSM or null. Relative paths start there.
+     */
+    ScxmlSession execute_with_data(
+            String uri,
+            ActionWrapper actions,
+            java.util.List<ParamPair> data,
+            Integer parent,
+            String invoke_id,
+            TraceMode trace,
+            @Nullable Path containing_file
+    ) {
+        final Fsm fsm;
+        try {
+            fsm = load(uri, containing_file);
+        } catch (Exception e) {
+            Log.error("Failed to load %s: %s", uri, e.getMessage());
+            throw new RuntimeException(e);
+        }
+        fsm.file = uri;
+        return start(fsm, actions, data, parent, invoke_id, trace);
+    }
+
+    private Fsm load(String uri, @Nullable Path containing_file) throws IOException {
+        final ScxmlReader reader = new ScxmlReader().withIncludePaths(this.include_paths);
+        final String extension = IOTool.getFileExtension(uri);
+        if ("scxml".equalsIgnoreCase(extension) || "xml".equalsIgnoreCase(extension)) {
+            if (StaticOptions.debug)
+                Log.debug("Loading FSM from XML %s", uri);
+            return reader.parse_for_session(uri, containing_file);
+        } else if ("rfsm".equalsIgnoreCase(extension)) {
+            if (StaticOptions.debug)
+                Log.debug("Loading FSM from binary %s", uri);
+            final Path file = reader.find_file(uri, containing_file);
+            if (file != null)
+                return FsmReader.read_from_file(file);
+            try (InputStream is = new BufferedInputStream(new URL(uri).openStream())) {
+                return new FsmReader(new DefaultProtocolReader(is)).read();
+            }
+        }
+        throw new IOException(String.format("Files of type '%s' are not supported", extension));
+    }
+
+    private ScxmlSession start(
+            Fsm fsm,
+            ActionWrapper actions,
+            java.util.List<ParamPair> data,
+            Integer parent,
+            String invoke_id,
+            TraceMode trace) {
+        fsm.caller_invoke_id = invoke_id == null || invoke_id.isEmpty() ? null : invoke_id;
+        fsm.parent_session_id = parent;
+        return fsm.start_fsm_with_data(actions == null ? new ActionWrapper() : actions, this, data, trace);
+    }
+
+    /// Loads and starts the specified FSM with some data set.
     public ScxmlSession execute_with_data_from_xml(
             String xml,
             ActionWrapper actions,
@@ -142,21 +195,24 @@ public class FsmExecutor {
             String invoke_id,
             TraceMode trace
     ) throws IOException {
+        return execute_with_data_from_xml(xml, actions, data, parent, invoke_id, trace, null);
+    }
+
+    /// Loads and starts the specified FSM with some data set.\
+    /// Used if a child-FSM is started from a parent FSM, in this case via inline content.
+    ScxmlSession execute_with_data_from_xml(
+            String xml,
+            ActionWrapper actions,
+            java.util.List<ParamPair> data,
+            Integer parent,
+            String invoke_id,
+            TraceMode trace,
+            @Nullable Path containing_file
+    ) throws IOException {
         if (StaticOptions.debug)
             Log.debug("Loading FSM from XML");
-
-        // Use reader to parse the XML:
-        ScxmlReader reader = new ScxmlReader().withIncludePaths(this.include_paths);
-        Fsm fsm = reader.parse_from_xml(xml);
-        fsm.caller_invoke_id = invoke_id;
-        fsm.parent_session_id = parent;
-        var session = fsm.start_fsm_with_data(
-                actions,
-                this,
-                data,
-                trace
-        );
-        return session;
+        Fsm fsm = new ScxmlReader().withIncludePaths(this.include_paths).parse_content(xml, containing_file);
+        return start(fsm, actions, data, parent, invoke_id, trace);
     }
 
     /**
@@ -170,17 +226,18 @@ public class FsmExecutor {
 
     /**
      * Sends some event to a session.
+     *
+     * @return False if there is no such session.
      */
-    public void send_to_session(Integer session_id, Event event) {
+    public boolean send_to_session(Integer session_id, Event event) {
         ScxmlSession session;
         synchronized (this.state.sessions) {
             session = this.state.sessions.get(session_id);
         }
-        if (session == null) {
-            Log.error("Tried to send to unknown session %s", session_id);
-        } else {
-            session.sender.enqueue(event);
-        }
+        if (session == null)
+            return false;
+        session.sender.enqueue(event);
+        return true;
     }
 
     public void join() {

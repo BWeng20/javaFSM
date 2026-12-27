@@ -6,7 +6,11 @@ import com.bw.fsm.executableContent.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.List;
 
@@ -26,7 +30,32 @@ public class FsmReader implements DefaultProtocolDefinitions {
     protected Map<Integer, Transition> transitions = new HashMap<>();
     Map<Integer, ExecutableContentBlock> executableContent = new HashMap<>();
 
+    /**
+     * Reads the FSM from a file.
+     */
+    public static Fsm read_from_file(@NotNull Path file) throws IOException {
+        try (InputStream input = new BufferedInputStream(Files.newInputStream(file))) {
+            final Fsm fsm = new FsmReader(new DefaultProtocolReader(input)).read();
+            fsm.source_file = file;
+            return fsm;
+        }
+    }
+
+    /**
+     * Reads the FSM.
+     *
+     * @throws IOException If the content is not a complete FSM.
+     */
     public Fsm read() throws IOException {
+        try {
+            return read_fsm();
+        } catch (InternalError e) {
+            // Thrown by Log.panic
+            throw new IOException(e.getMessage(), e);
+        }
+    }
+
+    private Fsm read_fsm() throws IOException {
         final long start = System.currentTimeMillis();
         var fsm = new Fsm();
 
@@ -37,8 +66,10 @@ public class FsmReader implements DefaultProtocolDefinitions {
             fsm.binding = BindingType.from_ordinal(read_int());
 
             int states_len = read_int();
-            Log.info("states: %d", states_len);
+            if (StaticOptions.debug_serializer)
+                Log.debug("states: %d", states_len);
             for (int idx = 0; idx < states_len; ++idx) {
+                verify_no_error();
                 var state = read_state();
                 if (state != null) {
                     fsm.statesNames.put(state.name, state);
@@ -49,6 +80,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
                 Log.debug("%d transitions to read", transitions_len);
 
             for (int idx = 0; idx < transitions_len; ++idx) {
+                verify_no_error();
                 read_transition();
             }
             int executable_content_len = read_int();
@@ -62,22 +94,32 @@ public class FsmReader implements DefaultProtocolDefinitions {
                         k -> new ExecutableContentBlock(Collections.emptyList(), ""));
                 int content_len = read_int();
                 for (int idx2 = 0; idx2 < content_len; ++idx2) {
+                    verify_no_error();
                     block.content.add(read_executable_content());
                 }
             }
             fsm.pseudo_root = read_or_create_state_by_docId();
             fsm.script = read_executable_content_id();
+            verify_no_error();
+            if (fsm.pseudo_root == null)
+                throw new IOException("Missing root element");
+            for (State state : states.values()) {
+                if (state.name == null)
+                    throw new IOException(String.format("Unknown state #%d", state.doc_id));
+            }
 
             long end = System.currentTimeMillis();
             Log.info("'%s' (RFSM) loaded in %dms", fsm.name, end - start);
 
             return fsm;
-        } else if (reader.has_error()) {
-            Log.error("Can't read");
-        } else {
-            Log.error("Version mismatch: '%s' is not '%s' as expected", version, FSM_SERIALIZER_VERSION);
         }
-        return fsm;
+        verify_no_error();
+        throw new IOException(String.format("Version mismatch: '%s' is not '%s' as expected", version, FSM_SERIALIZER_VERSION));
+    }
+
+    protected void verify_no_error() throws IOException {
+        if (reader.has_error())
+            throw new IOException("Can't read the file, the content is illegal or incomplete");
     }
 
     public void close() {
@@ -101,16 +143,16 @@ public class FsmReader implements DefaultProtocolDefinitions {
     }
 
     public Transition read_or_create_transition_by_id() throws IOException {
-        int id = read_int();
-        Transition t = transitions.get(id);
-        if (t == null) {
-            t = new Transition();
-            t.id = id;
-            // throw new IOException("Protocol Error: Unknown Transition id " + id);
-            transitions.put(id, t);
-        }
-        return t;
+        return get_or_create_transition(read_int());
+    }
 
+    protected Transition get_or_create_transition(int id) {
+        return transitions.computeIfAbsent(id, k -> {
+            Transition t = new Transition();
+            t.id = id;
+            t.events = Collections.emptyList();
+            return t;
+        });
     }
 
     public ExecutableContentBlock read_executable_content_id() throws IOException {
@@ -215,7 +257,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
         transition.doc_id = read_int();
         transition.source = read_or_create_state_by_docId();
         if (transition.source == null)
-            throw new RuntimeException("Source of transition " + transition.doc_id + " not found");
+            throw new IOException("Source of transition " + transition.doc_id + " not found");
 
         int target_len = read_int();
         for (int idx = 0; idx < target_len; ++idx) {
@@ -263,7 +305,8 @@ public class FsmReader implements DefaultProtocolDefinitions {
         state.is_final = (flags & FSM_PROTOCOL_FLAG_IS_FINAL) != 0;
 
         if ((flags & FSM_PROTOCOL_FLAG_STATES) != 0) {
-            state.initial = read_or_create_transition_by_id();
+            int initial_id = read_int();
+            state.initial = initial_id == 0 ? null : get_or_create_transition(initial_id);
             int states_len = read_int();
             for (int si = 0; si < states_len; ++si) {
                 state.states.add(read_or_create_state_by_docId());
@@ -340,8 +383,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
             case ExecutableContent.TYPE_CANCEL -> read_executable_content_cancel();
             case ExecutableContent.TYPE_ASSIGN -> read_executable_content_assign();
             default -> {
-                Log.panic("Unknown Executable Content: %s", ec_type);
-                yield null;
+                throw new IOException("Unknown Executable Content: " + ec_type);
             }
         };
         if (StaticOptions.debug_serializer)

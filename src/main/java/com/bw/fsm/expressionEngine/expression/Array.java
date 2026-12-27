@@ -23,8 +23,7 @@ public class Array implements Expression {
     public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
         List<Data> v = new ArrayList<>(array.size());
         for (var item : this.array) {
-            Data val = item.execute(context, allow_undefined);
-            v.add(val);
+            v.add(Expression.execute_part(item, context, allow_undefined));
         }
         return new Data.Array(v);
     }

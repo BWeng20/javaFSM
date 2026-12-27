@@ -12,6 +12,11 @@ public class FsmTimer extends TimerTask {
 
     @Override
     public void run() {
-        runnable.run();
+        try {
+            runnable.run();
+        } catch (Exception e) {
+            // Otherwise, the timer would stop for all other tasks.
+            Log.exception("Delayed action failed", e);
+        }
     }
 }

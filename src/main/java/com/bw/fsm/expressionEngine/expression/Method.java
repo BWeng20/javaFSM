@@ -21,17 +21,30 @@ public class Method implements Expression {
     public Data execute_with_arguments(
             List<Data> arguments, GlobalData context) throws ExpressionException {
         try {
-            return context.actions.execute(method, arguments, context);
+            Data result = context.execute_action(method, arguments);
+            return result == null ? Data.None.NONE : result;
         } catch (ExpressionException ee) {
             throw ee;
         } catch (Exception e) {
-            throw new ExpressionException(e);
+            throw new ExpressionException(e.getMessage() == null ? e.toString() : e.getMessage());
         }
     }
 
-    public void eval_arguments(List<Data> v, GlobalData context) throws ExpressionException {
+    /**
+     * Failed arguments are passed as error, so that functions like "isDefined" can handle them.
+     */
+    public void eval_arguments(List<Data> v, GlobalData context) {
         for (var arg : this.arguments) {
-            v.add(arg.execute(context, false));
+            Data value;
+            try {
+                value = arg.execute(context, false);
+                // The elements can become part of a writable result.
+                if (value.is_readonly())
+                    value = value.getCopy();
+            } catch (ExpressionException e) {
+                value = new Data.Error(e.getMessage());
+            }
+            v.add(value);
         }
     }
 

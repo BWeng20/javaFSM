@@ -16,8 +16,13 @@ public final class Assign implements Expression {
     }
 
     public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
-        Data right_result = right.execute(context, false);
-        left.assign(context, right_result);
+        if (!left.is_assignable())
+            throw new ExpressionException("Can't assign to that");
+        // A complete copy, otherwise later modifications would affect both sides.
+        final Data right_result = Expression.execute_part(right, context, false).getCopy();
+        if (right_result == Data.None.NONE)
+            throw new ExpressionException("Can't assign from ''");
+        left.assign(context, right_result, allow_undefined);
         return right_result;
     }
 

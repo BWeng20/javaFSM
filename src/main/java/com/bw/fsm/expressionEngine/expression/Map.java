@@ -36,8 +36,8 @@ public class Map implements Expression {
 
         java.util.Map<String, Data> v = new HashMap<>(map.size());
         for (Pair item : map) {
-            Data keyValue = item.key.execute(context, allow_undefined);
-            Data value = item.value.execute(context, allow_undefined);
+            Data keyValue = Expression.execute_part(item.key, context, allow_undefined);
+            Data value = Expression.execute_part(item.value, context, allow_undefined);
 
             v.put(keyValue.toString(), value);
         }

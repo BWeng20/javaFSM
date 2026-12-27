@@ -4,24 +4,29 @@ import com.bw.fsm.Data;
 import com.bw.fsm.actions.Action;
 import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.expressionEngine.ExpressionException;
-
 import java.util.List;
 
+/**
+ * Returns the number of characters or elements.
+ */
 public class Length implements Action {
 
     @Override
-    public Data execute(List<Data> arguments, GlobalData global) throws Exception {
-        if (arguments.size() == 1) {
-            Data a1 = arguments.get(0);
-            int r = switch (a1.type) {
-                case Source, String -> a1.toString().length();
-                case Array -> ((Data.Array) a1).values.size();
-                case Map -> ((Data.Map) a1).values.size();
-                default -> throw new ExpressionException("Wrong argument type for 'length'.");
-            };
-            return new Data.Integer(r);
-        } else {
+    public Data execute(List<Data> arguments, GlobalData global) throws ExpressionException {
+        if (arguments.size() != 1)
             throw new ExpressionException("Wrong number of arguments for 'length'.");
-        }
+        if (arguments.get(0) instanceof Data.Error error)
+            throw new ExpressionException(error.toString());
+        final Data value = arguments.get(0);
+        final int length = switch (value.type) {
+            case Source, String -> {
+                final String text = value.toString();
+                yield text.codePointCount(0, text.length());
+            }
+            case Array -> ((Data.Array) value).values.size();
+            case Map -> ((Data.Map) value).values.size();
+            default -> throw new ExpressionException("Wrong argument type for 'length'.");
+        };
+        return new Data.Integer(length);
     }
 }

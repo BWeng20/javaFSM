@@ -4,6 +4,7 @@ import com.bw.fsm.actions.ActionWrapper;
 import com.bw.fsm.datamodel.ecma.ECMAScriptDatamodel;
 import com.bw.fsm.datamodel.expression_engine.RFsmExpressionDatamodel;
 import com.bw.fsm.datamodel.null_datamodel.NullDatamodel;
+import com.bw.fsm.serializer.FsmReader;
 import com.bw.fsm.tracer.TraceMode;
 
 import java.io.IOException;
@@ -90,7 +91,9 @@ public class Tester {
         String extension = IOTool.getFileExtension(file_path);
         ScxmlReader reader = new ScxmlReader().withIncludePaths(include_paths);
         switch (extension.toLowerCase(Locale.CANADA)) {
-            // case "rfsm" -> { }
+            case "rfsm" -> {
+                return FsmReader.read_from_file(file_path);
+            }
             case "scxml", "xml" -> {
                 return reader.parse_from_xml_file(file_path);
             }

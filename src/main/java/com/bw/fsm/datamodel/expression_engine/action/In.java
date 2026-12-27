@@ -1,19 +1,30 @@
 package com.bw.fsm.datamodel.expression_engine.action;
 
 import com.bw.fsm.Data;
-import com.bw.fsm.Fsm;
+import com.bw.fsm.State;
 import com.bw.fsm.actions.Action;
 import com.bw.fsm.datamodel.GlobalData;
-
+import com.bw.fsm.expressionEngine.ExpressionException;
 import java.util.List;
 
+/**
+ * Implements the mandatory SCXML function "In". Checks if a state is active.
+ */
 public class In implements Action {
 
-    public In(Fsm fsm) {
-    }
-
     @Override
-    public Data execute(List<Data> arguments, GlobalData global) throws Exception {
-        return null;
+    public Data execute(List<Data> arguments, GlobalData global) throws ExpressionException {
+        if (arguments.size() != 1)
+            throw new ExpressionException("Wrong number of arguments for 'In'.");
+        if (arguments.get(0) instanceof Data.Error error)
+            throw new ExpressionException(error.toString());
+        if (arguments.get(0) instanceof Data.String name) {
+            for (State state : global.configuration.data) {
+                if (name.value.equals(state.name))
+                    return Data.Boolean.TRUE;
+            }
+            return Data.Boolean.FALSE;
+        }
+        throw new ExpressionException("Wrong argument type for 'In'.");
     }
 }

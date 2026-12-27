@@ -15,7 +15,7 @@ public class Not implements Expression {
 
     @Override
     public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
-        Data r = right.execute(context, allow_undefined);
+        Data r = Expression.execute_part(right, context, allow_undefined);
 
         if (r.type == DataType.Boolean) {
             return Data.Boolean.fromBoolean(!((Data.Boolean) r).value);

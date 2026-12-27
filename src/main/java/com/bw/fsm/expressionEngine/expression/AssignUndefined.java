@@ -16,8 +16,11 @@ public class AssignUndefined implements Expression {
     }
 
     public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
-        Data right_result = right.execute(context, allow_undefined);
-        left.assign(context, right_result);
+        if (!left.is_assignable())
+            throw new ExpressionException("Can't assign to that");
+        // A complete copy, otherwise later modifications would affect both sides.
+        final Data right_result = Expression.execute_part(right, context, allow_undefined).getCopy();
+        left.assign(context, right_result, true);
         return right_result;
     }
 

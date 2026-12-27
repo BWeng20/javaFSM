@@ -9,6 +9,8 @@ import java.util.Map;
 public class ECMAScriptDatamodelFactory extends DatamodelFactory {
     @Override
     public Datamodel create(GlobalData global_data, Map<String, String> options) {
-        return new ECMAScriptDatamodel(global_data);
+        ECMAScriptDatamodel datamodel = new ECMAScriptDatamodel(global_data);
+        options.forEach(datamodel::set_option);
+        return datamodel;
     }
 }

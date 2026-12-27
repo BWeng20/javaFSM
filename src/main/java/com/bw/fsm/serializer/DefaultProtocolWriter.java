@@ -53,6 +53,9 @@ public class DefaultProtocolWriter implements ProtocolWriter, DefaultProtocolDef
     }
 
     public void write_data(Data value) throws IOException {
+        if (value == null) {
+            value = Data.None.NONE;
+        }
         switch (value.type) {
             case Integer -> {
                 write_long(1);
@@ -94,9 +97,14 @@ public class DefaultProtocolWriter implements ProtocolWriter, DefaultProtocolDef
             }
             case Source -> {
                 Data.Source source = (Data.Source) value;
-                write_long(8);
+                write_long(source.source.is_text ? 10 : 8);
                 write_str(source.source.source);
                 write_long(source.source.source_id);
+            }
+            case Fsm -> {
+                // The FSM is parsed again if it is invoked.
+                write_long(3);
+                write_str(((Data.FsmDefinition) value).xml);
             }
             case None -> write_long(9);
             case Null -> write_long(0);
@@ -110,9 +118,12 @@ public class DefaultProtocolWriter implements ProtocolWriter, DefaultProtocolDef
         var len = data.length;
         if (len < (1L << 4)) {
             write_type_and_value(FSM_PROTOCOL_TYPE_STRING_LENGTH_4BIT, len, 4);
-        } else {
+        } else if (len < (1L << 12)) {
             write_type_and_value(FSM_PROTOCOL_TYPE_STRING_LENGTH_12BIT, len, 12);
-            len &= 0x0FFF;
+        } else {
+            // Never write a file with incomplete scripts.
+            throw new IOException(String.format("Text with %d bytes is too long, the format supports only 4095 bytes: '%s...'",
+                    len, value.substring(0, 40)));
         }
         writer.write(data, 0, len);
     }

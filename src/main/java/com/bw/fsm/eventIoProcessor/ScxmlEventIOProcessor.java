@@ -69,8 +69,17 @@ public class ScxmlEventIOProcessor extends EventIOProcessor {
         } else {
             if (StaticOptions.trace_event)
                 gd.tracer.event_external_sent(gd.session_id, toSessionId, event);
-            gd.executor.send_to_session(toSessionId, event);
-            return true;
+            if (gd.executor.send_to_session(toSessionId, event))
+                return true;
+            if (Fsm.EVENT_CANCEL_SESSION.equals(event.name)) {
+                // The session finished before it could be cancelled, that's no error.
+                if (StaticOptions.debug)
+                    Log.debug("Session #%s is already finished", toSessionId);
+                return true;
+            }
+            Log.error("Can't send to session %s", toSessionId);
+            gd.enqueue_internal(Event.error_communication(event));
+            return false;
         }
     }
 
@@ -125,6 +134,11 @@ public class ScxmlEventIOProcessor extends EventIOProcessor {
             global.enqueue_internal(event);
             return true;
         } else if (SCXML_TARGET_PARENT.equals(target)) {
+            if (global.parent_session_id == null) {
+                Log.error("Send target '%s': Session has no parent.", target);
+                global.enqueue_internal(Event.error_communication(event));
+                return false;
+            }
             return this.send_to_session(global, global.parent_session_id, event);
         } else if (target.startsWith(SCXML_TARGET_SESSION_ID_PREFIX)) {
             String session_id_s = target.substring(SCXML_TARGET_SESSION_ID_PREFIX.length());

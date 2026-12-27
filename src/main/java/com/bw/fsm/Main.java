@@ -4,6 +4,7 @@ import com.bw.fsm.actions.ActionWrapper;
 import com.bw.fsm.datamodel.ecma.ECMAScriptDatamodel;
 import com.bw.fsm.datamodel.expression_engine.RFsmExpressionDatamodel;
 import com.bw.fsm.datamodel.null_datamodel.NullDatamodel;
+import com.bw.fsm.serializer.FsmReader;
 import com.bw.fsm.tracer.Tracer;
 
 import javax.swing.*;
@@ -28,6 +29,10 @@ public class Main {
                          java com.bw.fsm.Main <run-configuration.json> [option...]
                          Options:
                            -help                 Prints this message and exists.
+                           -error:limit <n>      Maximal number of 'error.execution' events a session can raise
+                                                 without waiting for an event. Default 10, 0 for no limit.
+                           -datamodel:ecma:strict
+                                                 Executes ECMAScript in strict mode.
                         
                         """);
 
@@ -38,7 +43,10 @@ public class Main {
         Arguments arguments;
         try {
             arguments = new Arguments(args, new Arguments.Option[]{
-                    new Arguments.Option("help")});
+                    new Arguments.Option("help"),
+                    Arguments.TRACE_ARGUMENT_OPTION,
+                    FsmExecutor.ERROR_LIMIT_ARGUMENT,
+                    new Arguments.Option("datamodel:ecma:strict")});
         } catch (IllegalArgumentException ia) {
             System.err.println(ia.getMessage());
             usage(System.err);
@@ -77,6 +85,7 @@ public class Main {
 
             FsmExecutor executor = new FsmExecutor(true);
             executor.set_include_paths(ic);
+            executor.set_global_options_from_arguments(arguments.options);
 
             for (RunConfiguration.Machine m : config.machines) {
                 Path p = Paths.get(m.path);
@@ -94,7 +103,7 @@ public class Main {
                 if (m.timeoutMS > 0) {
                     watchdog = new Timer(m.timeoutMS, e -> {
                         if (session.thread.isAlive()) {
-                            session.sender.enqueue(Event.new_simple(Fsm.EVENT_CANCEL_SESSION));
+                            session.cancel();
                         }
                     });
                     watchdog.setRepeats(false);
@@ -103,8 +112,9 @@ public class Main {
             }
 
             try {
-                for (String fsm : arguments.final_args) {
-                    executor.execute(fsm, null, arguments.getTraceMode());
+                // The first argument is the run configuration.
+                for (String fsm : arguments.final_args.subList(1, arguments.final_args.size())) {
+                    executor.execute(fsm, new ActionWrapper(), arguments.getTraceMode());
                 }
             } finally {
                 executor.join();
@@ -120,7 +130,9 @@ public class Main {
         String extension = IOTool.getFileExtension(file_path);
         ScxmlReader reader = new ScxmlReader().withIncludePaths(include_paths);
         switch (extension.toLowerCase(Locale.CANADA)) {
-            // case "rfsm" -> { }
+            case "rfsm" -> {
+                return FsmReader.read_from_file(file_path);
+            }
             case "scxml", "xml" -> {
                 return reader.parse_from_xml_file(file_path);
             }

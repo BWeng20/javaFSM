@@ -5,7 +5,8 @@ import java.util.Deque;
 
 /**
  * Wrapper around a java.util.Deque, simulate the "Queue" of the W3C Algorithm -
- * including some extensions needed.
+ * including some extensions needed.<br>
+ * Timers add events too, so the access is synchronized.
  */
 public class Queue<T> {
 
@@ -14,7 +15,7 @@ public class Queue<T> {
     /**
      * Extension to re-use exiting instances.
      */
-    public void clear() {
+    public synchronized void clear() {
         this.data.clear();
     }
 
@@ -22,7 +23,7 @@ public class Queue<T> {
      * <b>W3C says</b>:<br>
      * Puts e last in the queue
      */
-    public void enqueue(T e) {
+    public synchronized void enqueue(T e) {
         this.data.add(e);
     }
 
@@ -30,7 +31,7 @@ public class Queue<T> {
      * <b>W3C says</b>:<br>
      * Removes and returns first element in queue
      */
-    public T dequeue() {
+    public synchronized T dequeue() {
         return this.data.pop();
     }
 
@@ -38,7 +39,7 @@ public class Queue<T> {
      * <b>W3C says</b>:<br>
      * Is the queue empty?
      */
-    public boolean isEmpty() {
+    public synchronized boolean isEmpty() {
         return this.data.isEmpty();
     }
 }

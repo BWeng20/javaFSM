@@ -12,10 +12,11 @@ import com.bw.fsm.tracer.Tracer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 /**
  * The FSM implementation, according to W3C proposal.
@@ -28,6 +29,8 @@ public class Fsm {
 
     /// Platform specific event to cancel the current session.
     public static final String EVENT_CANCEL_SESSION = "error.platform.cancel";
+    /// Platform specific event to handle the internal queue of a session that waits for external events.
+    public static final String EVENT_WAKE_UP = "error.platform.wakeup";
     public static final String EVENT_DONE_INVOKE_PREFIX = "done.invoke.";
 
     public static final Comparator<State> state_document_order = Comparator.comparingInt(s -> s.doc_id);
@@ -56,6 +59,11 @@ public class Fsm {
 
     public String name;
     public String file;
+
+    /**
+     * The local file this FSM was loaded from or null. Relative paths of invoked FSMs start there.
+     */
+    public @Nullable Path source_file;
 
     /**
      * An FSM can have actual multiple initial-target-states, so this state may be artificial.
@@ -106,6 +114,7 @@ public class Fsm {
             executor.state.sessions.put(session_id, session);
         }
         final var options = executor.state.datamodel_options;
+        session.global_data.error_limit = executor.state.error_limit;
 
         session.global_data.actions = actions;
         for (var p : executor.state.processors) {
@@ -151,6 +160,7 @@ public class Fsm {
                     } catch (Exception e) {
                         Log.exception("SM terminated with exception.", e);
                     } finally {
+                        stop_timer();
                         Log.releaseStream();
                         if (StaticOptions.trace && tracer != null) {
                             tracer.removeSession(session_id);
@@ -167,7 +177,13 @@ public class Fsm {
 
     /// Implements variant "initializeDataModel(datamodel, doc)" from W3C.
     protected void initialize_data_models_recursive(Datamodel datamodel, State state, boolean set_data) {
-        datamodel.initializeDataModel(this, state, set_data);
+        // The root is never entered, so its data can't be set later.
+        if (state == this.pseudo_root) {
+            datamodel.initializeDataModel(this, state, true);
+            state.isFirstEntry = false;
+        } else {
+            datamodel.initializeDataModel(this, state, set_data);
+        }
 
         for (var child_state : state.states) {
             this.initialize_data_models_recursive(datamodel, child_state, set_data);
@@ -405,6 +421,14 @@ public class Fsm {
             // Here we handle eventless transitions and transitions
             // triggered by internal events until macrostep is complete
             while (gd.running && !macrostepDone) {
+                // Transitions without event are possibly an endless loop.
+                if (gd.cancel_requested) {
+                    // The event is still in the queue.
+                    if (StaticOptions.trace_event)
+                        this.tracer.event_external_received(gd.session_id, Event.new_simple(EVENT_CANCEL_SESSION));
+                    gd.running = false;
+                    break;
+                }
                 enabledTransitions = this.selectEventlessTransitions(datamodel);
                 if (enabledTransitions.isEmpty()) {
                     if (gd.internalQueue.isEmpty()) {
@@ -455,57 +479,24 @@ public class Fsm {
                 //   A blocking wait for an external event.  Alternatively, if we have been invoked
                 //   our parent session also might cancel us.  The mechanism for this is platform specific,
                 //   but here we assume it’s a special event we receive
+                gd.restart_error_count(null);
                 if (StaticOptions.trace_method)
                     this.tracer.enter_method(gd.session_id, "externalQueue.dequeue");
-                while (true) {
-                    var externalEventTmp = gd.externalQueue.dequeue();
-                    if (externalEventTmp == null) {
-                        if (!gd.running) {
-                            externalEvent = null;
-                            break;
-                        }
-                    } else {
-                        if (externalEventTmp.name.startsWith(EVENT_DONE_INVOKE_PREFIX)) {
-                            externalEvent = externalEventTmp;
-                            break;
-                        }
-                        if (externalEventTmp.invoke_id != null) {
-                            if (!caller_invoke_id.equals((externalEventTmp.invoke_id))) {
-                                // W3C says:
-                                //    Once it cancels the invoked session, the Processor MUST ignore any events
-                                //    it receives from that session. In particular it MUST NOT not insert them
-                                //    into the external event queue of the invoking session.
-                                // Check if the session is active.
-                                if (gd.child_sessions.containsKey(externalEventTmp.invoke_id)) {
-                                    externalEvent = externalEventTmp;
-                                    break;
-                                } else {
-                                    if (StaticOptions.debug)
-                                        Log.debug(
-                                                "Ignore event %s from invoke %s",
-                                                externalEventTmp.name, externalEventTmp.invoke_id
-                                        );
-                                }
-                            } else {
-                                externalEvent = externalEventTmp;
-                                break;
-                            }
-                        } else {
-                            externalEvent = externalEventTmp;
-                            break;
-                        }
-                    }
-                }
+                externalEvent = next_external_event(gd, caller_invoke_id);
                 if (StaticOptions.trace_method)
                     this.tracer.exit_method(gd.session_id, "externalQueue.dequeue");
-                if (StaticOptions.trace_event && externalEvent != null)
+                if (externalEvent == null) {
+                    // Check the internal queue again.
+                    continue;
+                }
+                if (StaticOptions.trace_event)
                     this.tracer.event_external_received(gd.session_id, externalEvent);
                 if (this.isCancelEvent(externalEvent)) {
                     gd.running = false;
                     continue;
                 }
 
-                if (externalEvent != null && externalEvent.name.startsWith(EVENT_DONE_INVOKE_PREFIX)) {
+                if (externalEvent.name.startsWith(EVENT_DONE_INVOKE_PREFIX)) {
                     if (externalEvent.invoke_id != null) {
                         gd.child_sessions.remove(externalEvent.invoke_id);
                     }
@@ -514,7 +505,7 @@ public class Fsm {
             java.util.List<ExecutableContent> toFinalize = new ArrayList<>();
             java.util.List<String> toForward = new ArrayList<>();
 
-            if (externalEvent != null && externalEvent.invoke_id != null) {
+            if (externalEvent.invoke_id != null) {
                 ScxmlSession session = gd.child_sessions.get(externalEvent.invoke_id);
                 if (session != null) {
                     // Get state of invokeid
@@ -534,6 +525,7 @@ public class Fsm {
             }
 
             datamodel.set_event(externalEvent);
+            gd.restart_error_count(externalEvent);
             // applyFinalize
             this.executeContent(datamodel, toFinalize);
             for (var invokeId : toForward) {
@@ -561,6 +553,39 @@ public class Fsm {
         if (StaticOptions.trace_method) {
             this.tracer.exit_method(gd.session_id, "mainEventLoop");
         }
+    }
+
+    /**
+     * Waits for the next external event.
+     *
+     * @return null if there are internal events, e.g. added by a timer.
+     */
+    private @Nullable Event next_external_event(GlobalData gd, String caller_invoke_id) {
+        while (gd.running && gd.internalQueue.isEmpty()) {
+            final Event event = gd.externalQueue.dequeue();
+            if (event != null && !EVENT_WAKE_UP.equals(event.name) && !is_ignored_event(gd, event, caller_invoke_id))
+                return event;
+        }
+        return null;
+    }
+
+    /**
+     * W3C says:<br>
+     * Once it cancels the invoked session, the Processor MUST ignore any events
+     * it receives from that session. In particular it MUST NOT not insert them
+     * into the external event queue of the invoking session.<p>
+     * Other unknown ids are legal: If the sender was invoked by some other session, the event
+     * contains the id of that invocation.
+     */
+    private static boolean is_ignored_event(GlobalData gd, Event event, String caller_invoke_id) {
+        if (event.invoke_id == null
+                || event.name.startsWith(EVENT_DONE_INVOKE_PREFIX)
+                || event.invoke_id.equals(caller_invoke_id)
+                || !gd.cancelled_invokes.contains(event.invoke_id))
+            return false;
+        if (StaticOptions.debug)
+            Log.debug("Ignore event %s from invoke %s", event.name, event.invoke_id);
+        return true;
     }
 
     /**
@@ -610,6 +635,8 @@ public class Fsm {
 
         for (Iterator<State> it = statesToExit.iterator(); it.hasNext(); ) {
             State s = it.next();
+            if (StaticOptions.trace_state)
+                this.tracer.trace_exit_state(gd.session_id, s);
             this.executeContentBlocks(datamodel, s.onexit);
             gd.configuration.delete(s);
             if (this.isFinalState(s) && this.isSCXMLElement(s.parent)) {
@@ -635,14 +662,8 @@ public class Fsm {
             if (caller_invoke_id == null) {
                 Log.panic("Internal Error: Caller-Invoke-Id not available but Parent-Session-Id is set.");
             } else {
-                // TODO: Evaluate done_data, EventType::external ?
-                var event = new Event(
-                        EVENT_DONE_INVOKE_PREFIX,
-                        caller_invoke_id,
-                        null,
-                        null,
-                        EventType.external
-                );
+                var event = (done_data == null ? new DoneData() : done_data)
+                        .create_event(EVENT_DONE_INVOKE_PREFIX, caller_invoke_id, datamodel);
                 event.invoke_id = caller_invoke_id;
                 datamodel.send(
                         ScxmlEventIOProcessor.SCXML_EVENT_PROCESSOR_SHORT_TYPE,
@@ -1001,7 +1022,8 @@ public class Fsm {
                 exitList.push(ec);
             }
             if (!invoke_doc_ids.isEmpty()) {
-                for (var item : gd.child_sessions.entrySet()) {
+                // "cancelInvoke" modifies the map.
+                for (var item : new ArrayList<>(gd.child_sessions.entrySet())) {
                     if (invoke_doc_ids.contains(item.getValue().invoke_doc_id)) {
                         this.cancelInvoke(datamodel, item.getKey(), item.getValue());
                     }
@@ -1101,24 +1123,10 @@ public class Fsm {
                 if (this.isSCXMLElement(parent)) {
                     gd.running = false;
                 } else {
-                    java.util.List<ParamPair> name_values = new ArrayList<>();
-                    Data content = null;
-                    if (s.donedata != null) {
-                        datamodel.evaluate_params(s.donedata.params, name_values);
-                        content = datamodel.evaluate_content(s.donedata.content).getCopy();
-                    }
-                    var param_values = name_values.isEmpty() ? null : name_values;
-
                     this.enqueue_internal(
                             datamodel,
-                            // TODO: EventType::external ?
-                            new Event(
-                                    "done.state.",
-                                    parent == null ? null : parent.name,
-                                    param_values,
-                                    content,
-                                    EventType.external)
-                    );
+                            (s.donedata == null ? new DoneData() : s.donedata)
+                                    .create_event("done.state.", parent == null ? null : parent.name, datamodel));
                     State grandparent = (parent == null) ? null : parent.parent;
                     if (grandparent != null && grandparent.is_parallel &&
                             this.getChildStates(grandparent).every((state) -> this.isInFinalState(datamodel, state))) {
@@ -1747,6 +1755,7 @@ public class Fsm {
         Data type_name_data = datamodel.get_expression_alternative_value(inv.type_name, inv.type_expr);
         if (type_name_data instanceof Data.Error) {
             // Error -> abort
+            datamodel.internal_error_execution();
             if (StaticOptions.trace_method) {
                 this.tracer.exit_method(gd.session_id, "invoke");
             }
@@ -1761,6 +1770,8 @@ public class Fsm {
         if (!(type_name.isEmpty()
                 || (type_name.startsWith(Datamodel.SCXML_INVOKE_TYPE) && type_name.length() <= (Datamodel.SCXML_INVOKE_TYPE.length() + 1)))) {
             Log.error("Unsupported <invoke> type %s", type_name);
+            // Same behaviour as W3C requires for an unsupported type of <send>.
+            datamodel.internal_error_execution();
             if (StaticOptions.trace_method) {
                 this.tracer.exit_method(gd.session_id, "invoke");
             }
@@ -1785,6 +1796,7 @@ public class Fsm {
         Data src = datamodel.get_expression_alternative_value(inv.src, inv.src_expr);
         if (src.type == DataType.Error) {
             // Error -> Abort
+            datamodel.internal_error_execution();
             if (StaticOptions.trace_method) {
                 this.tracer.exit_method(gd.session_id, "invoke");
             }
@@ -1813,62 +1825,67 @@ public class Fsm {
         // We currently don't check if id and idLocation are exclusive set.
         if (inv.external_id_location != null && !inv.external_id_location.isEmpty()) {
             // If "idlocation" is specified, we have to store the generated id to this location
-            datamodel.set(
-                    inv.external_id_location,
-                    new Data.String(invokeId),
-                    true
-            );
-        }
-
-        ScxmlSession session;
-
-        if (src.is_empty()) {
-            var content = datamodel.evaluate_content(inv.content);
-            if (!content.is_empty()) {
-                Fsm fsm;
-                if (content instanceof Data.FsmDefinition fsmDef) {
-                    fsm = fsmDef.fsm;
-                } else {
-                    try {
-                        fsm = new ScxmlReader().parse_from_xml(content.toString());
-                    } catch (IOException i) {
-                        Log.exception("Failed to parse scxml source", i);
-                        if (StaticOptions.trace_method) {
-                            this.tracer.exit_method(gd.session_id, "invoke");
-                        }
-                        return;
-                    }
-                }
-                fsm.caller_invoke_id = invokeId;
-                fsm.parent_session_id = gd.session_id;
-                session = fsm.start_fsm_with_data(
-                        gd.actions,
-                        gd.executor,
-                        name_values,
-                        this.tracer.trace_mode()
-                );
-
-            } else {
-                Log.error("No content to execute");
+            try {
+                datamodel.set_by_location(inv.external_id_location, new Data.String(invokeId));
+            } catch (ExpressionException e) {
+                // Error -> Abort
+                Log.error("Can't set 'idlocation' of <invoke>: %s", e.getMessage());
+                datamodel.internal_error_execution();
                 if (StaticOptions.trace_method) {
                     this.tracer.exit_method(gd.session_id, "invoke");
                 }
                 return;
             }
-        } else {
-            session = gd.executor.execute_with_data(
-                    // Don't use "to_source" here as we need the raw content, not the scriptable value.
-                    // e.g. A uri-string would get "'file:myfsm.scxml'"
-                    src.toString(),
-                    gd.actions,
-                    name_values,
-                    gd.session_id, invokeId, this.tracer.trace_mode()
-            );
+        }
+
+        Data content = Data.None.NONE;
+        if (src.is_empty()) {
+            content = datamodel.evaluate_content(inv.content);
+            if (content == Data.None.NONE) {
+                Log.error("<invoke> %s has no content to execute", invokeId);
+                // If there is some content, "evaluate_content" already raised the error.
+                if (inv.content == null)
+                    datamodel.internal_error_execution();
+                if (StaticOptions.trace_method) {
+                    this.tracer.exit_method(gd.session_id, "invoke");
+                }
+                return;
+            }
+        }
+
+        final ScxmlSession session;
+        try {
+            if (src.is_empty()) {
+                session = gd.executor.execute_with_data_from_xml(
+                        content.toString(),
+                        gd.actions,
+                        name_values,
+                        gd.session_id, invokeId, this.tracer.trace_mode(), this.source_file
+                );
+            } else {
+                session = gd.executor.execute_with_data(
+                        src.toString(),
+                        gd.actions,
+                        name_values,
+                        gd.session_id, invokeId, this.tracer.trace_mode(), this.source_file
+                );
+            }
+        } catch (Exception e) {
+            Log.error("Start of <invoke> %s failed: %s", invokeId, e.getMessage());
+            // W3C: 'error.communication' covers errors occurring while trying to communicate
+            // with external entities, such as those arising from <send> and <invoke>.
+            datamodel.internal_error_communication(Event.new_simple("invoke"));
+            if (StaticOptions.trace_method) {
+                this.tracer.exit_method(gd.session_id, "invoke");
+            }
+            return;
         }
 
         session.state = state;
         session.invoke_doc_id = inv.doc_id;
 
+        // The same id can be used again if the state is entered again.
+        gd.cancelled_invokes.remove(invokeId);
         gd.child_sessions.put(invokeId, session);
         if (StaticOptions.trace_method) {
             this.tracer.exit_method(gd.session_id, "invoke");
@@ -1880,7 +1897,8 @@ public class Fsm {
         if (StaticOptions.trace_method) {
             this.tracer.enter_method(gd.session_id, "cancelInvoke");
         }
-        datamodel.global().child_sessions.remove(invokeId);
+        gd.child_sessions.remove(invokeId);
+        gd.cancelled_invokes.add(invokeId);
         datamodel.send(
                 ScxmlEventIOProcessor.SCXML_EVENT_PROCESSOR_SHORT_TYPE,
                 new Data.String(String.format("%s%s", ScxmlEventIOProcessor.SCXML_TARGET_SESSION_ID_PREFIX, session.session_id.toString())),
@@ -1913,18 +1931,65 @@ public class Fsm {
                 return r;
             }
         } catch (ExpressionException e) {
-            Log.exception("Condition check failed.", e);
+            Log.warn("Condition %s can't be evaluated. %s", t.cond, e.getMessage());
+            datamodel.internal_error_execution();
             return false;
         }
     }
 
-    public synchronized FsmTimer schedule(int delay_ms, @NotNull Runnable r) {
+    /**
+     * Executes the action after the delay in the thread of the timer.
+     *
+     * @return null if there is no delay, the action was executed directly, or if the session is finished.
+     */
+    public synchronized @Nullable FsmTimer schedule(long delay_ms, @NotNull Runnable r) {
+        if (delay_ms <= 0) {
+            r.run();
+            return null;
+        }
         if (timer == null)
-            timer = new Timer();
+            timer = new Timer("timer_" + this.name, true);
 
         FsmTimer fsmTimer = new FsmTimer(r);
         timer.schedule(fsmTimer, delay_ms);
         return fsmTimer;
+    }
+
+    /**
+     * Discards all delayed events, called at the end of the session.
+     */
+    private synchronized void stop_timer() {
+        if (timer != null) {
+            timer.cancel();
+            timer = null;
+        }
+    }
+
+    /**
+     * Checks if all states are declared that are used by transitions.
+     *
+     * @return the error message or null.
+     */
+    public @Nullable String check_state_references() {
+        final Comparator<State> by_id = Comparator.comparingInt(state -> state.id);
+        final java.util.List<State> all = this.statesNames.values().stream().sorted(by_id).toList();
+        final java.util.List<String> messages = new ArrayList<>();
+        for (State unknown : all) {
+            // The document-id is set as soon as a state is declared.
+            if (unknown.doc_id != 0)
+                continue;
+            final String sources = all.stream()
+                    .filter(state -> has_target(state.initial, unknown)
+                            || state.transitions.data.stream().anyMatch(t -> has_target(t, unknown)))
+                    .map(state -> state == this.pseudo_root ? "<scxml>" : String.format("state '%s'", state.name))
+                    .collect(Collectors.joining(", "));
+            messages.add(String.format("Unknown state '%s'", unknown.name) + (sources.isEmpty() ? "" : ", used by " + sources));
+        }
+        return messages.isEmpty() ? null : String.join(". ", messages);
+    }
+
+    private static boolean has_target(@Nullable Transition transition, State state) {
+        return transition != null && transition.target.contains(state);
     }
 
 }

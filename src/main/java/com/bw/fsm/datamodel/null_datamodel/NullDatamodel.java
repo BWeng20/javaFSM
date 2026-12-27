@@ -1,13 +1,21 @@
 package com.bw.fsm.datamodel.null_datamodel;
 
-import com.bw.fsm.*;
-import com.bw.fsm.actions.ActionWrapper;
+import com.bw.fsm.Data;
+import com.bw.fsm.Fsm;
+import com.bw.fsm.Log;
+import com.bw.fsm.State;
 import com.bw.fsm.datamodel.Datamodel;
 import com.bw.fsm.datamodel.DatamodelFactory;
 import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.expressionEngine.ExpressionException;
 import com.bw.fsm.expressionEngine.ExpressionLexer;
 import com.bw.fsm.expressionEngine.Token;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Supplier;
 
 /// The "Null" Datamodel as specified by W3C. A minimal model without any data.
 /// ## W3C says:
@@ -47,7 +55,6 @@ public class NullDatamodel extends Datamodel {
     }
 
     public GlobalData global;
-    public ActionWrapper actions;
 
     public NullDatamodel(GlobalData global) {
         this.global = global;
@@ -63,44 +70,103 @@ public class NullDatamodel extends Datamodel {
         return NULL_DATAMODEL;
     }
 
+    private final Set<String> state_names = new HashSet<>();
+
     @Override
     public void add_functions(Fsm fsm) {
+        state_names.addAll(fsm.statesNames.keySet());
+    }
+
+    /**
+     * Logs the use of something that this datamodel doesn't support and returns the message.
+     */
+    private static String unsupported(String what, Object source) {
+        String message = String.format("Not supported by the null datamodel: %s '%s'", what, source);
+        Log.error("%s", message);
+        return message;
     }
 
     @Override
-    public boolean execute_condition(Data script) throws ExpressionException {
-        var lexer = new ExpressionLexer(script.toString());
-        if (lexer.next_token() instanceof Token.Identifier identifier &&
-                identifier.value.equals("In") &&
-                lexer.next_token() instanceof Token.Bracket bracket1
-                && bracket1.value == '(') {
-            Token<?> name_token = lexer.next_token();
-            if (name_token instanceof Token.TString tstring) {
-                if (lexer.next_token() instanceof Token.Bracket bracket2 && bracket2.value == ')') {
-                    for (State s : global().configuration.data) {
-                        if (s.name.equals(tstring.value))
-                            return true;
-                    }
-                    return false;
-                } else {
-                    Log.error("Matching ')' is missing");
-                    this.internal_error_execution();
-                    return false;
-                }
-            }
-        }
-        Log.error("Syntax error in %s", script);
+    public void set_by_location(String location, Data data) throws ExpressionException {
+        throw new ExpressionException(unsupported("location", location));
+    }
+
+    @Override
+    public boolean assign(Data left_expr, Data right_expr) {
+        unsupported("<assign> to", left_expr);
         this.internal_error_execution();
         return false;
     }
 
-    public boolean executeContent(Fsm fsm, ExecutableContent content) {
-        return false;
+    @Override
+    public @NotNull Data get_by_location(String location) {
+        this.internal_error_execution();
+        return new Data.Error(unsupported("location", location));
     }
 
     @Override
-    public ScriptProducer createScriptProducer() {
-        return null;
+    public @NotNull Data execute(Data script) {
+        return new Data.Error(unsupported("script or expression", script));
     }
 
+    /**
+     * <b>W3C says</b>:<br>
+     * The SCXML processor MUST ensure that &lt;log> has no side-effects on document interpretation.<p>
+     * As there are no expressions, the text is logged as it is.
+     */
+    @Override
+    public @NotNull Data execute_log_expression(Data expression) {
+        return expression;
+    }
+
+    @Override
+    public boolean execute_for_each(Data array_expression, String item, String index, Supplier<Boolean> execute_body) {
+        unsupported("<foreach> over", array_expression);
+        this.internal_error_execution();
+        return false;
+    }
+
+    /**
+     * <b>W3C says</b>:<br>
+     * The boolean expression language consists of the In predicate only.
+     * It has the form 'In(id)', where id is the id of a state in the enclosing state machine.
+     * The predicate must return 'true' if and only if that state is in the current state configuration.
+     */
+    @Override
+    public boolean execute_condition(Data script) throws ExpressionException {
+        final String name = get_state_name(script.toString());
+        if (name == null)
+            throw new ExpressionException(unsupported("condition", script));
+        if (!state_names.contains(name)) {
+            final String message = String.format("Unknown state '%s' in condition '%s'", name, script);
+            Log.error("%s", message);
+            throw new ExpressionException(message);
+        }
+        for (State s : global().configuration.data) {
+            if (name.equals(s.name))
+                return true;
+        }
+        return false;
+    }
+
+    /**
+     * Get the name from "In('name')" or "In(name)". Returns null for all other expressions.
+     */
+    private static @Nullable String get_state_name(String condition) {
+        try {
+            var lexer = new ExpressionLexer(condition);
+            if (lexer.next_token() instanceof Token.Identifier identifier && identifier.value.equals("In")
+                    && lexer.next_token() instanceof Token.Bracket open && open.value == '(') {
+                Token<?> name = lexer.next_token();
+                // Nothing may follow, otherwise e.g. "In('a') and In('b')" would ignore the second part.
+                if ((name instanceof Token.TString || name instanceof Token.Identifier)
+                        && lexer.next_token() instanceof Token.Bracket close && close.value == ')'
+                        && lexer.next_token() == Token.EOE.INSTANCE)
+                    return name.value.toString();
+            }
+        } catch (ExpressionException e) {
+            Log.error("%s", e.getMessage());
+        }
+        return null;
+    }
 }

@@ -4,9 +4,9 @@ import com.bw.fsm.datamodel.SourceCode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.text.NumberFormat;
-import java.text.ParseException;
+import java.math.BigDecimal;
 import java.util.*;
+import java.util.stream.Collectors;
 import java.util.List;
 
 /**
@@ -33,7 +33,6 @@ public abstract class Data {
     /**
      * Get a simple representation.
      */
-    public abstract void as_script(@NotNull ScriptProducer sp);
 
     public boolean is_numeric() {
         return false;
@@ -41,9 +40,13 @@ public abstract class Data {
 
     public abstract boolean is_empty();
 
+    /**
+     * The largest integer that can be represented safely by a double.
+     */
+    public static final long MAX_SAFE_INTEGER = (1L << 53) - 1;
+
     private static final java.lang.Integer NUL = 0;
     private static final java.lang.Integer ONE = 1;
-    private static NumberFormat nf = NumberFormat.getInstance(Locale.UK);
 
     protected Data(DataType type) {
         this.type = type;
@@ -53,8 +56,34 @@ public abstract class Data {
         return read_only;
     }
 
+    /**
+     * Marks the data with all elements as read-only or writable.
+     * Shared constants (null, none and booleans) are not affected.
+     */
     public void set_readonly(boolean read_only) {
         this.read_only = read_only;
+    }
+
+    /**
+     * Converts numbers without a fraction to an integer.
+     *
+     * @return the integer or null if the data is something else.
+     */
+    public static @Nullable Long numeric_to_integer(Data data) {
+        if (data instanceof Data.Integer integer)
+            return integer.value;
+        if (data instanceof Data.Double number
+                && Math.abs(number.value % 1) < 0.001
+                && number.value >= Long.MIN_VALUE && number.value <= Long.MAX_VALUE)
+            return (long) number.value;
+        return null;
+    }
+
+    /**
+     * Converts the data to a text for users and keys, in contrast to "toString" without any brackets.
+     */
+    public java.lang.String to_text() {
+        return toString();
     }
 
     /**
@@ -70,9 +99,11 @@ public abstract class Data {
         if (value instanceof java.lang.String)
             return new Data.String((java.lang.String) value);
         if (value instanceof Number nb) {
+            if (nb instanceof Long || nb instanceof java.lang.Integer || nb instanceof Short || nb instanceof Byte)
+                return new Data.Integer(nb.longValue());
             double v = nb.doubleValue();
-            if (((int) v) == v)
-                return new Data.Integer((int) v);
+            if (((long) v) == v && Math.abs(v) <= MAX_SAFE_INTEGER)
+                return new Data.Integer((long) v);
             else
                 return new Data.Double(v);
         }
@@ -99,8 +130,8 @@ public abstract class Data {
 
     private static @NotNull Number parseNumber(java.lang.String s) {
         try {
-            return nf.parse(s);
-        } catch (ParseException e) {
+            return java.lang.Double.valueOf(s);
+        } catch (NumberFormatException e) {
             return NUL;
         }
     }
@@ -113,9 +144,9 @@ public abstract class Data {
     public abstract @NotNull Data getCopy();
 
     public static final class Integer extends Data {
-        int value;
+        public final long value;
 
-        public Integer(int value) {
+        public Integer(long value) {
             super(DataType.Integer);
             this.value = value;
         }
@@ -123,11 +154,6 @@ public abstract class Data {
         @Override
         public Number as_number() {
             return value;
-        }
-
-        @Override
-        public void as_script(@NotNull ScriptProducer sp) {
-            sp.addValue(value);
         }
 
         @Override
@@ -142,7 +168,7 @@ public abstract class Data {
 
         @Override
         public java.lang.String toString() {
-            return java.lang.Integer.toString(value);
+            return Long.toString(value);
         }
 
         @Override
@@ -165,7 +191,7 @@ public abstract class Data {
     }
 
     public static final class Double extends Data {
-        private final double value;
+        public final double value;
 
         public Double(double value) {
             super(DataType.Double);
@@ -175,11 +201,6 @@ public abstract class Data {
         @Override
         public Number as_number() {
             return value;
-        }
-
-        @Override
-        public void as_script(@NotNull ScriptProducer sb) {
-            sb.addValue(value);
         }
 
         @Override
@@ -194,7 +215,20 @@ public abstract class Data {
 
         @Override
         public java.lang.String toString() {
-            return java.lang.Double.toString(value);
+            return toString(value);
+        }
+
+        /**
+         * Whole numbers have no fraction and exponents are never used.
+         */
+        public static java.lang.String toString(double value) {
+            if (java.lang.Double.isNaN(value))
+                return "NaN";
+            if (java.lang.Double.isInfinite(value))
+                return value > 0 ? "inf" : "-inf";
+            if (value == 0)
+                return 1 / value < 0 ? "-0" : "0";
+            return new BigDecimal(java.lang.Double.toString(value)).stripTrailingZeros().toPlainString();
         }
 
         @Override
@@ -218,7 +252,6 @@ public abstract class Data {
 
     public static final class String extends Data {
         final public @NotNull java.lang.String value;
-        private @Nullable java.lang.String script_value;
 
         public String(@NotNull java.lang.String value) {
             super(DataType.String);
@@ -228,15 +261,6 @@ public abstract class Data {
         @Override
         public @NotNull Number as_number() {
             return parseNumber(value);
-        }
-
-
-        @Override
-        public void as_script(@NotNull ScriptProducer sp) {
-            if (script_value == null) {
-                script_value = sp.asStringValue(value);
-            }
-            sp.addToken(script_value);
         }
 
         @Override
@@ -255,8 +279,6 @@ public abstract class Data {
                 return true;
             if (o instanceof String i) {
                 return Objects.equals(value, i.value);
-            } else if (o instanceof Source s) {
-                return Objects.equals(value, s.source.source);
             }
             return false;
         }
@@ -288,9 +310,8 @@ public abstract class Data {
         }
 
         @Override
-        public void as_script(@NotNull ScriptProducer sp) {
-            // TODO: Move this constants to the ScriptProducer
-            sp.addToken(value ? "true" : "false");
+        public void set_readonly(boolean read_only) {
+            // Shared constants
         }
 
         @Override
@@ -339,19 +360,19 @@ public abstract class Data {
         }
 
         @Override
-        public void as_script(@NotNull ScriptProducer scripter) {
-            scripter.startArray();
-            for (Data d : values) {
-                scripter.startArrayMember();
-                d.as_script(scripter);
-                scripter.endArrayMember();
-            }
-            scripter.endArray();
+        public java.lang.String toString() {
+            return values.stream().map(Data::toString).collect(Collectors.joining(",", "[", "]"));
         }
 
         @Override
-        public java.lang.String toString() {
-            return values.toString();
+        public java.lang.String to_text() {
+            return values.stream().map(Data::to_text).collect(Collectors.joining(","));
+        }
+
+        @Override
+        public void set_readonly(boolean read_only) {
+            super.set_readonly(read_only);
+            values.forEach(value -> value.set_readonly(read_only));
         }
 
         @Override
@@ -397,25 +418,21 @@ public abstract class Data {
         }
 
         @Override
-        public void as_script(@NotNull ScriptProducer scripter) {
-            scripter.startMap();
-            int idx = 0;
-            for (var entry : values.entrySet()) {
-                scripter.startMember(entry.getKey());
-                Data d = entry.getValue();
-                if (d == null)
-                    scripter.addNull();
-                else
-                    d.as_script(scripter);
-                scripter.endMember();
-            }
-            scripter.endMap();
+        public java.lang.String toString() {
+            return values.entrySet().stream().map(entry -> "'" + entry.getKey() + "':" + entry.getValue())
+                    .collect(Collectors.joining(",", "{", "}"));
         }
 
+        @Override
+        public java.lang.String to_text() {
+            return values.entrySet().stream().map(entry -> entry.getKey() + ":" + entry.getValue().to_text())
+                    .collect(Collectors.joining(","));
+        }
 
         @Override
-        public java.lang.String toString() {
-            return values.toString();
+        public void set_readonly(boolean read_only) {
+            super.set_readonly(read_only);
+            values.values().forEach(value -> value.set_readonly(read_only));
         }
 
         @Override
@@ -445,18 +462,8 @@ public abstract class Data {
         }
 
         @Override
-        public boolean is_numeric() {
-            return true;
-        }
-
-        @Override
         public java.lang.String toString() {
             return "null";
-        }
-
-        @Override
-        public void as_script(@NotNull ScriptProducer scripter) {
-            scripter.addNull();
         }
 
         @Override
@@ -465,6 +472,11 @@ public abstract class Data {
         }
 
         public static final Data NULL = new Null();
+
+        @Override
+        public void set_readonly(boolean read_only) {
+            // Shared constant
+        }
 
         @Override
         public @NotNull Data getCopy() {
@@ -492,11 +504,6 @@ public abstract class Data {
         @Override
         public java.lang.String toString() {
             return message;
-        }
-
-        @Override
-        public void as_script(@NotNull ScriptProducer scripter) {
-            scripter.addToken(scripter.asStringValue(message));
         }
 
         @Override
@@ -532,11 +539,6 @@ public abstract class Data {
             super(DataType.Fsm);
             this.fsm = fsm;
             this.xml = xml;
-        }
-
-        @Override
-        public void as_script(@NotNull ScriptProducer scripter) {
-            scripter.addToken(xml);
         }
 
         @Override
@@ -585,14 +587,6 @@ public abstract class Data {
             return source == null ? NUL : parseNumber(source.source);
         }
 
-        @Override
-        public void as_script(@NotNull ScriptProducer scripter) {
-            if (source == null)
-                scripter.addNull();
-            else
-                scripter.addToken(source.source);
-        }
-
         /**
          * Create a Data.Source from a String with invalid id.
          * Should be used for calculated script source, that is not part of FSM definition.
@@ -623,8 +617,6 @@ public abstract class Data {
                 return true;
             if (o instanceof Source s) {
                 return Objects.equals(this.source, s.source);
-            } else if (o instanceof String str) {
-                return Objects.equals(this.source.source, str.value);
             }
             return false;
         }
@@ -655,12 +647,17 @@ public abstract class Data {
             return true;
         }
 
+        public static final Data NONE = new None();
+
         @Override
-        public void as_script(@NotNull ScriptProducer scripter) {
-            scripter.addNull();
+        public void set_readonly(boolean read_only) {
+            // Shared constant
         }
 
-        public static final Data NONE = new None();
+        @Override
+        public java.lang.String to_text() {
+            return "none";
+        }
 
         @Override
         public @NotNull Data getCopy() {

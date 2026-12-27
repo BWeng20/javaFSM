@@ -19,8 +19,8 @@ public class Sequence implements Expression {
     public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
         Data r = Data.None.NONE;
         for (Expression exp : expressions) {
-            if (exp != null)
-                r = exp.execute(context, allow_undefined);
+            // The result of the remaining expressions must not hide an error.
+            r = Expression.execute_part(exp, context, allow_undefined);
         }
         return r;
     }

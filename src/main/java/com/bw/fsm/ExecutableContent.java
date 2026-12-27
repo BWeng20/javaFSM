@@ -46,14 +46,19 @@ public interface ExecutableContent {
             "assign"
     };
 
-    static int parse_duration_to_milliseconds(String ms) {
+    static long parse_duration_to_milliseconds(String ms) {
         if (ms == null || ms.isEmpty()) {
             return 0;
         } else {
             try {
                 var exp = new ExpressionLexer(ms);
                 var value_result = exp.next_number();
-                String unit = exp.next_name();
+                final String unit;
+                try {
+                    unit = exp.next_name();
+                } catch (ExpressionException e) {
+                    return 0;
+                }
 
                 var v = value_result.as_double();
                 switch (unit) {
@@ -67,9 +72,9 @@ public interface ExecutableContent {
                         return -1;
                     }
                 }
-                return (int) Math.round(v);
+                return Math.round(v);
             } catch (ExpressionException e) {
-                Log.exception("Failed to´parse duration.", e);
+                Log.error("Failed to parse duration '%s': %s", ms, e.getMessage());
                 return -1;
             }
         }

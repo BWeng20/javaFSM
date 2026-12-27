@@ -5,6 +5,7 @@ import com.bw.fsm.eventIoProcessor.EventIOProcessor;
 import com.bw.fsm.executableContent.Parameter;
 import com.bw.fsm.expressionEngine.ExpressionException;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -158,6 +159,15 @@ public abstract class Datamodel {
     }
 
     /**
+     * Sets the value at a location, e.g. for "idlocation". A missing variable is created.
+     *
+     * @throws ExpressionException If the location is illegal. The caller has to raise the matching error event.
+     */
+    public void set_by_location(String location, Data data) throws ExpressionException {
+        this.set(location, data, true);
+    }
+
+    /**
      * Execute an assign expression.
      *
      * @return true if the assignment was correct.
@@ -179,15 +189,13 @@ public abstract class Datamodel {
     /**
      * Convenient function to retrieve a value that has an alternative expression-value.<br>
      * If "value_expression" is empty, "value" is returned (if empty or not, Data.None if null).<br>
-     * If the expression results in error, Data.Error is returned and "error.execute" is put in internal queue.
-     *
-     * @see Datamodel#internal_error_execution().
+     * If the expression results in error, Data.Error is returned. The caller has to raise the matching error event.
      */
     public Data get_expression_alternative_value(Data value, Data value_expression) {
         if (value_expression == null || value_expression.is_empty()) {
             return value == null ? Data.None.NONE : value;
         } else {
-            return this.execute(value_expression);
+            return this.execute_expression(value_expression);
         }
     }
 
@@ -207,6 +215,9 @@ public abstract class Datamodel {
         if (ioc != null) {
             return ioc.send(this.global(), target.toString(), event);
         } else {
+            // W3C:  If the SCXML Processor does not support the type that is specified,
+            // it must place the event error.execution on the internal event queue.
+            Log.error("Unknown io-processor %s", ioc_processor);
             global().enqueue_internal(Event.error_execution(event.sendid, event.invoke_id));
             return false;
         }
@@ -226,13 +237,30 @@ public abstract class Datamodel {
     }
 
     /**
-     * Executes a script.<br>
-     * If the script execution fails, "error.execute" shall be put
-     * inside the internal event queue.
-     * See {@link Datamodel#internal_error_execution()}.
+     * Executes a script.
+     *
+     * @return The result or Data.Error. The caller has to raise the matching error event.
      */
     public @NotNull Data execute(Data script) {
         throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Evaluates a value expression, in contrast to {@link #execute} no statements are expected.
+     *
+     * @return The result or Data.Error. The caller has to raise the matching error event.
+     */
+    public @NotNull Data execute_expression(Data expression) {
+        return this.execute(expression);
+    }
+
+    /**
+     * Evaluates the expression of a &lt;log> element.
+     *
+     * @return The result or Data.Error. The caller has to raise the matching error event.
+     */
+    public @NotNull Data execute_log_expression(Data expression) {
+        return this.execute_expression(expression);
     }
 
     /**
@@ -256,6 +284,8 @@ public abstract class Datamodel {
      * the error 'error.execution' in the internal event queue.<br>
      * ...<br>
      * Conditional expressions in conformant SCXML documents SHOULD NOT have side effects.
+     *
+     * @throws ExpressionException If the evaluation failed. The caller has to raise the error event.
      */
     public boolean execute_condition(Data script) throws ExpressionException {
         throw new UnsupportedOperationException();
@@ -265,7 +295,7 @@ public abstract class Datamodel {
      * Executes content.
      */
     public boolean executeContent(Fsm fsm, ExecutableContent content) {
-        throw new UnsupportedOperationException();
+        return content.execute(this, fsm);
     }
 
     /**
@@ -318,25 +348,41 @@ public abstract class Datamodel {
     }
 
     /**
-     * Evaluates a content element.<br>
-     * Returns the static content or executes the expression.
+     * Evaluates a content element for "_event.data".<br>
+     * The interpretation of static content depends on the datamodel, by default it is used as it is.
      */
-    public @NotNull Data evaluate_content(CommonContent content) {
-        if (content != null) {
-            if (content.content_expr != null) {
-                Data r = this.execute(new Data.Source(content.content_expr));
-                if (r instanceof Data.Error) {
-                    // W3C:<br>
-                    // If the evaluation of 'expr' produces an error, the Processor must place
-                    // error.execution in the internal event queue and use the empty string as
-                    // the value of the <content> element.
-                    this.internal_error_execution();
-                }
-                return r;
+    public @NotNull Data evaluate_event_content(@Nullable CommonContent content) {
+        return this.evaluate_content(content);
+    }
+
+    /**
+     * Evaluates a content element.<br>
+     * Returns the static content or executes the expression. If there is no value, Data.None is returned.
+     */
+    public @NotNull Data evaluate_content(@Nullable CommonContent content) {
+        if (content == null)
+            return Data.None.NONE;
+        if (content.content_expr != null && !content.content_expr.isEmpty()) {
+            Data r = this.execute_expression(new Data.Source(content.content_expr));
+            if (r instanceof Data.Error) {
+                // W3C:<br>
+                // If the evaluation of 'expr' produces an error, the Processor must place
+                // error.execution in the internal event queue and use the empty string as
+                // the value of the <content> element.
+                Log.error("content expr '%s' is invalid (%s)", content.content_expr, r);
+                this.internal_error_execution();
+                return Data.None.NONE;
             }
-            return content.content == null ? Data.None.NONE : content.content;
+            // "None" is only used if there is no value
+            return r == Data.None.NONE ? Data.Null.NULL : r;
         }
-        return Data.None.NONE;
+        final String text = content.content == null ? "" : content.content.toString();
+        try {
+            // Numbers have their own type.
+            return Data.fromObject(new java.math.BigDecimal(text));
+        } catch (NumberFormatException e) {
+            return new Data.String(text);
+        }
     }
 
     /**
@@ -360,7 +406,7 @@ public abstract class Datamodel {
                         values.add(new ParamPair(param.name, data));
                     }
                 } else if (param.hasExpression()) {
-                    Data data = execute(new Data.Source(param.expr));
+                    Data data = execute_expression(new Data.Source(param.expr));
                     if (data.type == DataType.Error) {
                         //  W3C:<br>
                         // ...if the evaluation of the 'expr' produces an error, the SCXML
@@ -374,16 +420,5 @@ public abstract class Datamodel {
                 }
             }
         }
-    }
-
-    public abstract ScriptProducer createScriptProducer();
-
-    public String as_script(Data content) {
-        ScriptProducer scripter = createScriptProducer();
-        if (content == null)
-            scripter.addNull();
-        else
-            content.as_script(scripter);
-        return scripter.finish();
     }
 }

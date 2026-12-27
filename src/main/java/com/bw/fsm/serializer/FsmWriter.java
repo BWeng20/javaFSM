@@ -7,6 +7,8 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -27,6 +29,10 @@ public class FsmWriter implements DefaultProtocolDefinitions {
     }
 
     protected final List<Transition> transitions = new ArrayList<>();
+    /**
+     * The ids used in the file. The ids of the transitions are possibly not set.
+     */
+    protected final Map<Transition, Integer> transition_ids = new IdentityHashMap<>();
     protected final List<ExecutableContentBlock> executableContentBlocks = new ArrayList<>();
 
     /**
@@ -37,12 +43,15 @@ public class FsmWriter implements DefaultProtocolDefinitions {
      */
     public void write(Fsm fsm) throws IOException {
         writer.write_str(FSM_SERIALIZER_VERSION);
-        writer.write_str(fsm.name);
-        writer.write_str(fsm.datamodel);
+        write_str(fsm.name);
+        write_str(fsm.datamodel);
         write_int(fsm.binding.get_ordinal());
 
-        write_size(fsm.statesNames.size());
-        for (State state : fsm.statesNames.values()) {
+        // Sorted to get always the same file for the same FSM.
+        final List<State> states = new ArrayList<>(fsm.statesNames.values());
+        states.sort(Comparator.comparingInt(state -> state.doc_id));
+        write_size(states.size());
+        for (State state : states) {
             write_state(state);
         }
 
@@ -53,6 +62,8 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         if (StaticOptions.debug_serializer)
             Log.debug("%d transitions written", transitions.size());
 
+        getExecutableContentId(fsm.script);
+        collect_nested_blocks();
         write_int(executableContentBlocks.size());
         for (ExecutableContentBlock ec : executableContentBlocks) {
             write_size(ec.content.size());
@@ -65,6 +76,23 @@ public class FsmWriter implements DefaultProtocolDefinitions {
 
         write_int(fsm.pseudo_root.doc_id);
         write_executable_content_block_id(fsm.script);
+    }
+
+    /**
+     * Adds the blocks inside other blocks. The number of blocks has to be known before they are written.
+     */
+    protected void collect_nested_blocks() {
+        // The list grows inside the loop.
+        for (int idx = 0; idx < executableContentBlocks.size(); ++idx) {
+            for (ExecutableContent content : executableContentBlocks.get(idx).content) {
+                if (content instanceof If ec_if) {
+                    getExecutableContentId(ec_if.content);
+                    getExecutableContentId(ec_if.else_content);
+                } else if (content instanceof ForEach for_each) {
+                    getExecutableContentId(for_each.content);
+                }
+            }
+        }
     }
 
     protected void write_executable_content(ExecutableContent executable_content) throws IOException {
@@ -105,13 +133,13 @@ public class FsmWriter implements DefaultProtocolDefinitions {
     }
 
     protected void write_executable_content_log(com.bw.fsm.executableContent.Log executable_content_log) throws IOException {
-        writer.write_option_string(executable_content_log.label);
+        write_str(executable_content_log.label);
         writer.write_data(executable_content_log.expression);
     }
 
     protected void write_executable_content_for_each(ForEach executable_content_for_each) throws IOException {
         write_executable_content_block_id(executable_content_for_each.content);
-        writer.write_str(executable_content_for_each.index);
+        write_str(executable_content_for_each.index);
         writer.write_data(executable_content_for_each.array);
         writer.write_str(executable_content_for_each.item);
     }
@@ -147,13 +175,25 @@ public class FsmWriter implements DefaultProtocolDefinitions {
     }
 
     protected void write_executable_content_cancel(Cancel executable_content_cancel) throws IOException {
-        writer.write_str(executable_content_cancel.send_id);
+        write_str(executable_content_cancel.send_id);
         writer.write_data(executable_content_cancel.send_id_expr);
     }
 
     protected void write_executable_content_assign(Assign executable_content_assign) throws IOException {
         writer.write_data(executable_content_assign.expr);
         writer.write_data(executable_content_assign.location);
+    }
+
+    /**
+     * Writes a string of the model. The format has no special value for missing ones.
+     */
+    protected void write_str(String value) throws IOException {
+        writer.write_str(value == null ? "" : value);
+    }
+
+    protected int getTransitionId(Transition transition) {
+        // Id 0 is used for "no transition"
+        return transition_ids.computeIfAbsent(transition, t -> transition_ids.size() + 1);
     }
 
     protected void write_int(int value) throws IOException {
@@ -164,7 +204,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         if (StaticOptions.debug_serializer)
             Log.debug(">>Transition #%s", transition.id);
 
-        write_int(transition.id);
+        write_int(getTransitionId(transition));
         write_int(transition.doc_id);
         write_int(transition.source.doc_id);
         write_size(transition.target.size());
@@ -225,7 +265,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         write_int(flags);
 
         if (!state.states.isEmpty()) {
-            write_int(state.initial == null ? 0 : state.initial.id);
+            write_int(state.initial == null ? 0 : getTransitionId(state.initial));
             if (state.initial != null)
                 transitions.add(state.initial);
             write_size(state.states.size());
@@ -243,14 +283,14 @@ public class FsmWriter implements DefaultProtocolDefinitions {
 
         if (!state.onexit.isEmpty()) {
             write_size(state.onexit.size());
-            for (ExecutableContentBlock ec : state.onentry)
+            for (ExecutableContentBlock ec : state.onexit)
                 write_executable_content_block_id(ec);
         }
 
         write_size(state.transitions.size());
         for (Transition t : state.transitions.data) {
             transitions.add(t);
-            write_int(t.id);
+            write_int(getTransitionId(t));
         }
 
         if (state.invoke.size() > 0) {
@@ -290,16 +330,16 @@ public class FsmWriter implements DefaultProtocolDefinitions {
     }
 
     protected void write_invoke(Invoke invoke) throws IOException {
-        writer.write_str(invoke.invoke_id);
-        if (invoke.invoke_id.isEmpty()) {
-            writer.write_str(invoke.parent_state_name);
+        write_str(invoke.invoke_id);
+        if (invoke.invoke_id == null || invoke.invoke_id.isEmpty()) {
+            write_str(invoke.parent_state_name);
         }
         write_int(invoke.doc_id);
         writer.write_data(invoke.src_expr);
         writer.write_data(invoke.src);
         writer.write_data(invoke.type_expr);
         writer.write_data(invoke.type_name);
-        writer.write_str(invoke.external_id_location);
+        write_str(invoke.external_id_location);
         writer.write_boolean(invoke.autoforward);
         write_executable_content_block_id(invoke.finalize);
 
@@ -335,8 +375,8 @@ public class FsmWriter implements DefaultProtocolDefinitions {
 
     protected void write_parameter(Parameter value) throws IOException {
         writer.write_str(value.name);
-        writer.write_str(value.expr);
-        writer.write_str(value.location);
+        write_str(value.expr);
+        write_str(value.location);
     }
 
     protected void write_size(int size) throws IOException {

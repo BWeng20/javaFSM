@@ -41,6 +41,8 @@ package com.bw.fsm;
  * </ul>
  */
 public class Event {
+    public static final String ERROR_EXECUTION = "error.execution";
+
     public String name;
     public EventType etype;
     public String sendid;
@@ -99,7 +101,7 @@ public class Event {
 
     public static Event error_execution_with_event(Event event) {
         Event err = new Event();
-        err.name = "error.execution";
+        err.name = ERROR_EXECUTION;
         err.etype = EventType.platform;
         err.sendid = event.sendid;
         err.origin = event.origin;
@@ -110,7 +112,7 @@ public class Event {
 
     public static Event error_execution(String sendId, String invokeId) {
         Event err = new Event();
-        err.name = "error.execution";
+        err.name = ERROR_EXECUTION;
         err.etype = EventType.platform;
         err.sendid = sendId;
         err.invoke_id = invokeId;

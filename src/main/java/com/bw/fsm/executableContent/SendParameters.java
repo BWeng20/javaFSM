@@ -6,6 +6,7 @@ import com.bw.fsm.datamodel.Datamodel;
 import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.eventIoProcessor.EventIOProcessor;
 import com.bw.fsm.eventIoProcessor.ScxmlEventIOProcessor;
+import com.bw.fsm.expressionEngine.ExpressionException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 /**
@@ -38,7 +40,7 @@ public class SendParameters implements ExecutableContent {
     /// SCXML \<send\> attribute 'typeexpr'.
     public @NotNull Data type_expr = Data.None.NONE;
     /// SCXML \<send\> attribute 'delay' in milliseconds.
-    public int delay_ms = 0;
+    public long delay_ms = 0;
     /// SCXML \<send\> attribute 'delayexpr'.
     public @NotNull Data delay_expr = Data.None.NONE;
     /// SCXML \<send\> attribute 'namelist'. Must not be specified in conjunction with 'content'.
@@ -48,22 +50,21 @@ public class SendParameters implements ExecutableContent {
     public @Nullable List<Parameter> params;
     public @Nullable CommonContent content;
 
+    /**
+     * Raises the error for this element and returns false.<br>
+     * <b>W3C says</b>:<br>
+     * If the evaluation of the arguments of &lt;send> produces an error, the Processor MUST discard the message
+     * without attempting to deliver it.
+     */
+    private static boolean abort(Datamodel datamodel, Fsm fsm, String send_id) {
+        datamodel.internal_error_execution_for_event(send_id, fsm.caller_invoke_id);
+        return false;
+    }
+
     @Override
     public boolean execute(Datamodel datamodel, Fsm fsm) {
-        Data target = datamodel.get_expression_alternative_value(this.target, this.target_expr);
-        if (target instanceof Data.Error) {
-            // Error -> abort
-            return false;
-        }
-
-        Data event_name = datamodel.get_expression_alternative_value(this.event, this.event_expr);
-        if (event_name instanceof Data.Error) {
-            // Error -> abort
-            return false;
-        }
-
-        String send_id;
-
+        // The id is needed first, as all errors have to contain it.
+        final String send_id;
         if (this.name_location.isEmpty()) {
             send_id = this.name.isEmpty() ? null : this.name;
         } else {
@@ -77,37 +78,56 @@ public class SendParameters implements ExecutableContent {
             // Implementation: we do it the same as for invoke
 
             send_id = String.format("%s.%s", this.parent_state_name, Fsm.PLATFORM_ID_COUNTER.incrementAndGet());
-
-            datamodel.set(this.name_location, new Data.String(send_id), true);
+            try {
+                datamodel.set_by_location(this.name_location, new Data.String(send_id));
+            } catch (ExpressionException e) {
+                Log.error("Can't set 'idlocation' of <send>: %s", e.getMessage());
+                return abort(datamodel, fsm, send_id);
+            }
         }
 
-        var data_vec = new ArrayList<ParamPair>();
+        final Data target = datamodel.get_expression_alternative_value(this.target, this.target_expr);
+        if (target instanceof Data.Error)
+            return abort(datamodel, fsm, send_id);
 
+        final Data event_name = datamodel.get_expression_alternative_value(this.event, this.event_expr);
+        if (event_name instanceof Data.Error)
+            return abort(datamodel, fsm, send_id);
+
+        final Data type_val = datamodel.get_expression_alternative_value(this.type_value, this.type_expr);
+        if (type_val instanceof Data.Error) {
+            Log.error("Failed to evaluate send type: %s", type_val);
+            return abort(datamodel, fsm, send_id);
+        }
+        final String type_name = type_val.is_empty() ? ScxmlEventIOProcessor.SCXML_EVENT_PROCESSOR : type_val.toString();
+
+        final var data_vec = new ArrayList<ParamPair>();
         Data content = null;
 
         // A conformant document MUST NOT specify "namelist" or <param> with <content>.
         if (this.content != null) {
-            content = datamodel.evaluate_content(this.content);
+            // The interpretation of the content depends on the processor. Others get the plain text.
+            content = ScxmlEventIOProcessor.TYPES.contains(type_name)
+                    ? datamodel.evaluate_event_content(this.content)
+                    : datamodel.evaluate_content(this.content);
         } else {
             datamodel.evaluate_params(this.params, data_vec);
             for (String name : this.name_list) {
                 Data value = datamodel.get_by_location(name);
                 if (value instanceof Data.Error) {
-                    // Error -> abort
+                    // Error -> Abort. "get_by_location" already added "error.execution"
                     return false;
                 }
                 data_vec.add(new ParamPair(name, value));
             }
         }
-        int delay_ms;
+
+        final long delay_ms;
         if (!this.delay_expr.is_empty()) {
-            Data delay = datamodel.execute(this.delay_expr);
-            if (delay instanceof Data.Error) {
-                // Error -> Abort
-                return false;
-            } else {
-                delay_ms = ExecutableContent.parse_duration_to_milliseconds(delay.toString());
-            }
+            Data delay = datamodel.execute_expression(this.delay_expr);
+            if (delay instanceof Data.Error)
+                return abort(datamodel, fsm, send_id);
+            delay_ms = ExecutableContent.parse_duration_to_milliseconds(delay.toString());
         } else {
             delay_ms = this.delay_ms;
         }
@@ -115,30 +135,24 @@ public class SendParameters implements ExecutableContent {
         if (delay_ms < 0) {
             // Delay is invalid -> Abort
             Log.error("Send: delay %s is negative", this.delay_expr);
-            datamodel.internal_error_execution_for_event(send_id, fsm.caller_invoke_id);
-            return false;
+            return abort(datamodel, fsm, send_id);
         }
 
         if (delay_ms > 0 && ScxmlEventIOProcessor.SCXML_TARGET_INTERNAL.equals(target.toString())) {
             // Can't send via internal queue
             Log.error("Send: illegal delay for target %s", target);
-            datamodel.internal_error_execution_for_event(send_id, fsm.caller_invoke_id);
-            return false;
-        }
-        Data type_result = datamodel.get_expression_alternative_value(this.type_value, this.type_expr);
-
-        Data type_val;
-        if (type_result != null && !(type_result instanceof Data.Error)) {
-            type_val = type_result;
-        } else {
-            Log.error("Failed to evaluate send type: %s", type_result);
-            datamodel.internal_error_execution_for_event(send_id, fsm.caller_invoke_id);
-            return false;
+            return abort(datamodel, fsm, send_id);
         }
 
-        String type_val_string = type_val.is_empty() ? ScxmlEventIOProcessor.SCXML_EVENT_PROCESSOR : type_val.toString();
+        final EventIOProcessor iop = datamodel.get_io_processor(type_name);
+        if (iop == null) {
+            // W3C:  If the SCXML Processor does not support the type that is specified,
+            // it must place the event error.execution on the internal event queue.
+            Log.error("Unknown io-processor %s", type_name);
+            return abort(datamodel, fsm, send_id);
+        }
 
-        Event event = new Event();
+        final Event event = new Event();
         event.name = event_name.toString();
         event.etype = EventType.external;
         event.sendid = send_id;
@@ -148,42 +162,35 @@ public class SendParameters implements ExecutableContent {
         event.param_values = data_vec.isEmpty() ? null : data_vec;
         event.content = content;
 
-        boolean result;
         if (delay_ms > 0) {
-            EventIOProcessor iop = datamodel.get_io_processor(type_val_string);
-            if (iop != null) {
-                if (StaticOptions.debug)
-                    Log.debug("schedule '%s' for %d", event, delay_ms);
-                GlobalData global = datamodel.global();
-                var tg = fsm.schedule(delay_ms, () -> {
+            if (StaticOptions.debug)
+                Log.debug("schedule '%s' for %d", event, delay_ms);
+            final GlobalData global = datamodel.global();
+            final String target_name = target.toString();
+            final var timer = new AtomicReference<FsmTimer>();
+            // The lock ensures that the timer is registered before it is removed.
+            synchronized (timer) {
+                timer.set(fsm.schedule(delay_ms, () -> {
                     if (send_id != null) {
-                        global.delayed_send.remove(send_id);
+                        synchronized (timer) {
+                            // The id is possibly already used by another one.
+                            global.delayed_send.remove(send_id, timer.get());
+                        }
                     }
-                    iop.send(global, target.toString(), event);
-                });
-                if (tg != null) {
-                    if (send_id != null) {
-                        global.delayed_send.put(send_id, tg);
-                    }
-                }
-                result = true;
-            } else {
-                Log.error("Unknown io-processor %s", type_val);
-                result = false;
+                    iop.send(global, target_name, event);
+                    // If this failed, the processor added an error to the internal queue.
+                    global.wake_up();
+                }));
+                if (send_id != null && timer.get() != null)
+                    global.delayed_send.put(send_id, timer.get());
             }
-            if (!result) {
-                // W3C:  If the SCXML Processor does not support the type that is specified,
-                // it must place the event error.execution on the internal event queue.
-                datamodel.internal_error_execution_for_event(send_id, fsm.caller_invoke_id);
-            }
-
+            return true;
         } else {
             if (StaticOptions.debug)
                 Log.debug("send '%s' to '%s'", event, target);
-            // "send" triggers error events already, no need to check the result here
-            result = datamodel.send(type_val_string, target, event);
+            // If this fails, the processor already added the matching error.
+            return iop.send(datamodel.global(), target.toString(), event);
         }
-        return result;
     }
 
     @Override

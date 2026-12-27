@@ -23,17 +23,18 @@ public class Cancel implements ExecutableContent {
     @Override
     public boolean execute(Datamodel datamodel, Fsm fsm) {
         Data send_id_data;
-        if (this.send_id != null)
-            send_id_data = new Data.Source(this.send_id);
-        else if (send_id_expr != null) {
-            send_id_data = datamodel.execute(send_id_expr);
-        } else
-            send_id_data = null;
-        if (send_id_data != null) {
-            var timer = datamodel.global().delayed_send.remove(send_id_data.toString());
-            if (timer != null)
-                timer.cancel();
+        if (send_id_expr != null && !send_id_expr.is_empty()) {
+            send_id_data = datamodel.execute_expression(send_id_expr);
+            if (send_id_data instanceof Data.Error) {
+                datamodel.internal_error_execution();
+                return false;
+            }
+        } else {
+            send_id_data = new Data.String(this.send_id == null ? "" : this.send_id);
         }
+        var timer = datamodel.global().delayed_send.remove(send_id_data.toString());
+        if (timer != null)
+            timer.cancel();
         return true;
     }
 

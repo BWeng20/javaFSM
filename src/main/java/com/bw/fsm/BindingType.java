@@ -17,13 +17,15 @@ public enum BindingType {
 
 
     /**
-     * Case invariant converter. Returns "Early" for unknown values.
+     * Case invariant converter.
+     *
+     * @throws IllegalArgumentException For unknown values.
      */
     public static BindingType fromString(String e) {
         return switch (e.toUpperCase(Locale.CANADA)) {
             case "EARLY" -> Early;
             case "LATE" -> Late;
-            default -> Early;
+            default -> throw new IllegalArgumentException("Unknown binding " + e);
         };
     }
 

@@ -4,6 +4,7 @@ import com.bw.fsm.datamodel.SourceCode;
 import com.bw.fsm.executableContent.*;
 import com.bw.fsm.executableContent.Log;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.xml.stream.*;
 import java.io.*;
@@ -12,6 +13,7 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
@@ -90,12 +92,13 @@ public class ScxmlReader {
     public static final String ATTR_LABEL = "label";
     public static final String ATTR_EXPR = "expr";
     public static final String NS_XINCLUDE = "http://www.w3.org/2001/XInclude";
+    public static final String NS_SCXML = "http://www.w3.org/2005/07/scxml";
     public static final AtomicInteger ID_COUNTER = new AtomicInteger(1);
     static final AtomicInteger DOC_ID_COUNTER = new AtomicInteger(1);
     static final AtomicInteger SOURCE_ID_COUNTER = new AtomicInteger(1);
-    static final Pattern split_whitespace = Pattern.compile("\\s");
+    static final Pattern xml_declaration = Pattern.compile("^\\uFEFF?\\s*<\\?xml\\s.*?\\?>", Pattern.DOTALL);
+    static final Pattern split_whitespace = Pattern.compile("\\s+");
 
-    static XMLOutputFactory outputFactory = XMLOutputFactory.newInstance();
     static XMLInputFactory factory = XMLInputFactory.newInstance();
 
     IncludePaths includePaths = new IncludePaths();
@@ -106,7 +109,7 @@ public class ScxmlReader {
     public Fsm parse_from_xml_file(Path path) throws IOException {
         com.bw.fsm.Log.info("Reading " + path);
         try (InputStream input = new BufferedInputStream(Files.newInputStream(path))) {
-            Fsm fsm = parse(path.getParent(), input);
+            Fsm fsm = parse(input, path, false);
             if (fsm.name == null)
                 fsm.name = path.toString();
             return fsm;
@@ -117,26 +120,90 @@ public class ScxmlReader {
      * Read and parse the FSM from a URL
      */
     public Fsm parse_from_url(URL url) throws IOException {
-        long start;
-        if (StaticOptions.debug_reader)
-            start = System.currentTimeMillis();
-        try {
-            if ("file".equals(url.getProtocol())) {
-                // We need to apply all include paths
-                try {
-                    Path file = includePaths.resolvePath(url.toURI().getSchemeSpecificPart());
-                    return parse_from_xml_file(file);
-                } catch (URISyntaxException e) {
-                    throw new IOException(e);
-                }
-            }
-            try (InputStream input = url.openStream()) {
-                return parse(null, input);
-            }
-        } finally {
-            if (StaticOptions.debug_reader)
-                com.bw.fsm.Log.debug("'%s' loaded in %dms", url, System.currentTimeMillis() - start);
+        return parse_from_url(url.toString());
+    }
 
+    /**
+     * Read and parse the FSM from a URL or a path.
+     */
+    public Fsm parse_from_url(String uri) throws IOException {
+        return parse_from_url_in_file(uri, null);
+    }
+
+    /**
+     * Read and parse the FSM from a URL or a path. Relative paths start at the file that contains the URL.
+     */
+    private Fsm parse_from_url_in_file(String uri, @Nullable Path containing_file) throws IOException {
+        final long start = System.currentTimeMillis();
+        final Path file = find_file(uri, containing_file);
+        final Fsm fsm;
+        if (file != null) {
+            fsm = parse_from_xml_file(file);
+        } else {
+            try (InputStream input = new BufferedInputStream(new URL(uri).openStream())) {
+                fsm = parse(input, null, false);
+            }
+        }
+        if (StaticOptions.debug_reader)
+            com.bw.fsm.Log.debug("'%s' loaded in %dms", uri, System.currentTimeMillis() - start);
+        return fsm;
+    }
+
+    /**
+     * Read and parse the FSM of a new session.
+     *
+     * @param containing_file The file of the FSM that starts the session or null.
+     */
+    Fsm parse_for_session(String uri, @Nullable Path containing_file) throws IOException {
+        return parse_from_url_in_file(uri, containing_file);
+    }
+
+    /**
+     * Finds the file of an FSM.
+     *
+     * @param containing_file The file that contains the URL or null.
+     * @return null if it has to be loaded from the web.
+     */
+    @Nullable
+    Path find_file(String uri, @Nullable Path containing_file) throws IOException {
+        try {
+            // Paths can contain characters that are not legal in a URL.
+            final Path path = Paths.get(uri);
+            if ((containing_file == null || path.getRoot() != null) && Files.exists(path))
+                return path;
+        } catch (InvalidPathException e) {
+            // Possibly a URL
+        }
+        final String path = get_local_path(uri);
+        return path == null ? null : includePaths.resolvePath(path, containing_file, true);
+    }
+
+    /**
+     * True if the path starts with a drive letter, like "C:/test.scxml". It would be a valid URL
+     * with the scheme "c".
+     */
+    static boolean has_drive_letter(String path) {
+        return path.length() >= 2 && path.charAt(1) == ':'
+                && (path.charAt(0) >= 'a' && path.charAt(0) <= 'z' || path.charAt(0) >= 'A' && path.charAt(0) <= 'Z');
+    }
+
+    /**
+     * Get the path from a path or a file-URL. Returns null for an address in the web.
+     */
+    static @Nullable String get_local_path(String uri) {
+        if (has_drive_letter(uri))
+            return uri;
+        try {
+            final URI parsed = new URI(uri);
+            if (parsed.getScheme() == null)
+                return uri;
+            if (!"file".equalsIgnoreCase(parsed.getScheme()))
+                return null;
+            return parsed.getPath() == null ? parsed.getSchemeSpecificPart() : parsed.getPath();
+        } catch (URISyntaxException e) {
+            if (StaticOptions.debug_reader)
+                com.bw.fsm.Log.debug("%s is not a URI (%s). Try loading as relative path...", uri, e.getMessage());
+            return uri;
         }
     }
 
@@ -144,39 +211,58 @@ public class ScxmlReader {
      * Reads the FSM from an XML String
      */
     public Fsm parse_from_xml(String xml) throws IOException {
-        try (InputStream input = new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))) {
-            return parse(null, input);
-        }
+        return parse_content(xml, null);
     }
 
-    public Fsm parse(Path workingDir, InputStream input) throws IOException {
+    /**
+     * Reads the FSM from an XML String that is part of some file.
+     */
+    Fsm parse_content(String xml, @Nullable Path containing_file) throws IOException {
+        return parse(new StringReader(xml), containing_file, true);
+    }
+
+    /**
+     * Reads the FSM from a stream.
+     *
+     * @param workingDir Folder for relative paths or null.
+     */
+    public Fsm parse(@Nullable Path workingDir, InputStream input) throws IOException {
+        final StatefulReader statefulReader = new StatefulReader();
+        statefulReader.include_paths.add(workingDir);
+        return parse(statefulReader, input, true);
+    }
+
+    private Fsm parse(Object input, @Nullable Path file, boolean search_working_directory) throws IOException {
+        final StatefulReader statefulReader = new StatefulReader();
+        statefulReader.file = file;
+        return parse(statefulReader, input, search_working_directory);
+    }
+
+    /**
+     * @param input InputStream or Reader.
+     */
+    private Fsm parse(StatefulReader statefulReader, Object input, boolean search_working_directory) throws IOException {
+        statefulReader.include_paths.add(this.includePaths);
+        statefulReader.search_working_directory = search_working_directory;
         try {
-            StatefulReader statefulReader = new StatefulReader();
-            statefulReader.include_paths.add(workingDir);
-            statefulReader.include_paths.add(this.includePaths);
-            XMLStreamReader reader = factory.createXMLStreamReader(input);
-
-            while (reader.hasNext()) {
-                int event = reader.next();
-
-                switch (event) {
-                    case XMLStreamConstants.START_ELEMENT:
-                        statefulReader.start_element(reader.getName().getLocalPart(),
-                                new Attributes(reader), reader);
-                        break;
-
-                    case XMLStreamConstants.CHARACTERS:
-                        break;
-
-                    case XMLStreamConstants.END_ELEMENT:
-                        statefulReader.end_element(reader.getName().getLocalPart());
-                        break;
-                }
-            }
-            return statefulReader.fsm;
+            statefulReader.process(input instanceof InputStream stream
+                    ? factory.createXMLStreamReader(stream)
+                    : factory.createXMLStreamReader((Reader) input), 0);
         } catch (XMLStreamException xs) {
             throw new IOException(xs);
+        } catch (InternalError e) {
+            // Thrown by Log.panic if the document is illegal.
+            throw new IOException(e.getMessage(), e);
         }
+        final Fsm fsm = statefulReader.fsm;
+        if (fsm.pseudo_root == null)
+            throw new IOException(String.format("Missing <%s> element", TAG_SCXML));
+        // All states are declared now, also the ones of included files.
+        final String unknown_states = fsm.check_state_references();
+        if (unknown_states != null)
+            throw new IOException(unknown_states);
+        fsm.source_file = statefulReader.file;
+        return fsm;
     }
 
     protected static class ReaderStackItem {
@@ -202,7 +288,10 @@ public class ScxmlReader {
         public Attributes(XMLStreamReader element) {
             int N = element.getAttributeCount();
             for (int i = 0; i < N; ++i) {
-                values.put(element.getAttributeLocalName(i), element.getAttributeValue(i));
+                // Attributes with a prefix belong to some other namespace.
+                final String prefix = element.getAttributePrefix(i);
+                if (prefix == null || prefix.isEmpty())
+                    values.put(element.getAttributeLocalName(i), element.getAttributeValue(i));
             }
         }
 
@@ -216,8 +305,10 @@ public class ScxmlReader {
         // True if reader in inside a scxml element
         boolean in_scxml;
         int id_count;
+        /// The file that is currently read or null.
+        @Nullable
         Path file;
-        String content;
+        boolean search_working_directory;
         // The resulting fsm
         Fsm fsm;
         ReaderStackItem current;
@@ -266,8 +357,60 @@ public class ScxmlReader {
             current = new ReaderStackItem();
 
             fsm = new Fsm();
-            file = Paths.get("Buffer");
-            content = "";
+        }
+
+        /**
+         * Checks if the current element belongs to some other namespace than SCXML or XInclude, for example
+         * data of a graphical editor. Such elements are ignored with their content.<br>
+         * Elements without a prefix are always handled as SCXML.
+         */
+        private static boolean is_foreign(XMLStreamReader reader) {
+            final String prefix = reader.getPrefix();
+            final String namespace = reader.getNamespaceURI();
+            return prefix != null && !prefix.isEmpty()
+                    && !NS_SCXML.equals(namespace) && !NS_XINCLUDE.equals(namespace);
+        }
+
+        /**
+         * Reads all elements.
+         *
+         * @param ignored_depth Number of outer elements to ignore.
+         */
+        void process(XMLStreamReader reader, int ignored_depth) throws XMLStreamException, IOException {
+            int depth = 0;
+            while (reader.hasNext()) {
+                switch (reader.next()) {
+                    case XMLStreamConstants.START_ELEMENT -> {
+                        if (depth < ignored_depth) {
+                            ++depth;
+                        } else if (is_foreign(reader)) {
+                            if (debug)
+                                com.bw.fsm.Log.debug("Ignored foreign element %s", reader.getName());
+                            for (int level = 1; level > 0; ) {
+                                switch (reader.next()) {
+                                    case XMLStreamConstants.START_ELEMENT -> ++level;
+                                    case XMLStreamConstants.END_ELEMENT -> --level;
+                                    default -> {
+                                    }
+                                }
+                            }
+                        } else {
+                            ++depth;
+                            start_element(reader.getLocalName(), new Attributes(reader), reader);
+                            // The content was read including the end-tag
+                            if (reader.isEndElement())
+                                --depth;
+                        }
+                    }
+                    case XMLStreamConstants.END_ELEMENT -> {
+                        if (depth > ignored_depth)
+                            end_element(reader.getLocalName());
+                        --depth;
+                    }
+                    default -> {
+                    }
+                }
+            }
         }
 
         protected void push(String tag) {
@@ -291,12 +434,17 @@ public class ScxmlReader {
                     SOURCE_ID_COUNTER.incrementAndGet()));
         }
 
+        private static String[] split(String list) {
+            final String trimmed = list.trim();
+            return trimmed.isEmpty() ? new String[0] : split_whitespace.split(trimmed);
+        }
+
         protected void parse_location_expressions(String location_expr, List<String> targets) {
-            targets.addAll(List.of(split_whitespace.split(location_expr)));
+            targets.addAll(List.of(split(location_expr)));
         }
 
         protected void parse_state_specification(String target_name, List<State> targets) {
-            Arrays.stream(split_whitespace.split(target_name)).forEach(
+            Arrays.stream(split(target_name)).forEach(
                     target -> targets.add(this.get_or_create_state(target, false)));
         }
 
@@ -490,37 +638,26 @@ public class ScxmlReader {
             return attr;
         }
 
+        /**
+         * Reads from a URL or a path.<br>
+         * TODO: Add global restrictions for the files and web addresses an FSM can use.
+         */
         protected String read_from_uri(String uri) throws IOException {
-            try {
-                URI url_result = new URI(uri);
-                if ("file".equals(url_result.getScheme())) {
-                    return this.read_from_relative_path(url_result.getSchemeSpecificPart());
-                }
-                if (debug)
-                    com.bw.fsm.Log.debug("read from URL %s", url_result);
-                ByteArrayOutputStream sb = new ByteArrayOutputStream(1024);
-                try (InputStream is = url_result.toURL().openStream()) {
-                    byte[] buffer = new byte[1024];
-                    int len;
-                    while ((len = is.read(buffer)) > 0) {
-                        sb.write(buffer, 0, len);
-                    }
-                }
-                return sb.toString(StandardCharsets.UTF_8);
-            } catch (URISyntaxException syntaxException) {
-                if (debug)
-                    com.bw.fsm.Log.debug(
-                            "%s is not a URI (%s). Try loading as relative path...",
-                            uri, syntaxException.getMessage()
-                    );
-                return this.read_from_relative_path(uri);
+            final String path = get_local_path(uri);
+            if (path != null)
+                return Files.readString(get_resolved_path(path), StandardCharsets.UTF_8);
+            if (debug)
+                com.bw.fsm.Log.debug("read from URL %s", uri);
+            try (InputStream is = new URL(uri).openStream()) {
+                return new String(is.readAllBytes(), StandardCharsets.UTF_8);
             }
         }
 
-        protected String read_from_relative_path(String path) throws IOException {
-            Path file_src = include_paths.resolvePath(path);
-            this.file = file_src;
-            return Files.readString(file_src, StandardCharsets.UTF_8);
+        /**
+         * Finds the file relative to the current file or include paths.
+         */
+        private Path get_resolved_path(String path) throws IOException {
+            return include_paths.resolvePath(path, this.file, this.search_working_directory);
         }
 
         /**
@@ -605,11 +742,13 @@ public class ScxmlReader {
             // but must not have both. Furthermore, if either attribute is present, the element must not have any children.
             // Thus 'src', 'expr' and children are mutually exclusive in the <data> element.
 
+            // Only "expr" is an expression. The interpretation of text depends on the datamodel.
+            boolean is_text = true;
             String data_value;
             if (src != null) {
                 if (!(expr == null && content.isEmpty())) {
                     com.bw.fsm.Log.panic(
-                            "%s shall have only %s, %s or children, but not some combination of it.",
+                            "<%s> shall have only %s, %s or children, but not some combination of it.",
                             TAG_DATA, ATTR_SRC, ATTR_EXPR
                     );
                 }
@@ -619,28 +758,23 @@ public class ScxmlReader {
                 // at the time specified by the 'binding' attribute of \<scxml\> and must assign it as
                 // the value of the data element
                 data_value = this.read_from_uri(src);
-                if (data_value != null) {
-                    if (StaticOptions.debug_reader)
-                        com.bw.fsm.Log.debug("src='%s':\n%s", src, data_value);
-                } else {
-                    com.bw.fsm.Log.panic("Can't read data source '%s'", src);
-                }
+                if (StaticOptions.debug_reader)
+                    com.bw.fsm.Log.debug("src='%s':\n%s", src, data_value);
             } else if (expr != null) {
                 if (!content.isEmpty()) {
                     com.bw.fsm.Log.panic(
-                            "%s shall have only %s, %s or children, but not some combination of it.",
+                            "<%s> shall have only %s, %s or children, but not some combination of it.",
                             TAG_DATA, ATTR_SRC, ATTR_EXPR
                     );
                 }
                 data_value = expr;
-            } else if (!content.isEmpty()) {
-                data_value = content;
+                is_text = false;
             } else {
-                data_value = null;
+                data_value = content;
             }
             this.get_current_state()
                     .data
-                    .put(id, data_value == null ? Data.Null.NULL : this.create_source(data_value.trim()));
+                    .put(id, new Data.Source(new SourceCode(data_value, SOURCE_ID_COUNTER.incrementAndGet(), is_text)));
         }
 
         /// A "initial" element started (the element, not the attribute)
@@ -728,6 +862,7 @@ public class ScxmlReader {
                     );
 
             Transition t = new Transition();
+            t.id = ID_COUNTER.incrementAndGet();
             t.doc_id = DOC_ID_COUNTER.incrementAndGet();
 
             // Start script.
@@ -735,7 +870,7 @@ public class ScxmlReader {
 
             String event = attr.getValue(TAG_EVENT);
             if (event != null) {
-                t.events = Arrays.stream(split_whitespace.split(event))
+                t.events = Arrays.stream(split(event))
                         .map(s -> {
                             // Strip redundant "." and ".*" suffix
                             var rt = s;
@@ -826,13 +961,9 @@ public class ScxmlReader {
                 // If the script can not be downloaded within a platform-specific timeout interval,
                 // the document is considered non-conformant, and the platform must reject it.
                 String source = this.read_from_uri(file_src);
-                if (source != null) {
-                    if (StaticOptions.debug_reader)
-                        com.bw.fsm.Log.debug("src='%s':\n%s", file_src, source);
-                    s.content = this.create_source(source);
-                } else {
-                    com.bw.fsm.Log.panic("Can't read script '%s'", file_src);
-                }
+                if (StaticOptions.debug_reader)
+                    com.bw.fsm.Log.debug("src='%s':\n%s", file_src, source);
+                s.content = this.create_source(source);
             }
 
             String script_text = this.read_content(TAG_SCRIPT, reader);
@@ -1118,7 +1249,7 @@ public class ScxmlReader {
                             type_attr
                     );
                 }
-                int delayms = ExecutableContent.parse_duration_to_milliseconds(delay_attr);
+                long delayms = ExecutableContent.parse_duration_to_milliseconds(delay_attr);
                 if (delayms < 0) {
                     com.bw.fsm.Log.panic(
                             "%s: %s with illegal value '%s'",
@@ -1140,101 +1271,122 @@ public class ScxmlReader {
 
         }
 
-        private final static List<StringWriter> stringWriters = new ArrayList<>(10);
-
-        private static StringWriter getWriter() {
-            synchronized (stringWriters) {
-                if (stringWriters.isEmpty())
-                    stringWriters.add(new StringWriter());
-                return stringWriters.remove(stringWriters.size() - 1);
-            }
-        }
-
-        private static void releaseWriter(StringWriter w) {
-            // reset length, keeping capacity
-            w.getBuffer().setLength(0);
-            synchronized (stringWriters) {
-                stringWriters.add(w);
-            }
-        }
-
         /**
-         * Reads the content of the current element.
+         * Reads the content of the current element, including the end-tag.
+         * Text is decoded. Content that contains elements is returned as XML, without comments.<br>
          * Calls "pop" to remove the element from stack.
          */
         protected @NotNull String read_content(String tag, XMLStreamReader reader) throws IOException {
-
-            StringWriter writer = getWriter();
+            final StringBuilder text = new StringBuilder();
+            final StringBuilder xml = new StringBuilder();
+            // Prefixes that are declared by the current elements inside the content.
+            final Deque<Set<String>> prefixes = new ArrayDeque<>();
+            boolean has_elements = false;
+            // True if the last start-tag is not closed.
+            boolean is_open = false;
             try {
-                int depth = 1;
-                XMLStreamWriter xmlWriter = outputFactory.createXMLStreamWriter(writer);
-
-                outer_while:
-                while (reader.hasNext()) {
-                    int event = reader.next();
-
+                while (true) {
+                    final int event = reader.next();
+                    if (is_open && event != XMLStreamConstants.END_ELEMENT) {
+                        xml.append('>');
+                        is_open = false;
+                    }
                     switch (event) {
-                        case XMLStreamConstants.START_ELEMENT:
-                            depth++;
-
-                            String namespaceURI = reader.getNamespaceURI();
-                            String localName = reader.getLocalName();
-
-                            if (namespaceURI != null) {
-                                xmlWriter.writeStartElement(reader.getPrefix(), localName, namespaceURI);
-                            } else {
-                                xmlWriter.writeStartElement(localName);
+                        case XMLStreamConstants.START_ELEMENT -> {
+                            has_elements = true;
+                            is_open = true;
+                            prefixes.push(append_start_tag(xml, reader, prefixes));
+                        }
+                        case XMLStreamConstants.CHARACTERS, XMLStreamConstants.CDATA,
+                             XMLStreamConstants.SPACE, XMLStreamConstants.ENTITY_REFERENCE -> {
+                            final String part = reader.getText();
+                            if (part != null) {
+                                text.append(part);
+                                append_escaped(xml, part, false);
                             }
-
-                            // Namespace declarations
-                            for (int i = 0; i < reader.getNamespaceCount(); i++) {
-                                String nsPrefix = reader.getNamespacePrefix(i);
-                                String nsURI = reader.getNamespaceURI(i);
-                                xmlWriter.writeNamespace(nsPrefix, nsURI);
-                            }
-
-                            // Attribute declarations
-                            for (int i = 0; i < reader.getAttributeCount(); i++) {
-                                String attrNamespace = reader.getAttributeNamespace(i);
-                                String attrLocalName = reader.getAttributeLocalName(i);
-                                String attrValue = reader.getAttributeValue(i);
-
-                                if (attrNamespace != null) {
-                                    xmlWriter.writeAttribute(reader.getAttributePrefix(i), attrNamespace, attrLocalName, attrValue);
-                                } else {
-                                    xmlWriter.writeAttribute(attrLocalName, attrValue);
-                                }
-                            }
-                            break;
-
-                        case XMLStreamConstants.CHARACTERS:
-                            if (!reader.isWhiteSpace()) {
-                                xmlWriter.writeCharacters(reader.getText());
-                            }
-
-                            break;
-
-                        case XMLStreamConstants.END_ELEMENT:
-                            depth--;
-                            if (depth == 0) {
+                        }
+                        case XMLStreamConstants.END_ELEMENT -> {
+                            if (prefixes.isEmpty()) {
                                 pop();
-                                break outer_while;
+                                return (has_elements ? xml : text).toString().trim();
                             }
-                            xmlWriter.writeEndElement();
-                            break;
+                            prefixes.pop();
+                            if (is_open)
+                                xml.append("/>");
+                            else
+                                xml.append("</").append(get_qualified_name(reader.getPrefix(), reader.getLocalName())).append('>');
+                            is_open = false;
+                        }
+                        default -> {
+                            // Comments etc.
+                        }
                     }
                 }
-                xmlWriter.flush();
-                xmlWriter.close();
-                reader.close();
-
-                return writer.toString().trim();
             } catch (XMLStreamException e) {
                 throw new IOException(e);
-            } finally {
-                releaseWriter(writer);
             }
+        }
 
+        private static String get_qualified_name(@Nullable String prefix, String local_name) {
+            return prefix == null || prefix.isEmpty() ? local_name : prefix + ":" + local_name;
+        }
+
+        private static void append_escaped(StringBuilder xml, String text, boolean is_attribute) {
+            for (int i = 0; i < text.length(); ++i) {
+                final char c = text.charAt(i);
+                switch (c) {
+                    case '&' -> xml.append("&amp;");
+                    case '<' -> xml.append("&lt;");
+                    case '"' -> xml.append(is_attribute ? "&quot;" : "\"");
+                    case '\n', '\r', '\t' -> {
+                        // Would be converted to spaces in attributes.
+                        if (is_attribute || c == '\r')
+                            xml.append("&#").append((int) c).append(';');
+                        else
+                            xml.append(c);
+                    }
+                    case '>' -> xml.append(!is_attribute && i > 1 && text.startsWith("]]", i - 2) ? "&gt;" : ">");
+                    default -> xml.append(c);
+                }
+            }
+        }
+
+        private static void append_attribute(StringBuilder xml, String name, @Nullable String value) {
+            xml.append(' ').append(name).append("=\"");
+            append_escaped(xml, value == null ? "" : value, true);
+            xml.append('"');
+        }
+
+        /**
+         * Appends the start-tag without the closing bracket. Returns the prefixes that are declared by it.
+         */
+        private static Set<String> append_start_tag(StringBuilder xml, XMLStreamReader reader, Deque<Set<String>> outer_prefixes) {
+            final Set<String> prefixes = new HashSet<>();
+            xml.append('<').append(get_qualified_name(reader.getPrefix(), reader.getLocalName()));
+            for (int i = 0; i < reader.getNamespaceCount(); i++) {
+                final String prefix = reader.getNamespacePrefix(i);
+                prefixes.add(prefix == null ? "" : prefix);
+                append_attribute(xml, prefix == null || prefix.isEmpty() ? "xmlns" : "xmlns:" + prefix, reader.getNamespaceURI(i));
+            }
+            append_missing_prefix(xml, reader.getPrefix(), reader.getNamespaceURI(), prefixes, outer_prefixes);
+            for (int i = 0; i < reader.getAttributeCount(); i++) {
+                append_missing_prefix(xml, reader.getAttributePrefix(i), reader.getAttributeNamespace(i), prefixes, outer_prefixes);
+                append_attribute(xml, get_qualified_name(reader.getAttributePrefix(i), reader.getAttributeLocalName(i)),
+                        reader.getAttributeValue(i));
+            }
+            return prefixes;
+        }
+
+        /**
+         * Declares a prefix that was declared outside the content. It would be illegal XML otherwise.
+         */
+        private static void append_missing_prefix(StringBuilder xml, @Nullable String prefix, @Nullable String namespace,
+                                                  Set<String> prefixes, Deque<Set<String>> outer_prefixes) {
+            if (prefix == null || prefix.isEmpty() || "xml".equals(prefix) || namespace == null
+                    || prefixes.contains(prefix) || outer_prefixes.stream().anyMatch(p -> p.contains(prefix)))
+                return;
+            prefixes.add(prefix);
+            append_attribute(xml, "xmlns:" + prefix, namespace);
         }
 
         protected void start_content(Attributes attr, XMLStreamReader reader) throws IOException {
@@ -1247,31 +1399,8 @@ public class ScxmlReader {
             if (expr != null && !content.isEmpty()) {
                 com.bw.fsm.Log.panic("<%s> shall have only %s or children, but not both.", TAG_CONTENT, ATTR_EXPR);
             }
-            Data contentData;
-            if (content.isEmpty())
-                contentData = null;
-            else {
-                try {
-                    double d = Double.parseDouble(content);
-                    if (d == Math.floor(d)) {
-                        contentData = new Data.Integer((int) d);
-                    } else {
-                        contentData = new Data.Double((int) d);
-                    }
-                } catch (NumberFormatException ne) {
-
-                    switch (parent_tag) {
-                        case TAG_DONEDATA -> contentData = new Data.String(content);
-                        case TAG_SEND, TAG_INVOKE -> {
-                            ScxmlReader r = new ScxmlReader().withIncludePaths(this.include_paths);
-                            Fsm fsm = r.parse_from_xml(content);
-                            contentData = new Data.FsmDefinition(content, fsm);
-                        }
-                        default -> // Can't happen
-                                contentData = Data.None.NONE;
-                    }
-                }
-            }
+            // The interpretation depends on the user of the content.
+            final Data contentData = content.isEmpty() ? null : new Data.String(content);
 
             switch (parent_tag) {
                 case TAG_DONEDATA -> {
@@ -1352,9 +1481,9 @@ public class ScxmlReader {
             );
             String label = attr.getValue(ATTR_LABEL);
             String expr = attr.getValue(ATTR_EXPR);
-            if (expr != null) {
-                var expression = this.create_source(expr);
-                this.add_executable_content(new Log(label, expression));
+            // Both attributes are optional.
+            if (label != null || expr != null) {
+                this.add_executable_content(new Log(label, this.create_source(expr == null ? "" : expr)));
             }
         }
 
@@ -1384,7 +1513,8 @@ public class ScxmlReader {
                 if (!assign.expr.is_empty()) {
                     com.bw.fsm.Log.panic("<assign> with 'expr' attribute shall not have content.");
                 }
-                assign.expr = new Data.String(assign_text);
+                assign.expr = this.create_source(
+                        '"' + assign_text.replace("\"", "\\\"").replace("\n", " ") + '"');
             }
 
             this.add_executable_content(assign);
@@ -1454,6 +1584,10 @@ public class ScxmlReader {
                 if (!state.states.isEmpty()) {
                     Transition t = new Transition();
                     state.initial = t;
+                    t.id = ID_COUNTER.incrementAndGet();
+                    t.events = Collections.emptyList();
+                    // Same as for the attribute. Otherwise, the root is entered like a state.
+                    t.transition_type = TransitionType.Internal;
                     t.source = state;
                     t.target.add(state.states.get(0));
                 }
@@ -1510,8 +1644,29 @@ public class ScxmlReader {
          * See <a href="https://www.w3.org/TR/xinclude/">xinclude</a>
          * Only parse="text" and "href" with a relative path are supported, also no "xpointer" etc.
          */
-        protected void include(Attributes attr) {
-            throw new UnsupportedOperationException();
+        protected void include(Attributes attr) throws IOException {
+            final String href = get_required_attr(TAG_INCLUDE, TAG_HREF, attr);
+            if (!"text".equals(attr.getValue(ATTR_PARSE)))
+                com.bw.fsm.Log.panic("%s: only %s='text' is supported", TAG_INCLUDE, ATTR_PARSE);
+            if (attr.getValue(ATTR_XPOINTER) != null)
+                com.bw.fsm.Log.panic("%s: %s is not supported", TAG_INCLUDE, ATTR_XPOINTER);
+
+            // remove "include" from parent-stack as long as we read the content.
+            this.pop();
+
+            final Path included = this.get_resolved_path(href);
+            final Path current_file = this.file;
+            // The file possibly contains several elements, but XML needs exactly one root element.
+            final String xml = xml_declaration.matcher(Files.readString(included, StandardCharsets.UTF_8)).replaceFirst("");
+            try {
+                this.file = included;
+                this.process(factory.createXMLStreamReader(new StringReader("<include>" + xml + "</include>")), 1);
+            } catch (XMLStreamException e) {
+                throw new IOException(String.format("Failed to read '%s'. %s", included, e.getMessage()), e);
+            } finally {
+                this.file = current_file;
+            }
+            this.push(TAG_INCLUDE);
         }
 
         /**

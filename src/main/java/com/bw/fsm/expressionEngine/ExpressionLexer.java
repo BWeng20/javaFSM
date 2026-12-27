@@ -1,21 +1,76 @@
 package com.bw.fsm.expressionEngine;
 
-import java.util.ArrayList;
-
 /**
  * Lexer for Expressions. <br>
  * Generates tokens from text.
  */
 public class ExpressionLexer {
 
-    final java.util.List<Character> chars;
+    /**
+     * Location of a token in the text, in characters.
+     *
+     * @param end Position after the last character.
+     */
+    public record Location(int start, int end) {
+    }
+
+    private static final int MAX_QUOTED_LENGTH = 30;
+
+    final String chars;
     int pos = 0;
     final StringBuilder buffer = new StringBuilder(10);
 
+    /**
+     * Start of the last token.
+     */
+    private int token_start = 0;
+
+    /**
+     * True if assignments are illegal.
+     */
+    private final boolean reject_assignments;
 
     public ExpressionLexer(CharSequence text) {
-        chars = new ArrayList<>(text.length());
-        text.chars().forEach(value -> chars.add((char) value));
+        this(text, false);
+    }
+
+    /**
+     * @param is_condition If true, assignments are illegal.
+     */
+    public ExpressionLexer(CharSequence text, boolean is_condition) {
+        chars = text.toString();
+        reject_assignments = is_condition;
+    }
+
+    /**
+     * Get the location of the last token.
+     */
+    public Location token_location() {
+        return new Location(token_start, pos);
+    }
+
+    /**
+     * Get the text at the location for messages. Strings have their own delimiters.
+     */
+    public String quoted_text_at(Location location) {
+        String text = chars.substring(location.start(), location.end());
+        boolean is_string = !text.isEmpty() && is_string_delimiter(text.charAt(0));
+        if (text.length() > MAX_QUOTED_LENGTH)
+            text = text.substring(0, MAX_QUOTED_LENGTH) + "...";
+        return is_string ? text : "'" + text + "'";
+    }
+
+    /**
+     * Creates an exception, the start of the location is added to the message.
+     */
+    public ExpressionException error_at(String message, Location location) {
+        final int column = location.start() - chars.lastIndexOf('\n', location.start() - 1);
+        if (chars.indexOf('\n') >= 0) {
+            final long line = chars.substring(0, location.start()).chars().filter(c -> c == '\n').count() + 1;
+            return new ExpressionException(String.format("%s at line %d, column %d", message, line, column));
+        } else {
+            return new ExpressionException(String.format("%s at column %d", message, column));
+        }
     }
 
     public boolean is_stop(char c) {
@@ -40,8 +95,8 @@ public class ExpressionLexer {
     }
 
     public char next_char() {
-        if (pos < chars.size()) {
-            char c = chars.get(pos);
+        if (pos < chars.length()) {
+            char c = chars.charAt(pos);
             ++pos;
             return c;
         } else {
@@ -68,7 +123,7 @@ public class ExpressionLexer {
             } else if (escape) {
                 escape = false;
                 switch (c) {
-                    case '"', '\\', '/' -> {
+                    case '"', '\'', '\\', '/' -> {
                     }
                     case 'b' -> c = '\u0008';
                     case 'f' -> c = '\u000c';
@@ -77,21 +132,15 @@ public class ExpressionLexer {
                     case 't' -> c = '\t';
                     case 'u' -> {
                         // 4 hex digits
-                        StringBuilder codepoint = new StringBuilder(4);
-                        try {
-                            for (int i = 0; i < 4; ++i) {
-                                char cd = next_char();
-                                if (is_digit(cd)) {
-                                    codepoint.append(cd);
-                                } else {
-                                    throw new ExpressionException("Illegal \\u sequence in String");
-                                }
-                            }
-                            buffer.append(Character.toChars(Integer.parseInt(codepoint.toString(), 16)));
-                            continue;
-                        } catch (Exception e) {
-                            throw new ExpressionException(String.format("Illegal \\u sequence %s", codepoint));
+                        int codepoint = 0;
+                        for (int i = 0; i < 4; ++i) {
+                            char cd = next_char();
+                            int digit = cd < 128 ? Character.digit(cd, 16) : -1;
+                            if (digit < 0)
+                                throw new ExpressionException("Illegal \\u sequence in String");
+                            codepoint = codepoint * 16 + digit;
                         }
+                        c = (char) codepoint;
                     }
                     default -> throw new ExpressionException("Illegal escape sequence in String");
                 }
@@ -113,8 +162,12 @@ public class ExpressionLexer {
                     case '+' -> Operator.Plus;
                     case '*' -> Operator.Multiply;
                     case ':', '/' -> Operator.Divide;
-                    case '&' -> Operator.And;
-                    case '|' -> Operator.Or;
+                    case '&', '|' -> {
+                        // "&&" and "||" are the same as "&" and "|".
+                        if (has_next() && chars.charAt(pos) == first)
+                            ++pos;
+                        yield first == '&' ? Operator.And : Operator.Or;
+                    }
                     case '%' -> Operator.Modulus;
                     default -> {
                         var second = next_char();
@@ -126,22 +179,25 @@ public class ExpressionLexer {
                                 case '=' -> Operator.Equal;
                                 case '!' -> Operator.NotEqual;
                                 default -> // This method shall not be called with other chars.
-                                        throw new ExpressionException("Internal Error");
-                            }
-                                    ;
+                                        throw new ExpressionException(String.format("Unexpected '%c'", first));
+                            };
                         } else {
-                            push_back();
+                            // At the end of the text nothing was consumed.
+                            if (second != '\0')
+                                push_back();
                             yield switch (first) {
                                 case '<' -> Operator.Less;
                                 case '>' -> Operator.Greater;
                                 case '=' -> Operator.Assign;
                                 case '!' -> Operator.Not;
-                                default ->  // This method shall not be called with other chars.
-                                        throw new ExpressionException("Internal Error");
+                                default ->  // A single '?'
+                                        throw new ExpressionException(String.format("Unexpected '%c'", first));
                             };
                         }
                     }
                 };
+        if (reject_assignments && (op == Operator.Assign || op == Operator.AssignUndefined))
+            throw new ExpressionException("Illegal assignment in condition (use '==' to compare)");
         return new Token.Operator(op);
     }
 
@@ -205,10 +261,11 @@ public class ExpressionLexer {
                         break outer;
                     }
                 }
-            } else if (c == 'E' || c == 'e') {
+            } else if ((c == 'E' || c == 'e') && !(buffer.length() == 1 && buffer.charAt(0) == '.')) {
                 switch (state) {
                     case 1, 2 -> state = 3;
                     case 5 -> {
+                        this.push_back();
                         return new Token.Operator(Operator.Minus);
                     }
                     default -> {
@@ -228,10 +285,10 @@ public class ExpressionLexer {
         return switch (state) {
             case 1 -> {
                 try {
-                    var v = Integer.parseInt(this.buffer.toString());
+                    var v = Long.parseLong(this.buffer.toString());
                     yield new Token.NumericToken.Integer(v);
                 } catch (NumberFormatException ne) {
-                    throw new ExpressionException(ne.getMessage());
+                    throw new ExpressionException("Number too large");
                 }
             }
             case 2, 4 -> {
@@ -271,10 +328,28 @@ public class ExpressionLexer {
     }
 
     public Token<?> next_token_with_stop(char[] hard_stops) throws ExpressionException {
+        return next_token_in_context(hard_stops, false);
+    }
+
+    /**
+     * Parse and return the next token.
+     *
+     * @param after_operand True if the previous token was an operand. In this case
+     *                      '-' and '.' can't be the start of a number ("a-1", "a.b").
+     */
+    public Token<?> next_token_in_context(char[] hard_stops, boolean after_operand) throws ExpressionException {
         // at start of new symbol, eat all spaces
         eat_space();
+        token_start = pos;
         buffer.setLength(0);
         char c = next_char();
+
+        if (after_operand) {
+            if (c == '-')
+                return new Token.Operator(Operator.Minus);
+            if (c == '.')
+                return new Token.Separator('.');
+        }
 
         // Start chars for a legal Number ('+' and "." NOT in JSON):
         if (is_digit(c) || c == '-' || c == '+' || c == '.') {
@@ -346,12 +421,12 @@ public class ExpressionLexer {
 
     /// Checks if the lexer has at least one token remaining.
     public boolean has_next() {
-        return pos < chars.size();
+        return pos < chars.length();
     }
 
     /// Easts whitespaces.
     public void eat_space() {
-        while (has_next() && is_whitespace(chars.get(pos))) {
+        while (has_next() && is_whitespace(chars.charAt(pos))) {
             ++pos;
         }
     }

@@ -8,6 +8,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -76,9 +77,32 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
 
     protected void read_additional_number_bytes(int length) throws IOException {
         while (length > 0 && this.ok) {
-            int value = this.reader.read();
+            int value = this.read_byte();
             this.type_and_value.number = (this.type_and_value.number << 8) | (value & 0x00FF);
             length -= 1;
+        }
+    }
+
+    /**
+     * Reads the next byte. Goes to error state at the end of the stream.
+     */
+    protected int read_byte() throws IOException {
+        int value = this.reader.read();
+        if (value < 0) {
+            error("Error reading: Unexpected end of file");
+            return 0;
+        }
+        return value;
+    }
+
+    protected void read_string_bytes(int length) throws IOException {
+        if (this.ok) {
+            // "read" possibly returns only a part of the requested data.
+            if (this.reader.readNBytes(this.buffer, 0, length) < length) {
+                error("Error reading: Unexpected end of file");
+            } else {
+                this.type_and_value.string = new String(this.buffer, 0, length, StandardCharsets.UTF_8);
+            }
         }
     }
 
@@ -88,7 +112,7 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
             case 1 -> {
                 String rv = this.read_string();
                 try {
-                    yield new Data.Integer(Integer.parseInt(rv));
+                    yield new Data.Integer(Long.parseLong(rv));
                 } catch (Exception e) {
                     error("Protocol error in Integer data value: %s -> %s", rv, e.getMessage());
                     yield Data.Null.NULL;
@@ -97,7 +121,12 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
             case 2 -> {
                 String rv = this.read_string();
                 try {
-                    yield new Data.Double(Double.parseDouble(rv));
+                    yield new Data.Double(switch (rv) {
+                        // As written by rFSM
+                        case "inf" -> Double.POSITIVE_INFINITY;
+                        case "-inf" -> Double.NEGATIVE_INFINITY;
+                        default -> Double.parseDouble(rv);
+                    });
                 } catch (Exception e) {
                     error("Protocol error in Double data value: %s -> %s", rv, e.getMessage());
                     yield Data.Null.NULL;
@@ -107,8 +136,8 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
             case 4 -> Data.Boolean.fromBoolean(this.read_boolean());
             case 5 -> {
                 int len = (int) this.read_long();
-                List<Data> val = new ArrayList<>(len);
-                while (len > 0) {
+                List<Data> val = new ArrayList<>();
+                while (len > 0 && this.ok) {
                     val.add(this.read_data());
                     --len;
                 }
@@ -117,7 +146,7 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
             case 6 -> {
                 int len = (int) this.read_long();
                 Map<String, Data> val = new HashMap<>();
-                while (len > 0) {
+                while (len > 0 && this.ok) {
                     String k = this.read_string();
                     val.put(k, this.read_data());
                     --len;
@@ -131,6 +160,11 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
                 yield new Data.Source(new SourceCode(k, id));
             }
             case 9 -> Data.None.NONE;
+            case 10 -> {
+                String text = this.read_string();
+                int id = (int) this.read_long();
+                yield new Data.Source(new SourceCode(text, id, true));
+            }
             default -> {
                 error("Protocol error in data value: unknown variant %s", what);
                 yield Data.Null.NULL;
@@ -141,7 +175,9 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
     protected void read_type_and_size() throws IOException {
         if (this.ok) {
             this.type_and_value.string = "";
-            int val = this.reader.read();
+            int val = this.read_byte();
+            if (!this.ok)
+                return;
             switch (val & 0x00F0) {
                 case 0x10 -> this.type_and_value.type_id = val;
                 case FSM_PROTOCOL_TYPE_INT_4BIT -> {
@@ -191,21 +227,14 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
                 case FSM_PROTOCOL_TYPE_STRING_LENGTH_4BIT -> {
                     this.type_and_value.type_id = FSM_PROTOCOL_TYPE_STRING_LENGTH_4BIT;
                     this.type_and_value.number = 0;
-                    int us = (val & 0x0F);
-                    int r = this.reader.read(this.buffer, 0, us);
-                    this.type_and_value.string = new String(this.buffer, 0, us) + this.type_and_value.string;
+                    this.read_string_bytes(val & 0x0F);
                 }
                 case FSM_PROTOCOL_TYPE_STRING_LENGTH_12BIT -> {
                     this.type_and_value.type_id = FSM_PROTOCOL_TYPE_STRING_LENGTH_12BIT;
                     this.type_and_value.number = 0;
-                    int us = (val & 0x0F);
-                    int value = this.reader.read();
-                    us = (us << 8) | (value & 0x00FF);
-                    int read = this.reader.read(this.buffer, 0, us);
-                    this.type_and_value.string = new String(this.buffer, 0, us) + this.type_and_value.string;
+                    this.read_string_bytes(((val & 0x0F) << 8) | this.read_byte());
                 }
-                default -> {
-                }
+                default -> error("Unknown type #%d", val);
             }
         }
     }
@@ -223,7 +252,7 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
 
     public boolean read_boolean() throws IOException {
         if (this.ok) {
-            int type_id = this.reader.read();
+            int type_id = this.read_byte();
             return switch (type_id) {
                 case FSM_PROTOCOL_TYPE_BOOLEAN_TRUE -> true;
                 case FSM_PROTOCOL_TYPE_BOOLEAN_FALSE -> false;
@@ -245,7 +274,7 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
                 case FSM_PROTOCOL_TYPE_STRING_LENGTH_12BIT, FSM_PROTOCOL_TYPE_STRING_LENGTH_4BIT ->
                         this.type_and_value.string;
                 default -> {
-                    Log.error("Expected string, got %s",
+                    error("Expected string, got %s",
                             this.type_and_value.type_id);
                     yield null;
                 }
@@ -263,7 +292,7 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
     @Override
     public String read_string() throws IOException {
         this.read_type_and_size();
-        if (StaticOptions.debug)
+        if (StaticOptions.debug_serializer)
             Log.debug("Read String %s", this.type_and_value.string);
         if (this.verify_string_type()) {
             return this.type_and_value.string;

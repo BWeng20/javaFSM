@@ -5,8 +5,16 @@ import java.util.Objects;
 public class SourceCode {
 
     public SourceCode(String source, int id) {
+        this(source, id, false);
+    }
+
+    /**
+     * @param is_text See {@link #is_text}
+     */
+    public SourceCode(String source, int id, boolean is_text) {
         this.source = source;
         this.source_id = id;
+        this.is_text = is_text;
     }
 
     public final String source;
@@ -30,6 +38,12 @@ public class SourceCode {
     /// The unique Id of the script. Unique only inside the current life-cycle.\
     /// Invalid if 0
     public final int source_id;
+
+    /**
+     * True if this is the text of a &lt;data> element and not an expression.
+     * The interpretation of such text depends on the datamodel.
+     */
+    public final boolean is_text;
 
     public boolean is_empty() {
         return source == null || source.isEmpty();

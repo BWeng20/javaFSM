@@ -19,8 +19,8 @@ public class ForEach implements ExecutableContent {
 
     @Override
     public boolean execute(Datamodel datamodel, Fsm fsm) {
-        String idx = this.index == null ? INDEX_TEMP : index;
-        datamodel.execute_for_each(array, item, idx, () -> {
+        String idx = (this.index == null || this.index.isEmpty()) ? INDEX_TEMP : index;
+        return datamodel.execute_for_each(array, item, idx, () -> {
             if (content != null) {
                 for (var e : content.content) {
                     if (!e.execute(datamodel, fsm)) {
@@ -30,7 +30,6 @@ public class ForEach implements ExecutableContent {
             }
             return true;
         });
-        return true;
     }
 
     @Override
@@ -59,7 +58,7 @@ public class ForEach implements ExecutableContent {
             stringBuilder.append("item:").append(item);
             comma = true;
         }
-        if (index != null) {
+        if (index != null && !index.isEmpty()) {
             if (comma)
                 stringBuilder.append(',');
             comma = true;

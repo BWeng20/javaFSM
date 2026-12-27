@@ -14,28 +14,26 @@ public class If implements ExecutableContent {
 
     @Override
     public boolean execute(Datamodel datamodel, Fsm fsm) {
-
+        boolean result;
         try {
-            if (datamodel.execute_condition(this.condition)) {
-                if (this.content != null) {
-                    for (ExecutableContent e : this.content.content) {
-                        if (!e.execute(datamodel, fsm)) {
-                            return false;
-                        }
-                    }
-                }
-            } else if (this.else_content != null) {
-                for (ExecutableContent e : this.else_content.content) {
-                    if (!e.execute(datamodel, fsm)) {
-                        return false;
-                    }
+            result = datamodel.execute_condition(this.condition);
+        } catch (ExpressionException e) {
+            // W3C: If the evaluation causes an error, the SCXML Processor MUST treat the
+            // expression as if it evaluated to 'false' and MUST place the error
+            // 'error.execution' in the internal event queue.
+            Log.warn("Condition %s can't be evaluated. %s", this.condition, e.getMessage());
+            datamodel.internal_error_execution();
+            result = false;
+        }
+        final ExecutableContentBlock block = result ? this.content : this.else_content;
+        if (block != null) {
+            for (ExecutableContent e : block.content) {
+                if (!e.execute(datamodel, fsm)) {
+                    return false;
                 }
             }
-            return true;
-        } catch (ExpressionException e) {
-            Log.exception("Failed to execute 'if'.", e);
-            return false;
         }
+        return true;
     }
 
     @Override

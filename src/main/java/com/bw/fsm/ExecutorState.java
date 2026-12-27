@@ -11,4 +11,9 @@ public class ExecutorState {
     public final List<EventIOProcessor> processors = new ArrayList<>();
     public final Map<Integer, ScxmlSession> sessions = new HashMap<>();
     public final Map<String, String> datamodel_options = new HashMap<>();
+
+    /**
+     * See {@link FsmExecutor#ERROR_LIMIT_OPTION}.
+     */
+    public int error_limit = FsmExecutor.DEFAULT_ERROR_LIMIT;
 }

@@ -68,10 +68,22 @@ Build them via their gradle tasks - the tasks also support creating distribution
 SCXML is an XML format, so you need some parser. FSMs will not get easily huge, but XML parsing is expensive.
 As alternative this project has a binary (but platform independent) file format. 
 It has no XML parser dependency, and it is much faster.</br>
-But you need to convert your SCXML files with the `scxml_to_fsm` application.
+But you need to convert your SCXML files with the `scxml_to_fsm` application of [rFSM](https://github.com/BWeng20/ruFSM) 
+or with the class [FsmWriter](src/main/java/com/bw/fsm/serializer/FsmWriter.java). The files can be exchanged between both projects.
+Texts inside the binary format, e.g. scripts, are limited to 4095 bytes.
+
+Relative paths of scripts, data, includes and invoked FSMs start at the file that contains them. 
+After that, the include paths are searched. 
 
 FSM can create SCXML source dynamically via the scripting features. Such stuff will again need XML parsing.<br>
 But we think this can easily be avoided.
+
+## Errors
+
+Errors that cause new errors would block a session forever. Therefore, the number of `error.execution` events that a 
+session gets before it waits for the next external event is limited to 10.<br>
+Use option `-error:limit <number>` to change this, 0 turns the limit off. In your own programs, use 
+`FsmExecutor.set_global_options_from_arguments` with `"error:limit"`.
 
 ## Tracer
 
@@ -136,6 +148,8 @@ To add new data-models, use function ``.
 ### Provided Datamodel Implementations
 
 + EMCAScript-Datamodel, use `datamodel="ecmascript"`. Available if feature _"ECMAScriptModel"_ is turned on.
+  Scripts are executed in strict mode only if option `-datamodel:ecma:strict` is set. 
+  The used version of GraalJS doesn't run on all versions of Java, it is tested with Java 17.
 + The Null-Datamodel, use `datamodel="null"`
 + Internal Expression Engine Datamodel, use `datamodel="rfsm-expression"`. Available if switch _"rfsm_expression_model"_ is turned on.
 

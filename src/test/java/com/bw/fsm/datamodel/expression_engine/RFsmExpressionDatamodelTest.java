@@ -44,8 +44,10 @@ class RFsmExpressionDatamodelTest {
     @Test
     public void can_assign_variable() throws ExpressionException {
         var ec = new RFsmExpressionDatamodel(create_global_data());
-        var rs = ExpressionParser.execute("a = 2", ec.global_data);
-        System.out.println("Result " + rs);
+        assertThrows(ExpressionException.class, () -> ExpressionParser.execute("a = 2", ec.global_data));
+        assertEquals(new Data.Integer(1), ExpressionParser.execute("a ?= 1", ec.global_data));
+        assertEquals(new Data.Integer(2), ExpressionParser.execute("a = 2", ec.global_data));
+        assertEquals(new Data.Integer(2), ExpressionParser.execute("a", ec.global_data));
     }
 
     @Test
@@ -209,7 +211,7 @@ class RFsmExpressionDatamodelTest {
         RFsmExpressionDatamodel.register();
         NullDatamodel.register();
 
-        int[] testValues = new int[]{1, 2, 3, 4, 5, 99};
+        int[] testValues = new int[]{1, 2, 3, 4, 4, 5, 99};
 
         // Create the wrapper to store our action.
         var actions = new ActionWrapper();

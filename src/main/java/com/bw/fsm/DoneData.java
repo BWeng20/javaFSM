@@ -1,5 +1,6 @@
 package com.bw.fsm;
 
+import com.bw.fsm.datamodel.Datamodel;
 import com.bw.fsm.executableContent.Parameter;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,6 +21,17 @@ public class DoneData {
         if (params == null)
             params = new ArrayList<>(1);
         params.add(param);
+    }
+
+    /**
+     * Creates the "done" event with the evaluated parameters or the content as "_event.data".
+     */
+    Event create_event(String prefix, String id, Datamodel datamodel) {
+        List<ParamPair> values = new ArrayList<>();
+        datamodel.evaluate_params(this.params, values);
+        Data data = this.content == null ? null : datamodel.evaluate_event_content(this.content);
+        // TODO: EventType::external ?
+        return new Event(prefix, id, values.isEmpty() ? null : values, data, EventType.external);
     }
 
     @Override

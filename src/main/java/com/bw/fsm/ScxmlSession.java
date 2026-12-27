@@ -28,4 +28,13 @@ public class ScxmlSession {
         this.sender = sender;
         this.global_data = new GlobalData(tracer);
     }
+
+    /**
+     * Cancels the session after the current transition. Events in the queue are not handled.
+     */
+    public void cancel() {
+        this.global_data.cancel_requested = true;
+        // The session possibly waits for an event.
+        this.sender.enqueue(Event.new_simple(Fsm.EVENT_CANCEL_SESSION));
+    }
 }

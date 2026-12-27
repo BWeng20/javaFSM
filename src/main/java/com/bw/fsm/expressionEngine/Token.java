@@ -36,9 +36,9 @@ public abstract class Token<T> {
 
     }
 
-    public static class Integer extends NumericToken<java.lang.Integer> {
+    public static class Integer extends NumericToken<java.lang.Long> {
 
-        public Integer(int value) {
+        public Integer(long value) {
             super(value);
         }
 

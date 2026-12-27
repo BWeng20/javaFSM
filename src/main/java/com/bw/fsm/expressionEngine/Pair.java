@@ -15,7 +15,7 @@ public final class Pair {
         sb.append('{');
         sb.append(key);
         sb.append(" = ");
-        sb.append(key);
+        sb.append(value);
         sb.append('}');
         return sb.toString();
     }

@@ -22,14 +22,14 @@ public class Invoke {
      * Any data model expression evaluating to a data model location.<br>
      * Must not occur with the 'id' attribute.
      */
-    public String external_id_location;
+    public String external_id_location = "";
 
     /**
      * <b>W3C says</b>:<br>
      * Attribute 'type':<br>
      * A URI specifying the type of the external service.
      */
-    public Data type_name;
+    public Data type_name = Data.None.NONE;
 
     /**
      * <b>W3C says</b>:<br>
@@ -38,7 +38,7 @@ public class Invoke {
      * when the parent &lt;invoke> element is evaluated and treat the result as if it had been entered as
      * the value of 'type'.
      */
-    public Data type_expr;
+    public Data type_expr = Data.None.NONE;
 
     /**
      * <b>W3C says</b>:<br>
@@ -51,7 +51,7 @@ public class Invoke {
      * A URI to be passed to the external service.\
      * Must not occur with the 'srcexpr' attribute or the &lt;content> element.
      */
-    public Data src;
+    public Data src = Data.None.NONE;
 
     /**
      * <b>W3C says</b>:<br>
@@ -59,7 +59,7 @@ public class Invoke {
      * the SCXML Processor must evaluate it when the parent &lt;invoke> element is evaluated and treat the result
      * as if it had been entered as the value of 'src'.
      */
-    public Data src_expr;
+    public Data src_expr = Data.None.NONE;
 
     /**
      * <b>W3C says</b>:<br>
@@ -78,7 +78,7 @@ public class Invoke {
     /**
      * Generated invokeId (identical to "id" if specified).
      */
-    public String invoke_id;
+    public String invoke_id = "";
 
     public String parent_state_name;
 
@@ -99,7 +99,7 @@ public class Invoke {
     public String toString() {
         StringBuilder stringBuilder = new StringBuilder(50);
         stringBuilder.append("Invoke: ");
-        if (invoke_id != null)
+        if (invoke_id != null && !invoke_id.isEmpty())
             stringBuilder.append("invoke-id: ").append(invoke_id);
         if (content != null)
             stringBuilder.append("content: ").append(content);

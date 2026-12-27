@@ -4,6 +4,7 @@ import com.bw.fsm.Data;
 import com.bw.fsm.ExecutableContent;
 import com.bw.fsm.Fsm;
 import com.bw.fsm.datamodel.Datamodel;
+import com.bw.fsm.expressionEngine.ExpressionException;
 
 import java.util.Map;
 
@@ -14,14 +15,39 @@ public class Log implements ExecutableContent {
 
     @Override
     public boolean execute(Datamodel datamodel, Fsm fsm) {
-        Data msg = datamodel.execute(this.expression);
-        if (msg != null) {
-            datamodel.log(msg.toString());
-            return true;
-        } else {
+        final String message;
+        try {
+            message = this.get_message(datamodel);
+        } catch (ExpressionException e) {
+            datamodel.internal_error_execution();
             return false;
-
         }
+        datamodel.log(message);
+        return true;
+    }
+
+    /**
+     * Returns the text to log: "label: value".
+     *
+     * @throws ExpressionException If the evaluation of the expression fails.
+     */
+    public String get_message(Datamodel datamodel) throws ExpressionException {
+        String text = this.label == null ? "" : this.label.trim();
+        // Without an expression, there is no value to log.
+        if (!this.expression.is_empty() || text.isEmpty()) {
+            Data value = datamodel.execute_log_expression(this.expression);
+            if (value instanceof Data.Error)
+                throw new ExpressionException(value.toString());
+            if (text.isEmpty()) {
+                text = value.toString();
+            } else {
+                // The label possibly already ends with a ':'.
+                if (text.endsWith(":"))
+                    text = text.substring(0, text.length() - 1).stripTrailing();
+                text = text + ": " + value;
+            }
+        }
+        return text;
     }
 
     @Override
@@ -47,6 +73,6 @@ public class Log implements ExecutableContent {
 
     public Log(String label, Data expression) {
         this.label = label;
-        this.expression = expression;
+        this.expression = expression == null ? Data.None.NONE : expression;
     }
 }

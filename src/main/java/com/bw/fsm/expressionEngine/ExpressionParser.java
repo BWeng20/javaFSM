@@ -4,136 +4,194 @@ import com.bw.fsm.Data;
 import com.bw.fsm.Log;
 import com.bw.fsm.StaticOptions;
 import com.bw.fsm.datamodel.GlobalData;
+import com.bw.fsm.expressionEngine.ExpressionLexer.Location;
 import com.bw.fsm.expressionEngine.expression.*;
+import com.bw.fsm.expressionEngine.expression.Map;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Stack;
-import java.util.function.BiFunction;
+import java.util.function.BinaryOperator;
+import java.util.function.UnaryOperator;
 
 /**
  * Static tool class to process expressions.
  */
 public final class ExpressionParser {
 
-    /*/ Internal item for the parser stack. */
-    protected static class ExpressionParserItem {
-        Token<?> token;
-        Expression expression;
+    private static final int NO_PRIORITY = 0xff;
 
-        ExpressionParserItem(Token<?> token, Expression expression) {
-            this.token = token;
-            this.expression = expression;
+    /**
+     * Internal item for the parser stack, with the location of its first token.<br>
+     * Contains either a token or an expression.
+     */
+    private record Item(@Nullable Token<?> token, @Nullable Expression expression, @NotNull Location location) {
+
+        Item(Token<?> token, Location location) {
+            this(token, null, location);
         }
 
-        ExpressionParserItem(Expression expression) {
-            this.token = null;
-            this.expression = expression;
+        Item(Expression expression, Location location) {
+            this(null, expression, location);
         }
 
-        ExpressionParserItem(Token<?> token) {
-            this.token = token;
-            this.expression = null;
+        /**
+         * Checks if the item is a value, in contrast to operators and separators.
+         */
+        boolean is_operand() {
+            return expression != null || token instanceof Token.Identifier;
+        }
+
+        boolean is_operator() {
+            return token instanceof Token.Operator;
+        }
+
+        boolean is_dot() {
+            return token instanceof Token.Separator separator && separator.value == '.';
+        }
+
+        /**
+         * Converts an operand to an expression. Remaining identifiers are variables.
+         */
+        Expression to_expression() {
+            return expression != null ? expression : new Variable(String.valueOf(token));
         }
 
         @Override
         public String toString() {
-            StringBuilder sb = new StringBuilder(20);
-            sb.append('{');
-            if (token != null) {
-                sb.append("token:").append(token);
-            } else if (expression == null)
-                return "<empty>";
-            if (expression != null) {
-                if (token != null)
-                    sb.append(' ');
-                sb.append("expression:").append(expression);
-            }
-            return sb.append('}').toString();
-        }
-    }
-
-    private static class SubExpression {
-        char stop;
-        @Nullable Expression expression;
-
-        public SubExpression(char stop, @Nullable Expression expression) {
-            this.stop = stop;
-            this.expression = expression;
+            return expression != null ? "{expression:" + expression + "}" : "{token:" + token + "}";
         }
     }
 
     /**
-     * Parse a member list, stops at the matching stop char
+     * @param stop The char that stopped the parser or '\0' at the end of the text.
      */
-    private static List<Pair> parse_member_list(ExpressionLexer lexer, char stop) throws ExpressionException {
-        List<Pair> r = new ArrayList<>();
-        char stop_c;
-        while (true) {
-            SubExpression subExpression = parse_sub_expression(lexer, new char[]{':', stop});
-            if (subExpression.expression == null) {
-                if (r.isEmpty()) {
-                    // Special case: empty member list
-                    break;
-                } else {
-                    throw new ExpressionException("Error in member list");
-                }
-            } else {
-                var valueExp = parse_sub_expression(lexer, new char[]{',', stop});
-                stop_c = valueExp.stop;
-                if (valueExp.expression == null) {
-                    throw new ExpressionException("Missing value expression in member list");
-                } else {
-                    r.add(new Pair(subExpression.expression, valueExp.expression));
-                }
-            }
-            if (stop_c == stop) {
-                break;
-            }
-            if (stop_c == '\0') {
-                throw new ExpressionException(String.format("Missing '%c'", stop));
-            }
-        }
-        return r;
+    private record SubExpression(char stop, @Nullable Expression expression) {
     }
 
-    /// Parse an argument list, stops at the matching stop char
-    public static List<Expression> parse_argument_list(ExpressionLexer lexer, char stop) throws ExpressionException {
+    private final ExpressionLexer lexer;
+
+    private ExpressionParser(ExpressionLexer lexer) {
+        this.lexer = lexer;
+    }
+
+    /**
+     * Error for the token at the location.
+     */
+    private ExpressionException unexpected(Location location) {
+        return lexer.error_at("Unexpected " + lexer.quoted_text_at(location), location);
+    }
+
+    /**
+     * Error if something is missing before the token at the location.
+     */
+    private ExpressionException expected_before(String what, Location location) {
+        return lexer.error_at(what + " expected before " + lexer.quoted_text_at(location), location);
+    }
+
+    /**
+     * Error if something is missing after the token at the location.
+     */
+    private ExpressionException expected_after(String what, Location location) {
+        return lexer.error_at(what + " expected after " + lexer.quoted_text_at(location), location);
+    }
+
+    /**
+     * Error if the bracket at the location is not closed.
+     */
+    private ExpressionException missing_stop(char stop, Location open) {
+        return lexer.error_at("Missing '" + stop + "' for " + lexer.quoted_text_at(open), open);
+    }
+
+    /**
+     * Parse a member list, stops at the matching stop char.
+     *
+     * @param open Location of the opening bracket, that is already consumed.
+     */
+    private List<Pair> parse_member_list(char stop, Location open) throws ExpressionException {
+        List<Pair> r = new ArrayList<>();
+        while (true) {
+            SubExpression key = parse_sub_expression(':', stop);
+            if (key.stop == '\0')
+                throw missing_stop(stop, open);
+            if (key.expression == null) {
+                // Special case: empty member list
+                if (r.isEmpty() && key.stop == stop)
+                    return r;
+                throw expected_before("Expression", lexer.token_location());
+            }
+            if (key.stop != ':')
+                throw expected_before("':'", lexer.token_location());
+
+            SubExpression value = parse_sub_expression(',', stop);
+            if (value.stop == '\0')
+                throw missing_stop(stop, open);
+            if (value.expression == null)
+                throw expected_before("Expression", lexer.token_location());
+            r.add(new Pair(key.expression, value.expression));
+            if (value.stop == stop)
+                return r;
+        }
+    }
+
+    /**
+     * Parse an argument list, stops at the matching stop char.
+     *
+     * @param open Location of the opening bracket, that is already consumed.
+     */
+    private List<Expression> parse_argument_list(char stop, Location open) throws ExpressionException {
         List<Expression> r = new ArrayList<>();
         while (true) {
-            SubExpression subExpression = parse_sub_expression(lexer, new char[]{',', stop});
-            if (subExpression.expression == null) {
-                if (r.isEmpty()) {
-                    // Special case: empty argument list
-                    break;
-                } else {
-                    throw new ExpressionException("Error in argument list");
-                }
-            } else {
-                r.add(subExpression.expression);
+            SubExpression argument = parse_sub_expression(',', stop);
+            if (argument.stop == '\0')
+                throw missing_stop(stop, open);
+            if (argument.expression == null) {
+                // Special case: empty argument list
+                if (r.isEmpty() && argument.stop == stop)
+                    return r;
+                throw expected_before("Expression", lexer.token_location());
             }
-            if (subExpression.stop == stop) {
-                break;
-            }
-            if (subExpression.stop == '\0') {
-                throw new ExpressionException(String.format("Missing '%c'", stop));
-            }
+            r.add(argument.expression);
+            if (argument.stop == stop)
+                return r;
         }
-        return r;
+    }
+
+    /**
+     * Parse the content of round brackets.
+     *
+     * @param open Location of the opening bracket, that is already consumed.
+     */
+    private Expression parse_group(Location open) throws ExpressionException {
+        SubExpression group = parse_sub_expression(')');
+        if (group.stop != ')')
+            throw missing_stop(')', open);
+        if (group.expression == null)
+            throw expected_before("Expression", lexer.token_location());
+        return group.expression;
     }
 
     /**
      * Parse an expression, returning a re-usable expression.
      */
     public static @NotNull Expression parse(String text) throws ExpressionException {
-        ExpressionLexer lexer = new ExpressionLexer(text);
-        SubExpression expression = parse_sub_expression(lexer, new char[]{'\0'});
-        if (expression.expression == null) {
-            throw new ExpressionException("Failed to parse");
-        }
-        return expression.expression;
+        return new ExpressionParser(new ExpressionLexer(text)).parse_all();
+    }
+
+    /**
+     * Parse a condition, returning a re-usable expression.<br>
+     * Conditions must not have side effects, so assignments are rejected.
+     */
+    public static @NotNull Expression parse_condition(String text) throws ExpressionException {
+        return new ExpressionParser(new ExpressionLexer(text, true)).parse_all();
+    }
+
+    private Expression parse_all() throws ExpressionException {
+        Expression expression = parse_sub_expression('\0').expression;
+        if (expression == null)
+            throw new ExpressionException("The expression is empty");
+        return expression;
     }
 
     /**
@@ -143,350 +201,289 @@ public final class ExpressionParser {
     public static Data execute(String source, GlobalData context) throws ExpressionException {
         if (StaticOptions.debug)
             Log.debug("execute: %s", source);
-        Expression parser_result = parse(source);
-        Data r = parser_result.execute(context, false);
+        Data r = parse(source).execute(context, false);
         if (StaticOptions.debug)
             Log.debug("result: %s", r);
         return r;
     }
 
-    private static boolean stops_contains(char[] stops, char stop) {
+    private static boolean contains(char[] stops, char stop) {
         for (char x : stops)
             if (x == stop) return true;
         return false;
     }
 
-    // Translate the lexer tokens and put them to the stack. Resolve method calls and sub-expressions.
-    // The result will be a stack sequence of identifier / operators / expressions.
-    // All remaining "Identifier" are variables.
-    private static SubExpression parse_sub_expression(ExpressionLexer lexer, char[] stops) throws ExpressionException {
+    /**
+     * Get the operator if the name is used as one, otherwise null.<br>
+     * "and", "or" and "not" are also legal names for members, the first two also for variables.
+     */
+    private static @Nullable Operator name_to_operator(String name, @Nullable Item previous) {
+        final boolean after_operand = previous != null && previous.is_operand();
+        return switch (name) {
+            case "and" -> after_operand ? Operator.And : null;
+            case "or" -> after_operand ? Operator.Or : null;
+            case "not" -> after_operand || (previous != null && previous.is_dot()) ? null : Operator.NotWord;
+            default -> null;
+        };
+    }
+
+    private static @Nullable Item last(List<Item> stack) {
+        return stack.isEmpty() ? null : stack.get(stack.size() - 1);
+    }
+
+    private static Item pop(List<Item> stack) {
+        return stack.remove(stack.size() - 1);
+    }
+
+    /**
+     * Translate the lexer tokens and put them to the stack. Resolve method calls and sub-expressions.<br>
+     * The result will be a stack sequence of identifier / operators / expressions.<br>
+     * All remaining "Identifier" are variables.
+     */
+    private SubExpression parse_sub_expression(char... stops) throws ExpressionException {
         List<Expression> expressions = new ArrayList<>();
-        Stack<ExpressionParserItem> stack = new Stack<>();
+        List<Item> stack = new ArrayList<>();
         char stop = '\0';
         Loop:
         while (true) {
-            Token<?> t = lexer.next_token_with_stop(stops);
+            final Item previous = last(stack);
+            final boolean after_operand = previous != null && previous.is_operand();
+            Token<?> t;
+            try {
+                t = lexer.next_token_in_context(stops, after_operand);
+            } catch (ExpressionException e) {
+                throw lexer.error_at(e.getMessage(), lexer.token_location());
+            }
+            final Location location = lexer.token_location();
+            if (t instanceof Token.Identifier identifier) {
+                Operator operator = name_to_operator(identifier.value, previous);
+                if (operator != null)
+                    t = new Token.Operator(operator);
+            } else if (t instanceof Token.Operator operator && operator.value == Operator.Minus && !after_operand) {
+                t = new Token.Operator(Operator.Negate);
+            }
             switch (t.type) {
                 case EOE -> {
                     break Loop;
                 }
-                case Null, TString, Boolean, Number -> stack.push(new ExpressionParserItem(new Constant(t.as_data())));
-                case Identifier, Operator -> stack.push(new ExpressionParserItem(t));
+                case Null, TString, Boolean, Number -> stack.add(new Item(new Constant(t.as_data()), location));
+                case Identifier, Operator -> stack.add(new Item(t, location));
                 case Bracket -> {
                     final char br = (Character) t.value;
                     switch (br) {
                         case '(' -> {
-                            if (stack.isEmpty()) {
-                                SubExpression sev = parse_sub_expression(lexer, new char[]{')'});
-                                if (sev.expression != null) {
-                                    stack.push(new ExpressionParserItem(sev.expression));
-                                }
+                            if (previous == null || previous.is_operator()) {
+                                stack.add(new Item(parse_group(location), location));
+                            } else if (previous.token instanceof Token.Identifier identifier) {
+                                pop(stack);
+                                stack.add(new Item(new Method(identifier.value, parse_argument_list(')', location)),
+                                        previous.location));
                             } else {
-                                var si = stack.pop();
-                                if (si.token != null) {
-                                    switch (si.token.type) {
-                                        case Null, Separator, Bracket, Boolean, TString, Number ->
-                                                throw new ExpressionException("Unexpected '('");
-                                        case Identifier -> {
-                                            Token.Identifier id = (Token.Identifier) si.token;
-                                            var v = parse_argument_list(lexer, ')');
-                                            var x = new Method(id.value, v);
-                                            stack.push(new ExpressionParserItem(x));
-                                        }
-                                        case Operator -> {
-                                            stack.push(new ExpressionParserItem(si.token));
-                                            var se = parse_sub_expression(lexer, new char[]{')'});
-                                            if (se.expression != null) {
-                                                stack.push(new ExpressionParserItem(se.expression));
-                                            }
-                                        }
-                                        case Error, EOE, ExpressionSeparator -> {
-                                        }
-                                    }
-                                } else {
-                                    throw new ExpressionException("Unexpected '('");
-                                }
+                                throw unexpected(location);
                             }
                         }
                         case '[' -> {
-                            Expression new_stack_item;
-                            if (stack.isEmpty()) {
-                                var v = parse_argument_list(lexer, ']');
-                                new_stack_item = new Array(v);
+                            // In "a.b[0]" the index belongs to "a.b", not to "b".
+                            fold_trailing_member_access(stack);
+                            Item operand = last(stack);
+                            if (operand == null || operand.is_operator()) {
+                                // Without an operand it's an array.
+                                stack.add(new Item(new Array(parse_argument_list(']', location)), location));
+                            } else if (operand.is_operand()) {
+                                pop(stack);
+                                List<Expression> v = parse_argument_list(']', location);
+                                if (v.size() != 1)
+                                    throw lexer.error_at("Index operator '[]' needs exactly one argument", location);
+                                stack.add(new Item(new Index(operand.to_expression(), v.get(0)), operand.location));
                             } else {
-                                var si = stack.pop();
-                                if (si.token != null) {
-                                    switch (si.token.type) {
-                                        case Null, Separator, Bracket, Boolean, TString, Number ->
-                                                throw new ExpressionException("Unexpected '['");
-                                        case Identifier -> {
-                                            var v = parse_argument_list(lexer, ']');
-                                            if (v.size() != 1) {
-                                                throw new ExpressionException("index operator '[]' allows only one argument");
-                                            }
-                                            new_stack_item = new Index(
-                                                    new Variable(si.token.value.toString()),
-                                                    v.remove(0));
-                                        }
-                                        case Operator -> {
-                                            // Put token back on stack.
-                                            stack.push(new ExpressionParserItem(si.token));
-                                            var v = parse_argument_list(lexer, ']');
-                                            new_stack_item = new Array(v);
-                                        }
-                                        default -> throw new ExpressionException("Internal Error at '['");
-                                    }
-                                } else if (si.expression != null) {
-                                    var v = parse_argument_list(lexer, ']');
-                                    if (v.size() != 1) {
-                                        throw new ExpressionException("index operator '[]' allows only one argument");
-                                    }
-                                    new_stack_item = new Index(si.expression, v.remove(0));
-                                } else {
-                                    throw new ExpressionException("internal error");
-                                }
+                                throw unexpected(location);
                             }
-                            stack.push(new ExpressionParserItem(new_stack_item));
                         }
-                        case '{' -> {
-                            var v = parse_member_list(lexer, '}');
-                            stack.push(new ExpressionParserItem(new Map(v)));
-                        }
+                        case '{' -> stack.add(new Item(new Map(parse_member_list('}', location)), location));
                         default -> {
-                            if (stops_contains(stops, br)) {
+                            if (contains(stops, br)) {
                                 stop = br;
                                 break Loop;
                             }
-                            throw new ExpressionException(String.format("Unexpected '%c'", br));
+                            throw unexpected(location);
                         }
                     }
                 }
                 case Separator -> {
-                    char sep = (Character) t.value;
-                    if (stops_contains(stops, sep)) {
+                    final char sep = (Character) t.value;
+                    if (contains(stops, sep)) {
                         stop = sep;
                         break Loop;
                     } else if (sep == '.') {
-                        stack.push(new ExpressionParserItem(new Token.Separator('.')));
+                        // Resolve "a.b" in "a.b.c", so that at most one '.' is pending.
+                        fold_trailing_member_access(stack);
+                        stack.add(new Item(t, location));
+                    } else {
+                        throw unexpected(location);
                     }
                 }
-                case ExpressionSeparator -> {
-                    Expression expression = stack_to_expression(stack);
-                    if (!stack.isEmpty()) {
-                        throw new ExpressionException("Failed to evaluate expression");
-                    }
-                    if (expression != null) {
-                        expressions.add(expression);
-                    }
-                }
-                case Error -> throw new ExpressionException("");
+                case ExpressionSeparator -> take_expression(stack, expressions);
+                default -> throw unexpected(location);
             }
         }
-        Expression last = stack_to_expression(stack);
-        if (last != null)
-            expressions.add(last);
-        if (!stack.isEmpty()) {
-            throw new ExpressionException("Failed to evaluate expression");
-        } else if (expressions.isEmpty()) {
-            return new SubExpression(stop, null);
-        } else if (expressions.size() == 1) {
-            return new SubExpression(stop, expressions.remove(expressions.size() - 1));
+        take_expression(stack, expressions);
+        return new SubExpression(stop, switch (expressions.size()) {
+            case 0 -> null;
+            case 1 -> expressions.get(0);
+            default -> new Sequence(expressions);
+        });
+    }
+
+    /**
+     * Converts the complete stack to one expression and adds it to the list.
+     */
+    private void take_expression(List<Item> stack, List<Expression> expressions) throws ExpressionException {
+        if (stack.isEmpty())
+            return;
+        expressions.add(stack_to_expression(stack));
+        if (!stack.isEmpty())
+            throw expected_before("Operator", stack.get(0).location);
+    }
+
+    /**
+     * Creates the expression for "left.right".<br>
+     * The right side has to be a field name or a method, otherwise null is returned.
+     */
+    private static @Nullable Expression create_member_access(Expression left, Expression right) {
+        if (right instanceof Variable variable) {
+            return new MemberAccess(left, variable.name);
+        } else if (right instanceof Method method) {
+            List<Expression> arguments = new ArrayList<>(method.arguments.size() + 1);
+            arguments.add(left);
+            arguments.addAll(method.arguments);
+            return new Method(method.method, arguments);
         } else {
-            return new SubExpression(stop, new Sequence(expressions));
+            return null;
         }
     }
 
     /**
-     * Removes both neighbours of the item at the index, then call the function with the
-     * neighbours and replace the item at the index with the result.<br>
-     * If the operation fails, all items (at index and neighbours) are removed.<br>
-     * Neighbours must be ExpressionParserItem with an Expression.
+     * If the stack ends with "left.right", both are replaced by the matching expression.
      */
-    private static boolean fold_stack_at(List<ExpressionParserItem> stack, int idx, BiFunction<Expression, Expression, Expression> f) {
-        if (idx > 0 && (idx + 1) < stack.size()) {
-            var right = stack.remove(idx + 1);
-            stack.remove(idx);
-            var left = stack.remove(idx - 1);
-
-            if (right.expression != null) {
-                if (left.expression != null) {
-                    Expression expression = f.apply(left.expression, right.expression);
-                    stack.add(idx - 1, new ExpressionParserItem(expression));
-                    return true;
-                }
-            }
+    private void fold_trailing_member_access(List<Item> stack) throws ExpressionException {
+        final int size = stack.size();
+        if (size >= 3 && stack.get(size - 2).is_dot()
+                && stack.get(size - 3).is_operand() && stack.get(size - 1).is_operand()) {
+            Item right = pop(stack);
+            Item dot = pop(stack);
+            Item left = pop(stack);
+            Expression expression = create_member_access(left.to_expression(), right.to_expression());
+            if (expression == null)
+                throw expected_after("Name", dot.location);
+            stack.add(new Item(expression, left.location));
         }
-        return false;
     }
 
+    /**
+     * Replaces the item at the index and both neighbours with the result of the function.<br>
+     * The function is called with the neighbours, they must be expressions.
+     * If it returns null, the right one is illegal.
+     *
+     * @param right_name Description of the right neighbour for errors.
+     */
+    private void fold_stack_at(List<Item> stack, int idx, String right_name,
+                               BinaryOperator<Expression> f) throws ExpressionException {
+        final Location location = stack.get(idx).location;
+        if (idx == 0 || stack.get(idx - 1).expression == null)
+            throw expected_before("Operand", location);
+        if (idx + 1 >= stack.size() || stack.get(idx + 1).expression == null)
+            throw expected_after(right_name, location);
+        Expression right = stack.remove(idx + 1).expression;
+        stack.remove(idx);
+        Item left = stack.get(idx - 1);
+        Expression expression = f.apply(left.expression, right);
+        if (expression == null)
+            throw expected_after(right_name, location);
+        stack.set(idx - 1, new Item(expression, left.location));
+    }
 
-    /// Tries to create an expression from the current contents of the parser-stack.
-    private static Expression stack_to_expression(List<ExpressionParserItem> stack) throws ExpressionException {
-        if (StaticOptions.debug)
-            Log.debug("stack=%s", toString(stack));
-        if (stack.isEmpty()) {
-            return null;
-        }
-        // Handle operators and identifier
-        int best_idx = 0;
-        int best_idx_prio = 0x00ff;
-        // Fold Methods on variables. Currently, this will not work with the logic below.
-        int sidx = 0;
-        while (sidx < stack.size()) {
-            ExpressionParserItem item = stack.get(sidx);
-            if (item.token != null) {
-                switch (item.token.type) {
-                    case Identifier -> {
-                        Expression ex = new Variable((String) item.token.value);
-                        stack.set(sidx, new ExpressionParserItem(ex));
-                    }
-                    case Separator -> {
-                        if (((Character) item.token.value) == '.') {
-                            if (2 < best_idx_prio) {
-                                best_idx = sidx;
-                                best_idx_prio = 2;
-                            }
-                        }
-                    }
-                    case Operator -> {
-                        Operator op = (Operator) item.token.value;
-                        int prio = switch (op) {
-                            case Not -> 3;
-                            case And, Multiply, Divide, Modulus -> 5;
-                            case Or, Plus, Minus -> 6;
-                            case Less, LessEqual, Greater, GreaterEqual -> 9;
-                            case Equal, NotEqual -> 10;
-                            case Assign, AssignUndefined -> 16;
-                        };
-                        if (prio <= best_idx_prio) {
-                            best_idx = sidx;
-                            best_idx_prio = prio;
-                        }
-                    }
-                    default -> Log.panic("Internal error");
-                }
-            }
-            ++sidx;
-        }
-        if (best_idx_prio < 0x00ff) {
-            final Operator op;
-            var si = stack.get(best_idx);
-            if (si.token != null && si.token.type == TokenType.Operator) {
-                op = (Operator) si.token.value;
-            } else {
-                op = null;
-            }
-            if (op != null) {
-                switch (op) {
-                    case Divide
-                    , And
-                    , Or
-                    , Plus
-                    , Minus
-                    , Less
-                    , LessEqual
-                    , Greater
-                    , GreaterEqual
-                    , Equal
-                    , NotEqual
-                    , Modulus
-                    , Multiply -> {
-                        if (fold_stack_at(
-                                stack,
-                                best_idx,
-                                (le, re) -> new BinaryOperator(op, le, re)
-                        )) {
-                            return stack_to_expression(stack);
-                        }
-                    }
-                    case AssignUndefined -> {
-                        if (fold_stack_at(stack, best_idx, AssignUndefined::new)) {
-                            return stack_to_expression(stack);
-                        }
-                    }
-                    case Assign -> {
-                        if (fold_stack_at(stack, best_idx, Assign::new)) {
-                            return stack_to_expression(stack);
-                        }
-                    }
-                    case Not -> {
-                        if ((best_idx + 1) < stack.size()) {
-                            stack.remove(best_idx);
-                            ExpressionParserItem right = stack.remove(best_idx);
-                            if (right.expression != null) {
-                                stack.add(best_idx, new ExpressionParserItem(new Not(right.expression)));
-                                return stack_to_expression(stack);
-                            }
-                        }
-                    }
-                }
-                throw new ExpressionException(String.format("Failed to parse at operator '%s'", op));
-            } else if (si.token != null && si.token.type == TokenType.Separator) {
-                char sep_char = (Character) si.token.value;
-                if (best_idx > 0 && (best_idx + 1) < stack.size()) {
-                    try {
-                        fold_stack_at(stack, best_idx,
-                                (le, re) -> {
-                                    if (re instanceof Variable variable) {
-                                        Expression r = new Index(le, new Constant(new Data.String(variable.name)));
-                                        if (StaticOptions.debug) {
-                                            Log.debug("Resulting expression: %s", r);
-                                            if (!stack.isEmpty())
-                                                Log.debug("Remaining stack: %s", stack);
-                                        }
-                                        return r;
-                                    }
-                                    if (re instanceof Method method) {
-                                        Method method_copy = new Method(method.method, new ArrayList<>(method.arguments));
-                                        method_copy.arguments.add(0, le);
-                                        if (StaticOptions.debug) {
-                                            Log.debug("Resulting expression: %s", method_copy);
-                                            if (!stack.isEmpty())
-                                                Log.debug("Remaining stack: %s", stack);
-                                        }
-                                        return method_copy;
-                                    } else {
-                                        throw new RuntimeException("No Field/Method on right side of '.'");
-                                    }
-                                });
-                    } catch (RuntimeException re) {
-                        throw new ExpressionException(re.getMessage());
-                    }
-                    return stack_to_expression(stack);
-                } else {
-                    throw new ExpressionException(String.format("Failed to parse at '%s'", sep_char));
-                }
-            }
-        } else {
-            var x = stack.remove(0);
-            if (x.expression != null) {
-                if (StaticOptions.debug) {
-                    Log.debug("Resulting expression: %s", x.expression);
-                    if (!stack.isEmpty())
-                        Log.debug("Remaining stack: %s", stack);
-                }
+    /**
+     * Replaces the unary operator at the index and its operand with the result of the function.
+     */
+    private void fold_unary_at(List<Item> stack, int idx, UnaryOperator<Expression> f) throws ExpressionException {
+        final Location location = stack.get(idx).location;
+        if (idx + 1 >= stack.size() || stack.get(idx + 1).expression == null)
+            throw expected_after("Operand", location);
+        Expression operand = stack.remove(idx + 1).expression;
+        stack.set(idx, new Item(f.apply(operand), location));
+    }
 
+    private static int priority(Operator operator) {
+        return switch (operator) {
+            case Not, Negate -> 3;
+            case Multiply, Divide, Modulus -> 5;
+            case Plus, Minus -> 6;
+            case Less, LessEqual, Greater, GreaterEqual -> 9;
+            case Equal, NotEqual -> 10;
+            case NotWord -> 12;
+            case And -> 14;
+            case Or -> 15;
+            case Assign, AssignUndefined -> 16;
+        };
+    }
+
+    /**
+     * Unary operators and assignments are grouped from right to left,
+     * all others from left to right: "10 - 3 - 2" is "(10 - 3) - 2".
+     */
+    private static boolean is_right_to_left(Operator operator) {
+        return switch (operator) {
+            case Not, NotWord, Negate, Assign, AssignUndefined -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Creates an expression from the contents of the parser-stack.
+     * Items that don't belong to it remain on the stack.
+     */
+    private Expression stack_to_expression(List<Item> stack) throws ExpressionException {
+        while (true) {
+            if (StaticOptions.debug)
+                Log.debug("stack=%s", stack);
+            int best_idx = 0;
+            int best_idx_prio = NO_PRIORITY;
+            for (int idx = 0; idx < stack.size(); ++idx) {
+                Item item = stack.get(idx);
+                if (item.token instanceof Token.Identifier) {
+                    stack.set(idx, new Item(item.to_expression(), item.location));
+                } else if (item.is_dot()) {
+                    if (2 < best_idx_prio) {
+                        best_idx = idx;
+                        best_idx_prio = 2;
+                    }
+                } else if (item.token instanceof Token.Operator operator) {
+                    final int prio = priority(operator.value);
+                    if (prio < best_idx_prio || (prio == best_idx_prio && is_right_to_left(operator.value))) {
+                        best_idx = idx;
+                        best_idx_prio = prio;
+                    }
+                } else if (item.token != null) {
+                    throw unexpected(item.location);
+                }
+            }
+            if (best_idx_prio == NO_PRIORITY) {
                 // No operator? Return first one.
-                return x.expression;
+                return stack.remove(0).to_expression();
+            }
+            if (stack.get(best_idx).token instanceof Token.Operator token) {
+                final Operator operator = token.value;
+                switch (operator) {
+                    case Not, NotWord -> fold_unary_at(stack, best_idx, Not::new);
+                    case Negate -> fold_unary_at(stack, best_idx, Negate::new);
+                    case Assign -> fold_stack_at(stack, best_idx, "Operand", Assign::new);
+                    case AssignUndefined -> fold_stack_at(stack, best_idx, "Operand", AssignUndefined::new);
+                    default -> fold_stack_at(stack, best_idx, "Operand",
+                            (left, right) -> new com.bw.fsm.expressionEngine.expression.BinaryOperator(operator, left, right));
+                }
             } else {
-                throw new ExpressionException(String.format("Failed to parse at '%s'", x));
+                fold_stack_at(stack, best_idx, "Name", ExpressionParser::create_member_access);
             }
         }
-        throw new ExpressionException("Failed to parse");
-    }
-
-    public static String toString(List<?> list) {
-        StringBuilder sb = new StringBuilder(100);
-        boolean first = true;
-        sb.append('[');
-        for (Object o : list) {
-            if (first)
-                first = false;
-            else
-                sb.append(',');
-            sb.append(o);
-        }
-        sb.append(']');
-        return sb.toString();
     }
 }

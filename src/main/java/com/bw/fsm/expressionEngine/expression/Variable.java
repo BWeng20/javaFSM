@@ -15,29 +15,39 @@ public class Variable implements Expression {
         this.name = name;
     }
 
-    public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
-        Data value = context.data.get(this.name);
-        if (value == null) {
-            if (allow_undefined) {
-                context.data.put(this.name, Data.None.NONE);
-                if (StaticOptions.debug)
-                    Log.debug("Variable %s => NONE", name);
-                return Data.None.NONE;
-            } else {
-                throw new ExpressionException(String.format("Variable '%s' not found", this.name));
-            }
-        } else {
-            if (StaticOptions.debug)
-                Log.debug("Variable %s => %s", name, value);
-            return value;
-        }
+    private void verify_creation(boolean allow_undefined) throws ExpressionException {
+        if (!allow_undefined)
+            throw new ExpressionException(String.format("Variable '%s' not found", this.name));
     }
 
     @Override
-    public void assign(GlobalData context, Data data) throws ExpressionException {
-        Data r = context.data.get(this.name);
-        if (r != null && r.is_readonly())
-            throw new ExpressionException(String.format("Can't set read-only %s", r));
+    public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
+        Data value = context.data.get(this.name);
+        if (value == null) {
+            verify_creation(allow_undefined);
+            value = Data.None.NONE;
+            context.data.put(this.name, value);
+        } else if (value == Data.None.NONE && context.is_readonly(this.name)) {
+            // A system variable without a value is not bound yet.
+            verify_creation(allow_undefined);
+        }
+        if (StaticOptions.debug)
+            Log.debug("Variable %s => %s", name, value);
+        return value;
+    }
+
+    @Override
+    public boolean is_assignable() {
+        return true;
+    }
+
+    @Override
+    public void assign(GlobalData context, Data data, boolean allow_undefined) throws ExpressionException {
+        final Data value = context.data.get(this.name);
+        if (value == null)
+            verify_creation(allow_undefined);
+        else if (context.is_readonly(this.name))
+            throw new ExpressionException(String.format("Can't set read-only %s", value));
 
         if (StaticOptions.debug)
             Log.debug("Variable %s <= %s", name, data);
