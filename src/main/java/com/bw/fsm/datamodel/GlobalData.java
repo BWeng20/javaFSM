@@ -3,7 +3,6 @@ package com.bw.fsm.datamodel;
 import com.bw.fsm.*;
 import com.bw.fsm.actions.ActionWrapper;
 import com.bw.fsm.eventIoProcessor.EventIOProcessor;
-import com.bw.fsm.eventIoProcessor.ScxmlEventIOProcessor;
 import com.bw.fsm.tracer.Tracer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -90,6 +89,11 @@ public class GlobalData {
     public Integer session_id = 0;
 
     /**
+     * The address of the session for the SCXML I/O processor, it's the origin of all events sent by this session.
+     */
+    public @Nullable String location;
+
+    /**
      * Will contain after execution the final configuration.
      */
     public final java.util.List<String> final_configuration = new ArrayList<>();
@@ -174,7 +178,7 @@ public class GlobalData {
         if (error_count == 0)
             return;
         final boolean is_from_outside = external_event != null
-                && !(ScxmlEventIOProcessor.SCXML_TARGET_SESSION_ID_PREFIX + session_id).equals(external_event.origin);
+                && (external_event.origin == null || !external_event.origin.equals(location));
         if (is_from_outside || error_count <= error_limit)
             error_count = 0;
     }

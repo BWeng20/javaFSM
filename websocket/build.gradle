@@ -1,0 +1,34 @@
+/**
+ * Build Script to exchange events with other programs by WebSocket.
+ * Only this project and the trace server need a WebSocket library.
+ */
+
+plugins {
+    id 'java-library'
+}
+
+apply from: rootProject.file('java-version.gradle')
+
+repositories {
+    mavenCentral()
+}
+
+group = 'io.github.bweng20'
+version = '1.0-SNAPSHOT'
+
+dependencies {
+    // Programs can use any variant of the FSM, so they have to add it themselves.
+    compileOnly project(':javaFSM-trace')
+    implementation "com.fasterxml.jackson.core:jackson-databind:2.17.2"
+    implementation "org.java-websocket:Java-WebSocket:1.6.1"
+
+    compileOnly 'org.jetbrains:annotations:26.0.2'
+
+    testImplementation project(':javaFSM-trace')
+    testImplementation "org.testng:testng:7.13.0"
+    testRuntimeOnly "org.slf4j:slf4j-nop:2.0.18"
+}
+
+tasks.named('test') {
+    useTestNG()
+}

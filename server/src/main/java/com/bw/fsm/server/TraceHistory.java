@@ -163,6 +163,16 @@ public final class TraceHistory {
         add(session, content);
     }
 
+    /**
+     * Adds an event for a session of another program.
+     */
+    void add_remote_event(int session, Event event, String target) {
+        final ObjectNode content = create_trace("remoteEventSent");
+        content.set("event", create_event(event));
+        content.put("target", target);
+        add(session, content);
+    }
+
     private static ObjectNode create_event(Event event) {
         final ObjectNode node = JsonNodeFactory.instance.objectNode();
         node.put("name", event.name);

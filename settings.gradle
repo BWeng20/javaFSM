@@ -9,11 +9,13 @@ if (stateLayout.exists()) {
 include 'testBuild'
 include 'minimalBuild'
 include 'traceBuild'
+include 'websocket'
 include 'server'
 include 'ui'
 
 project(':minimalBuild').name = 'javaFSM-minimal'
 project(':testBuild').name = 'javaFSM-test'
 project(':traceBuild').name = 'javaFSM-trace'
+project(':websocket').name = 'javaFSM-webSocket'
 project(':server').name = 'javaFSM-traceServer'
 project(':ui').name = 'javaFSM-traceServerUI'

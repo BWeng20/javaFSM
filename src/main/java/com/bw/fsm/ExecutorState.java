@@ -10,6 +10,10 @@ import java.util.Map;
 public class ExecutorState {
     public final List<EventIOProcessor> processors = new ArrayList<>();
     public final Map<Integer, ScxmlSession> sessions = new HashMap<>();
+    /**
+     * See {@link FsmExecutor#set_session_name(Integer, String)}. Has to be synchronized with the sessions.
+     */
+    final Map<Integer, String> session_names = new HashMap<>();
     public final Map<String, String> datamodel_options = new HashMap<>();
 
     /**

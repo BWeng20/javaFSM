@@ -119,6 +119,8 @@ public class Fsm {
             for (var t : p.get_types()) {
                 session.global_data.io_processors.put(t, p);
             }
+            if (p instanceof ScxmlEventIOProcessor)
+                session.global_data.location = p.get_location(session_id);
         }
 
         // Take over the current log stream to new Thread

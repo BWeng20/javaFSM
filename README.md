@@ -60,6 +60,7 @@ Build them via their gradle tasks - the tasks also support creating distribution
 | javaFSM-minimal       | A minimal build without ECMA support and without traceing.                                               |
 | javaFSM-trace         | A build with full tracing enabled.                                                                       |
 | javaFSM-test          | A build to execute the W3C Test suit.                                                                    |
+| javaFSM-webSocket     | Exchanges events with FSMs of other programs, see [Events of other Programs](#events-of-other-programs). |
 | javaFSM-traceServer   | A tool to execute FSMs that can be monitored and controlled, see [Trace Server](#trace-server).          |
 | javaFSM-traceServerUI | A UI to monitor and control running FSMs, see [Trace UI](#trace-ui).                                     |
 
@@ -109,6 +110,8 @@ It uses the same [Trace Protocol](https://github.com/BWeng20/ruFSM/blob/main/doc
 gradlew :javaFSM-traceServer:run --args="-trace:port 4711 [[<name>=]<scxml-file> ...]"
 ```
 
+With files, `-trace:port` can be omitted if no client is needed.
+
 Without a file, the tool waits for clients that upload and start FSMs, and runs until it is stopped. With files, it starts 
 them immediately and ends if all runs have ended. `gradlew :javaFSM-traceServer:installDist` creates a version with a start 
 script in `server/build/install`. Option `-help` lists all options.
@@ -155,6 +158,35 @@ gradlew :javaFSM-traceServerUI:fatJar
 The result `ui/build/dist/fsm-trace-client.jar` can be started with `java -jar` and is also part of rFSM (folder `tools`). 
 It has to be copied to rFSM manually after changes. 
 
+## Events of other Programs
+
+FSMs can send events to FSMs of other programs with a normal `<send>`, the target is an address:
+
+```xml
+<send target="ws://127.0.0.1:5600/light" event="next"/>
+```
+
+The receiver can answer with `targetexpr="_event.origin"`. The protocol, the addresses and all rules are described in the 
+[Event Protocol](https://github.com/BWeng20/ruFSM/blob/main/doc/EventProtocol.md) of rFSM, so FSMs of both projects can exchange events.
+
+The [tool](#trace-server) contains this feature. This starts the same FSM two times, other programs reach them by 
+`ws://127.0.0.1:5600/bernd` and `ws://127.0.0.1:5600/anna`:
+
+```
+gradlew :javaFSM-traceServer:run --args="-ws:port 5600 bernd=light.scxml anna=light.scxml"
+```
+
+Without `-ws:port`, FSMs can only send events and get answers. With `-ws:token <text>`, all programs need the same token.
+
+To use it in your own program, add the subproject `javaFSM-webSocket` and start it before the first session:
+
+```java
+WebSocketEndpoint.start(WebSocketOptions.local(5600, null), executor);
+```
+
+The name of a session is the name of the package in the [FsmServer](src/main/java/com/bw/fsm/FsmServer.java) or the name of 
+the file without its extension. Use `FsmExecutor.set_session_name` to set your own one. 
+`FsmExecutor.shutdown` waits up to two seconds until the last events are delivered.
 
 ## How To Use
 

@@ -20,7 +20,8 @@ import java.util.regex.Pattern;
 /**
  * Keeps FSM packages in memory and starts them as often as needed.<br>
  * Each start creates a "run": the started session with all sessions that are invoked by it, directly or indirectly.
- * Runs can't send events to each other, except by other I/O processors.<br>
+ * Runs can't send events to each other, except by other I/O processors and by the addresses of a
+ * {@link com.bw.fsm.eventIoProcessor.RemoteEndpoint}.<br>
  * All runs use the same I/O processors and custom actions.
  */
 // TODO: Global restrictions, e.g. which files and web addresses can be used by FSMs.
@@ -65,11 +66,7 @@ public final class FsmServer {
     public record RunInfo(int run, @Nullable String name, String package_name, int version, int session, RunPhase phase) {
     }
 
-    /**
-     * @param default_name Used if there is no name.
-     */
-    private record RunEntry(Run run, @Nullable String name, String default_name, String package_name, int version,
-                            int session) {
+    private record RunEntry(Run run, @Nullable String name, String package_name, int version, int session) {
     }
 
     /**
@@ -80,6 +77,8 @@ public final class FsmServer {
 
     /**
      * A package that was read and can be started.
+     *
+     * @param default_name Used if the run gets no name.
      */
     private record Prepared(String package_name, int version, String default_name, Fsm fsm) {
     }
@@ -272,14 +271,13 @@ public final class FsmServer {
 
     private synchronized RunInfo launch(Prepared prepared, @Nullable String name, List<ParamPair> data)
             throws RequestException {
-        if (name != null && runs.values().stream().anyMatch(e -> !e.run.stopped
-                && name.equals(e.name == null ? e.default_name : e.name) && executor.is_active(e.run)))
+        if (name != null && executor.is_name_used(name))
             throw new RequestException(String.format("The name '%s' is already used", name));
         final Run run = new Run(RUN_ID_COUNTER.getAndIncrement());
         final ScxmlSession session = prepared.fsm.start_fsm_with_data(
                 actions, new FsmExecutor(executor, run), data, trace);
-        final RunEntry entry = new RunEntry(run, name, prepared.default_name, prepared.package_name,
-                prepared.version, session.session_id);
+        executor.set_session_name(session.session_id, name == null ? prepared.default_name : name);
+        final RunEntry entry = new RunEntry(run, name, prepared.package_name, prepared.version, session.session_id);
         runs.put(run.id, entry);
         if (runs.size() > MAX_ENDED_RUNS) {
             final List<Integer> ended = runs.values().stream()

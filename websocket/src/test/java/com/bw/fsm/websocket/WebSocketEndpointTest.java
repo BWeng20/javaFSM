@@ -1,0 +1,316 @@
+package com.bw.fsm.websocket;
+
+import com.bw.fsm.Event;
+import com.bw.fsm.FsmExecutor;
+import com.bw.fsm.FsmPackage;
+import com.bw.fsm.FsmServer;
+import com.bw.fsm.RequestException;
+import com.bw.fsm.ScxmlSession;
+import com.bw.fsm.actions.ActionWrapper;
+import com.bw.fsm.tracer.TraceMode;
+import org.testng.annotations.Test;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static com.bw.fsm.websocket.TestProgram.*;
+import static org.testng.Assert.*;
+
+/**
+ * Tests the exchange of events between programs.
+ */
+public class WebSocketEndpointTest {
+
+    private static ServerSocket create_socket() throws IOException {
+        return new ServerSocket(0, 10, InetAddress.getByAddress(new byte[]{127, 0, 0, 1}));
+    }
+
+    @Test
+    public void sessions_of_other_programs_can_answer() throws IOException {
+        try (TestProgram light = server(); TestProgram client = client(); TestProgram server = server()) {
+            light.start("light", ECHO);
+            light.start("ecma", "ecmascript", ECHO);
+            for (TestProgram program : List.of(client, server)) {
+                assert_passes(program.start("a", ping(light.address("light"))));
+                // The connection can be used again.
+                assert_passes(program.start("b", ping(light.address("light"))));
+                assert_passes(program.start("c", "ecmascript", ping(light.address("ecma"))));
+            }
+        }
+    }
+
+    @Test
+    public void answers_reach_the_right_session() throws IOException {
+        try (TestProgram light = server(); TestProgram program = client()) {
+            light.start("light", ECHO);
+            final List<ScxmlSession> sessions = new ArrayList<>();
+            for (int i = 0; i < 20; ++i) {
+                sessions.add(program.start("same", """
+                        <state id='s'><onentry><send event='ping' target='@'><param name='n' expr='#'/></send></onentry>
+                          <transition event='pong' cond='_event.data.d.n==#' target='pass'/>
+                          <transition event='*' target='fail'/></state>"""
+                        .replace("@", light.address("light")).replace("#", String.valueOf(i))));
+            }
+            sessions.forEach(TestProgram::assert_passes);
+        }
+    }
+
+    @Test
+    public void own_addresses_are_delivered_directly() throws IOException {
+        try (TestProgram program = server(); TestProgram without_port = client()) {
+            ScxmlSession echo = program.start("light", ECHO);
+            for (String address : List.of(program.address("light"), program.endpoint.get_location(echo.session_id)))
+                assert_passes(program.start("a", ping(address)), address);
+            for (String address : List.of(program.address("other"), program.address("_scxml/other/1")))
+                assert_passes(program.start("a", failing(address)), address);
+            // Without a port, the location can also be used.
+            echo = without_port.start("light", ECHO);
+            final String address = without_port.endpoint.get_location(echo.session_id);
+            assertTrue(address.startsWith("ws:///_scxml/"), address);
+            assert_passes(without_port.start("a", ping(address)));
+        }
+    }
+
+    /**
+     * Names of packages and runs stay the same if a run is started again, session addresses don't.
+     */
+    @Test
+    public void runs_are_addressed_by_name() throws IOException, RequestException, InterruptedException {
+        try (TestProgram light = server(); TestProgram program = client()) {
+            final FsmServer server = new FsmServer(light.executor, new ActionWrapper(), TraceMode.NONE);
+            server.upload("traffic light", new FsmPackage("main.scxml", Map.of("main.scxml",
+                    "<scxml xmlns='http://www.w3.org/2005/07/scxml' version='1.0' name='other' datamodel='rfsm-expression'>"
+                            + ECHO + "<final id='pass'/></scxml>")));
+            final String address = light.address("traffic%20light");
+            var run = server.start("traffic light", null, List.of());
+            final String old_location = light.endpoint.get_location(run.session());
+            assert_passes(program.start("a", ping(address)));
+            run = server.restart(run.run(), null, List.of());
+            assert_passes(program.start("a", ping(address)));
+            assert_passes(program.start("a", failing(old_location)));
+            // All runs can be reached, also from inside of the program.
+            assert_passes(light.start("a", ping(address)));
+
+            var bernd = server.start("bernd", "traffic light", null, List.of());
+            assert_passes(program.start("a", ping(light.address("bernd"))));
+            bernd = server.restart(bernd.run(), null, List.of());
+            assert_passes(program.start("a", ping(light.address("bernd"))));
+            assertThrows(RequestException.class, () -> server.start("bernd", "traffic light", null, List.of()));
+
+            final var second = server.start("traffic light", null, List.of());
+            assert_passes(program.start("a", failing(address)));
+            for (int id : new int[]{run.run(), bernd.run(), second.run()})
+                server.stop(id);
+            assert_passes(program.start("a", failing(light.address("bernd"))));
+        }
+    }
+
+    @Test
+    public void unreachable_sessions_are_reported() throws Exception {
+        final int unused_port;
+        try (ServerSocket socket = create_socket()) {
+            unused_port = socket.getLocalPort();
+        }
+        try (TestProgram light = server(); TestProgram program = client()) {
+            light.start("twice", ECHO);
+            light.start("twice", ECHO);
+            final ScxmlSession ended = light.start("ended", "<state id='s'><transition target='pass'/></state>");
+            ended.thread.join();
+            final Map<String, ScxmlSession> sessions = new java.util.LinkedHashMap<>();
+            for (String address : List.of(light.address("missing"), light.address("twice"), light.address("ended"),
+                    light.endpoint.get_location(ended.session_id),
+                    // From a previous start of the program.
+                    light.address("_scxml/0123456789abcdef/1"), "ws:///_scxml/0123456789abcdef/1",
+                    "ws://127.0.0.1:" + unused_port + "/x", "ws://host.invalid:1/x", "ws://my_host:1/x"))
+                sessions.put(address, program.start("a", failing(address)));
+            sessions.forEach((address, session) -> assert_passes(session, address));
+        }
+    }
+
+    @Test
+    public void illegal_targets_are_errors_of_the_fsm() throws IOException {
+        try (TestProgram program = server()) {
+            program.start("light", ECHO);
+            for (String[] test : new String[][]{{"ws://h/", "e"}, {"ws:///light", "e"}, {"wss://h/light", "e"},
+                    {"ws://h:x/light", "e"},
+                    // Only used internally.
+                    {program.address("light"), "error.platform.cancel"}}) {
+                assert_passes(program.start("a", String.format("""
+                        <state id='s'><onentry><send event='%s' target='%s'/></onentry>
+                          <transition event='error.execution' target='pass'/>
+                          <transition event='*' target='fail'/></state>""", test[1], test[0])), test[0]);
+            }
+        }
+    }
+
+    @Test
+    public void token_is_needed_if_it_is_set() throws IOException {
+        try (TestProgram light = new TestProgram(WebSocketOptions.local(0, "secret"));
+             TestProgram program = new TestProgram(WebSocketOptions.without_port("secret"));
+             TestProgram without = client();
+             TestProgram wrong = new TestProgram(WebSocketOptions.without_port("wrong"))) {
+            light.start("light", ECHO);
+            assert_passes(program.start("a", ping(light.address("light"))));
+            assert_passes(without.start("a", failing(light.address("light"))));
+            assert_passes(wrong.start("a", failing(light.address("light"))));
+        }
+
+        // Without a token only local programs are allowed.
+        final var address = new InetSocketAddress("0.0.0.0", 0);
+        for (String token : new String[]{null, ""}) {
+            assertThrows(IllegalArgumentException.class, () -> new TestProgram(
+                    new WebSocketOptions(address, null, token, List.of(), WebSocketOptions.DEFAULT_TIMEOUT)));
+        }
+        try (TestProgram program = new TestProgram(
+                new WebSocketOptions(address, "MyHost", "secret", List.of(), WebSocketOptions.DEFAULT_TIMEOUT))) {
+            final String start = "ws://myhost:" + program.endpoint.get_address().getPort() + "/_scxml/";
+            assertTrue(program.endpoint.get_location(1).startsWith(start));
+        }
+    }
+
+    /**
+     * Sends and receives many events at the same time.
+     */
+    @Test
+    public void events_keep_their_order() throws IOException {
+        final String counter = """
+                <datamodel><data id='n' expr='0'/><data id='i' expr='0'/><data id='text' expr="'#'"/></datamodel>
+                <state id='s'><transition event='n' cond='_event.data.i != n' target='fail'/>
+                  <transition event='n' cond='n == 899' target='pass'/>
+                  <transition event='n'><assign location='n' expr='n + 1'/></transition>
+                  <transition event='error' target='fail'/>
+                  <state id='wait'><transition event='go' target='send'/></state>
+                  <state id='send'>
+                    <transition cond='i &lt;= 899'><send event='n' target='@'>
+                      <param name='i' expr='i'/><param name='text' expr='text'/></send>
+                      <assign location='i' expr='i + 1'/></transition>
+                    <transition target='idle'/></state><state id='idle'/></state>""".replace("#", "x".repeat(2000));
+        try (TestProgram a = server(); TestProgram b = server()) {
+            final ScxmlSession session_a = a.start("a", counter.replace("@", b.address("b")));
+            final ScxmlSession session_b = b.start("b", counter.replace("@", a.address("a")));
+            session_a.sender.enqueue(Event.new_simple("go"));
+            session_b.sender.enqueue(Event.new_simple("go"));
+            assert_passes(session_a);
+            assert_passes(session_b);
+        }
+    }
+
+    @Test
+    public void last_events_are_sent_before_the_program_ends() throws IOException {
+        try (TestProgram light = server()) {
+            final ScxmlSession waiting = light.start("light",
+                    "<state id='s'><transition event='bye' target='pass'/></state>");
+            try (TestProgram program = client()) {
+                assert_passes(program.start("a", String.format("<state id='s'><transition target='pass'>"
+                        + "<send event='bye' target='%s'/></transition></state>", light.address("light"))));
+            }
+            assert_passes(waiting);
+        }
+    }
+
+    /**
+     * An error handler that sends events to its own session must not restart the limit for errors.
+     */
+    @Test
+    public void endless_error_loops_end() throws Exception {
+        try (TestProgram program = server()) {
+            final ScxmlSession session = program.start("loop", """
+                    <datamodel><data id='n' expr='0'/></datamodel><state id='s'>
+                      <onentry><assign location='unknown.a' expr='1'/></onentry>
+                      <transition event='error.execution' target='s'>
+                        <assign location='n' expr='n + 1'/><send event='x'/></transition>
+                      <transition event='x'><assign location='unknown.a' expr='1'/></transition>
+                      <transition event='check' cond='n &lt; 30' target='pass'/>
+                      <transition event='check' target='fail'/></state>""");
+            Thread.sleep(300);
+            session.sender.enqueue(Event.new_simple("check"));
+            assert_passes(session);
+        }
+    }
+
+    @Test
+    public void missing_confirmations_are_reported() throws Exception {
+        final var options = new WebSocketOptions(null, null, null, List.of(), Duration.ofMillis(500));
+        try (SilentServer silent = new SilentServer(); TestProgram program = new TestProgram(options)) {
+            final String address = "ws://127.0.0.1:" + silent.getPort() + "/x";
+            // The connection ends.
+            silent.close_after_event = true;
+            assert_passes(program.start("a", failing(address)));
+            // The next event opens a new connection.
+            silent.close_after_event = false;
+            assert_passes(program.start("a", failing(address)));
+            assertEquals(silent.events.get(), 2);
+        }
+        // No WebSocket at all.
+        try (ServerSocket socket = create_socket(); TestProgram program = new TestProgram(options)) {
+            assert_passes(program.start("a", failing("ws://127.0.0.1:" + socket.getLocalPort() + "/x")));
+        }
+    }
+
+    @Test
+    public void web_pages_and_illegal_messages_are_rejected() throws Exception {
+        final var local = WebSocketOptions.local(0, null);
+        final var options = new WebSocketOptions(local.address(), null, null, List.of("http://good"), local.timeout());
+        try (TestProgram light = new TestProgram(options)) {
+            final ScxmlSession session = light.start("light", """
+                    <state id='s'><transition event='next' target='pass'/>
+                      <transition event='*' target='fail'/></state>""");
+            assertFalse(new RawClient(light.address(""), "http://bad").connect());
+            final RawClient page = new RawClient(light.address(""), "http://good");
+            assertTrue(page.connect());
+            page.closeBlocking();
+
+            final String event = "{'type':'event','id':%d,'target':'light','origin':'%s','name':'%s'}".replace('\'', '"');
+            final String own = "ws:///_scxml/c1/1";
+            // Without login
+            RawClient client = new RawClient(light.address(""), null);
+            assertTrue(client.connect());
+            assertTrue(client.receive().contains("hello"));
+            client.send(String.format(event, 1, own, "bad"));
+            assertTrue(client.receive().contains("Unexpected message"));
+            assertEquals(client.receive(), RawClient.CLOSED);
+
+            client = new RawClient(light.address(""), null);
+            assertTrue(client.connect());
+            client.receive();
+            client.send("{\"type\":\"login\",\"version\":1,\"program\":\"c1\"}");
+            assertTrue(client.receive().contains("welcome"));
+            for (String[] test : new String[][]{{"1", own, "error.platform.cancel", "\"type\":\"error\",\"id\":1"},
+                    {"2", "ws:///_scxml/c2/1", "bad", "\"type\":\"error\",\"id\":2"},
+                    {"3", own, "next", "{\"type\":\"ok\",\"id\":3}"}}) {
+                client.send(String.format(event, Integer.parseInt(test[0]), test[1], test[2]));
+                final String answer = client.receive();
+                assertTrue(answer.contains(test[3]), answer);
+            }
+            client.closeBlocking();
+            assert_passes(session);
+        }
+    }
+
+    @Test
+    public void options_are_checked() throws Exception {
+        try (ServerSocket used = create_socket()) {
+            for (Map<String, String> options : List.of(Map.of("ws:port", "x"), Map.of("ws:port", "65536"),
+                    Map.of("ws:port", String.valueOf(used.getLocalPort())), Map.of("ws:port", "0", "ws:token", ""))) {
+                try {
+                    WebSocketEndpoint.start(WebSocketOptions.from_arguments(options), new FsmExecutor(false));
+                    fail(options.toString());
+                } catch (IOException | IllegalArgumentException e) {
+                    // Expected
+                }
+            }
+        }
+        for (Map<String, String> options : List.of(Map.of("ws:port", "0"), Map.of("ws:token", "t"), Map.<String, String>of())) {
+            final FsmExecutor executor = new FsmExecutor(false);
+            final var endpoint = WebSocketEndpoint.start(WebSocketOptions.from_arguments(options), executor);
+            assertEquals(endpoint.get_address() != null, options.containsKey("ws:port"));
+            executor.shutdown();
+        }
+    }
+}

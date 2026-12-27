@@ -1,0 +1,77 @@
+package com.bw.fsm.websocket;
+
+import com.bw.fsm.Arguments;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.UnknownHostException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * @param address         Address to accept connections, port 0 means any free port. If it is null, other programs can
+ *                        only answer.
+ * @param host            Name or IP under which other programs reach this one. The IP of the address if null.
+ * @param token           If set, programs that connect to this one have to know it. Also used to connect to others that
+ *                        need a token. Mandatory if the address can be reached by other computers.
+ * @param allowed_origins Web pages that are allowed to connect, e.g. "http://localhost:8080". Browsers permit all pages
+ *                        to connect to local servers, so others are rejected.
+ * @param timeout         Maximal time to connect to another program and to wait for a confirmation.
+ */
+public record WebSocketOptions(@Nullable InetSocketAddress address, @Nullable String host, @Nullable String token,
+                               @NotNull List<String> allowed_origins, @NotNull Duration timeout) {
+
+    /**
+     * Option for the port to receive events from other programs. 0 means any free port.<br>
+     * Without a port, sessions can only send events and get answers.
+     */
+    public static final Arguments.Option PORT_ARGUMENT = new Arguments.Option("ws:port").withValue();
+
+    /**
+     * Option for the token.
+     */
+    public static final Arguments.Option TOKEN_ARGUMENT = new Arguments.Option("ws:token").withValue();
+
+    public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
+
+    /**
+     * Options for a program that accepts no connections.
+     */
+    public static WebSocketOptions without_port(@Nullable String token) {
+        return new WebSocketOptions(null, null, token, List.of(), DEFAULT_TIMEOUT);
+    }
+
+    /**
+     * Options to accept connections from local programs only.
+     */
+    public static WebSocketOptions local(int port, @Nullable String token) {
+        try {
+            final InetAddress localhost = InetAddress.getByAddress(new byte[]{127, 0, 0, 1});
+            return new WebSocketOptions(new InetSocketAddress(localhost, port), null, token, List.of(), DEFAULT_TIMEOUT);
+        } catch (UnknownHostException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Uses {@link #PORT_ARGUMENT} and {@link #TOKEN_ARGUMENT}.
+     */
+    public static WebSocketOptions from_arguments(Map<String, String> named_arguments) throws IllegalArgumentException {
+        final String port = named_arguments.get(PORT_ARGUMENT.name);
+        final String token = named_arguments.get(TOKEN_ARGUMENT.name);
+        if (port == null)
+            return without_port(token);
+        try {
+            final int number = Integer.parseInt(port.trim());
+            if (number >= 0 && number <= 65535)
+                return local(number, token);
+        } catch (NumberFormatException e) {
+            // Reported below
+        }
+        throw new IllegalArgumentException(String.format(
+                "Illegal value '%s' for option '%s', a port number is expected", port, PORT_ARGUMENT.name));
+    }
+}

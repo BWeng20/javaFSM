@@ -1,7 +1,12 @@
 package com.bw.fsm.server;
 
 import com.bw.fsm.Event;
+import com.bw.fsm.FsmExecutor;
 import com.bw.fsm.ScxmlSession;
+import com.bw.fsm.actions.ActionWrapper;
+import com.bw.fsm.tracer.TraceMode;
+import com.bw.fsm.websocket.WebSocketEndpoint;
+import com.bw.fsm.websocket.WebSocketOptions;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.testng.annotations.Test;
 
@@ -54,6 +59,23 @@ public class RecordTracerTest {
                 default -> throw new IllegalStateException(type);
             };
         }).toList();
+    }
+
+    @Test
+    public void eventsForOtherProgramsAreRecorded() throws Exception {
+        final FsmExecutor executor = new FsmExecutor(false);
+        final var endpoint = WebSocketEndpoint.start(WebSocketOptions.without_port(null), executor);
+        final ScxmlSession session = executor.execute_with_data_from_xml(TestSessions.scxml("rfsm-expression", """
+                <state id='a'><onentry><send event='e' target='ws://127.0.0.1:1/x'><param name='p' expr='1'/></send></onentry>
+                <transition event='error.communication' target='end'/></state><final id='end'/>"""),
+                new ActionWrapper(), List.of(), null, "", TraceMode.NONE);
+        final JsonNode trace = records_until_end(session.session_id).stream()
+                .filter(r -> r.get("type").textValue().equals("remoteEventSent")).findFirst().orElseThrow();
+        assertEquals(trace.get("target").textValue(), "ws://127.0.0.1:1/x");
+        assertEquals(trace.get("event").get("name").textValue(), "e");
+        assertEquals(trace.get("event").get("data").toString(), "{\"p\":1}");
+        assertEquals(trace.get("event").get("origin").textValue(), endpoint.get_location(session.session_id));
+        executor.shutdown();
     }
 
     @Test

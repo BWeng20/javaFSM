@@ -130,6 +130,13 @@ public class Event {
         return err;
     }
 
+    /**
+     * Returns true for the events that are used internally to control a session. Other programs must not send them.
+     */
+    public boolean is_platform_signal() {
+        return Fsm.EVENT_CANCEL_SESSION.equals(name) || Fsm.EVENT_WAKE_UP.equals(name);
+    }
+
     public Event get_copy() {
         Event copy = new Event();
         copy.name = this.name;

@@ -85,6 +85,12 @@ public final class RecordTracer extends DefaultTracer {
     }
 
     @Override
+    public void event_remote_sent(int fromSessionId, String target, Event what) {
+        history.add_remote_event(fromSessionId, what, target);
+        super.event_remote_sent(fromSessionId, target, what);
+    }
+
+    @Override
     public void event_external_received(int sessionId, Event what) {
         history.add_event(sessionId, "externalEventReceived", what, null);
         super.event_external_received(sessionId, what);

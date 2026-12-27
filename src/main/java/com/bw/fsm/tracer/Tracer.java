@@ -110,6 +110,15 @@ public abstract class Tracer {
     }
 
     /**
+     * Called by FSM if an event is sent to a session of another program
+     */
+    public void event_remote_sent(int fromSessionId, String target, Event what) {
+        if (StaticOptions.trace_event && this.is_trace(TraceMode.EVENTS)) {
+            this.trace(fromSessionId, String.format("Send External Event: %s #%s to %s", what.name, what.invoke_id, target));
+        }
+    }
+
+    /**
      * Called by FSM if an external event is received
      */
     public void event_external_received(int sessionId, Event what) {

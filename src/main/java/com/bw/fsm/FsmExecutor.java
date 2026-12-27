@@ -3,6 +3,7 @@ package com.bw.fsm;
 import com.bw.fsm.actions.ActionWrapper;
 import com.bw.fsm.datamodel.Datamodel;
 import com.bw.fsm.eventIoProcessor.EventIOProcessor;
+import com.bw.fsm.eventIoProcessor.RemoteEndpoint;
 import com.bw.fsm.eventIoProcessor.ScxmlEventIOProcessor;
 import com.bw.fsm.serializer.DefaultProtocolReader;
 import com.bw.fsm.serializer.FsmReader;
@@ -43,6 +44,69 @@ public class FsmExecutor {
             var w = new BasicHTTPEventIOProcessor(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)), "localhost", 5555, e.state )
             this.add_processor(w);
            */
+        }
+    }
+
+    /**
+     * Sessions can exchange events with sessions of other programs by addresses like "ws://127.0.0.1:5600/light".<br>
+     * Has to be called before sessions are started. Sessions that are already active are not affected.
+     */
+    public void set_remote_endpoint(RemoteEndpoint endpoint) {
+        final var processor = new ScxmlEventIOProcessor(endpoint);
+        final var processors = this.state.processors;
+        processors.removeIf(p -> p instanceof ScxmlEventIOProcessor);
+        processors.add(processor);
+    }
+
+    /**
+     * Sets the name that other programs can use to address a session, e.g. "light" for "ws://127.0.0.1:5600/light".
+     * If several active sessions have the same name, they can't be addressed by it.<br>
+     * By default, {@link #execute(String, ActionWrapper, TraceMode)} uses the file name without the extension.
+     * Invoked sessions have no name.
+     */
+    public void set_session_name(Integer session_id, String name) {
+        synchronized (this.state.sessions) {
+            // Otherwise the session has already ended.
+            if (this.state.sessions.containsKey(session_id))
+                this.state.session_names.put(session_id, name);
+        }
+    }
+
+    /**
+     * Returns true if some active session has this name.
+     */
+    boolean is_name_used(String name) {
+        return !get_sessions_by_name(name).isEmpty();
+    }
+
+    /**
+     * Finds the only active session with this name.
+     *
+     * @throws IOException If there is none or if there are several.
+     */
+    public int get_session_by_name(String name) throws IOException {
+        final List<Integer> ids = get_sessions_by_name(name);
+        if (ids.size() == 1)
+            return ids.get(0);
+        throw new IOException(String.format(ids.isEmpty()
+                ? "There is no session with the name '%s'" : "Several sessions have the name '%s'", name));
+    }
+
+    private List<Integer> get_sessions_by_name(String name) {
+        synchronized (this.state.sessions) {
+            return this.state.session_names.entrySet().stream()
+                    .filter(e -> name.equals(e.getValue())
+                            && !this.state.sessions.get(e.getKey()).global_data.cancel_requested)
+                    .map(Map.Entry::getKey).toList();
+        }
+    }
+
+    /**
+     * Returns true if the session is not ended.
+     */
+    public boolean has_session(Integer session_id) {
+        synchronized (this.state.sessions) {
+            return this.state.sessions.containsKey(session_id);
         }
     }
 
@@ -118,7 +182,7 @@ public class FsmExecutor {
             ActionWrapper actions,
             TraceMode trace
     ) {
-        return this.execute_with_data(
+        final ScxmlSession session = this.execute_with_data(
                 uri,
                 actions,
                 Collections.emptyList(),
@@ -126,6 +190,8 @@ public class FsmExecutor {
                 "",
                 trace
         );
+        set_session_name(session.session_id, FsmServer.get_name_of_file(uri));
+        return session;
     }
 
     /**
@@ -258,6 +324,7 @@ public class FsmExecutor {
     public void remove_session(Integer session_id) {
         synchronized (this.state.sessions) {
             this.state.sessions.remove(session_id);
+            this.state.session_names.remove(session_id);
             this.state.sessions.notifyAll();
         }
     }

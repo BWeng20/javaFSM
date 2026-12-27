@@ -10,13 +10,17 @@ import com.bw.fsm.datamodel.ecma.ECMAScriptDatamodel;
 import com.bw.fsm.datamodel.expression_engine.RFsmExpressionDatamodel;
 import com.bw.fsm.datamodel.null_datamodel.NullDatamodel;
 import com.bw.fsm.tracer.Tracer;
+import com.bw.fsm.websocket.WebSocketEndpoint;
+import com.bw.fsm.websocket.WebSocketOptions;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
 /**
- * CLI tool to execute FSMs that can be monitored and controlled by trace clients.
+ * CLI tool to execute FSMs that can be monitored and controlled by trace clients and can exchange events with FSMs of
+ * other programs.
  */
 public final class Main {
 
@@ -33,15 +37,18 @@ public final class Main {
             FSM Trace Server - executes FSMs that can be monitored and controlled by trace clients.
 
             Usage:
-             -trace:port <n> [option...] [[<name>=]<scxml-file or rfsm-file> ...]
+             [option...] [[<name>=]<scxml-file or rfsm-file> ...]
 
             Without a file, the server waits for clients that upload and start FSMs, and runs until it is stopped.
-            With files, it starts them immediately and ends if all runs have ended.
+            In this case, -trace:port is needed. With files, it starts them immediately and ends if all runs have ended.
             With a name, e.g. bernd=light.scxml, the same file can be used several times.
 
             Options:
               -trace:port <n>         Port of the server on 127.0.0.1. 0 means any free port.
               -trace:token <text>     Clients have to log in with this token.
+              -ws:port <n>            Port on 127.0.0.1 to receive events from FSMs of other programs, they can
+                                      use the address ws://127.0.0.1:<n>/<name>. 0 means any free port.
+              -ws:token <text>        Other programs need the same token to exchange events.
               -trace <mode>           What is printed: methods, states, events, arguments, results or all.
               -includePaths <paths>   Folders to search for files.
               -error:limit <n>        Maximal number of 'error.execution' events a session can raise
@@ -55,18 +62,23 @@ public final class Main {
 
     public static void main(String[] args) throws InterruptedException {
         final Arguments arguments;
-        final TraceServerOptions options;
+        final @Nullable TraceServerOptions options;
+        final WebSocketOptions event_options;
         final FsmExecutor executor = new FsmExecutor(true);
         try {
             arguments = new Arguments(args, new Arguments.Option[]{PORT_OPTION, TOKEN_OPTION, HELP_OPTION,
+                    WebSocketOptions.PORT_ARGUMENT, WebSocketOptions.TOKEN_ARGUMENT,
                     Arguments.TRACE_ARGUMENT_OPTION, Arguments.INCLUDE_PATH_ARGUMENT_OPTION,
                     FsmExecutor.ERROR_LIMIT_ARGUMENT, new Arguments.Option("datamodel:ecma:strict")});
             if (arguments.options.containsKey(HELP_OPTION.name)) {
                 System.out.println(USAGE);
                 return;
             }
-            options = TraceServerOptions.local(parse_port(arguments.options.get(PORT_OPTION.name)),
-                    arguments.options.get(TOKEN_OPTION.name));
+            final String port = arguments.options.get(PORT_OPTION.name);
+            // Without a client, nobody could start an FSM.
+            options = port == null && !arguments.final_args.isEmpty() ? null
+                    : TraceServerOptions.local(parse_port(port), arguments.options.get(TOKEN_OPTION.name));
+            event_options = WebSocketOptions.from_arguments(arguments.options);
             executor.set_global_options_from_arguments(arguments.options);
         } catch (IllegalArgumentException | InternalError e) {
             // Missing values are reported by an InternalError.
@@ -85,7 +97,8 @@ public final class Main {
         final TraceHistory history = new TraceHistory(HISTORY_SIZE);
         // Has to be set before the sessions are started, otherwise they are not traced.
         Tracer.set_tracer_factory(RecordTracer.create_factory(history));
-        try (TraceServer ignored = new TraceServer(history, options, fsm_server)) {
+        try (TraceServer ignored = options == null ? null : new TraceServer(history, options, fsm_server)) {
+            WebSocketEndpoint.start(event_options, executor);
             if (arguments.final_args.isEmpty()) {
                 System.out.println("Waiting for clients that upload and start FSMs.");
                 new CountDownLatch(1).await();
@@ -97,13 +110,15 @@ public final class Main {
             }
             fsm_server.wait_for_all();
             System.out.println("All FSMs have ended.");
+            // Other programs shall get the last events.
+            executor.shutdown();
             // The clients shall get the last traces.
-            Thread.sleep(200);
+            if (options != null)
+                Thread.sleep(200);
         } catch (IOException | IllegalArgumentException | RequestException e) {
             System.err.println(e.getMessage());
             System.exit(1);
         }
-        executor.shutdown();
         System.exit(0);
     }
 
