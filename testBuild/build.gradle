@@ -14,8 +14,8 @@ apply from: rootProject.file('fsm-common.gradle')
 dependencies {
     compileOnly 'org.jetbrains:annotations:26.0.2'
 
-    implementation "org.graalvm.sdk:graal-sdk:${graalvmVersion}"
-    implementation "org.graalvm.js:js:${graalvmVersion}"
+    implementation "org.graalvm.polyglot:polyglot:${graalvmVersion}"
+    runtimeOnly "org.graalvm.polyglot:js-community:${graalvmVersion}"
 
     implementation "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
     implementation "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:${jacksonVersion}"

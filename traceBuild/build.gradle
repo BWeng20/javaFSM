@@ -13,8 +13,8 @@ apply from: rootProject.file('fsm-common.gradle')
 
 dependencies {
 
-    implementation "org.graalvm.sdk:graal-sdk:${graalvmVersion}"
-    implementation "org.graalvm.js:js:${graalvmVersion}"
+    implementation "org.graalvm.polyglot:polyglot:${graalvmVersion}"
+    runtimeOnly "org.graalvm.polyglot:js-community:${graalvmVersion}"
 
 
 

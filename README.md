@@ -149,7 +149,8 @@ To add new data-models, use function ``.
 
 + EMCAScript-Datamodel, use `datamodel="ecmascript"`. Available if feature _"ECMAScriptModel"_ is turned on.
   Scripts are executed in strict mode only if option `-datamodel:ecma:strict` is set. 
-  The used version of GraalJS doesn't run on all versions of Java, it is tested with Java 17.
+  It uses GraalJS 25.0, tested with Java 17, 18, 20, 21 and 24 to 27. Since Java 24, the JVM shows warnings about native access
+  and `sun.misc.Unsafe`. The first ones can be avoided with the JVM option `--enable-native-access=ALL-UNNAMED`.
 + The Null-Datamodel, use `datamodel="null"`
 + Internal Expression Engine Datamodel, use `datamodel="rfsm-expression"`. Available if switch _"rfsm_expression_model"_ is turned on.
 

@@ -13,8 +13,7 @@ apply from: rootProject.file('fsm-common.gradle')
 
 
 dependencies {
-    compileOnly "org.graalvm.sdk:graal-sdk:${graalvmVersion}"
-    compileOnly "org.graalvm.js:js:${graalvmVersion}"
+    compileOnly "org.graalvm.polyglot:polyglot:${graalvmVersion}"
 
 
     implementation "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"

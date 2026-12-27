@@ -5,8 +5,6 @@ import com.bw.fsm.datamodel.SourceCode;
 import com.bw.fsm.datamodel.ecma.ECMAScriptDatamodel;
 import com.bw.fsm.datamodel.expression_engine.RFsmExpressionDatamodel;
 import com.bw.fsm.datamodel.null_datamodel.NullDatamodel;
-import com.bw.fsm.tracer.DefaultTracer;
-import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.tracer.TraceMode;
 
 import java.io.IOException;
@@ -26,7 +24,7 @@ public class FsmTestTool {
     private static List<String> datamodels;
 
     /**
-     * True if this variant contains the ECMAScript datamodel and the current JVM can execute it.
+     * True if this variant contains the ECMAScript datamodel.
      */
     public static synchronized boolean is_ecma_available() {
         return get_datamodels().contains(ECMAScriptDatamodel.ECMA_SCRIPT_LC);
@@ -42,14 +40,8 @@ public class FsmTestTool {
             RFsmExpressionDatamodel.register();
             datamodels.add(RFsmExpressionDatamodel.RFSM_EXPRESSION_DATAMODEL_LC);
             if (StaticOptions.ecma) {
-                try {
-                    new ECMAScriptDatamodel(new GlobalData(new DefaultTracer())).clear();
-                    ECMAScriptDatamodel.register();
-                    datamodels.add(ECMAScriptDatamodel.ECMA_SCRIPT_LC);
-                } catch (Throwable t) {
-                    // The used version of GraalJS doesn't support all versions of Java.
-                    System.err.println("ECMAScript is not tested, this JVM is not supported: " + t);
-                }
+                ECMAScriptDatamodel.register();
+                datamodels.add(ECMAScriptDatamodel.ECMA_SCRIPT_LC);
             }
         }
         return datamodels;
