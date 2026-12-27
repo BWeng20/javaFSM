@@ -71,6 +71,7 @@ public class SessionStoreTest {
                  {'session':1,'type':'stateExited','state':'red'},
                  {'session':1,'type':'transitionTaken','source':'red','index':2,'targets':['green'],'events':['next']},
                  {'session':1,'type':'stateEntered','state':'green'},
+                 {'session':1,'type':'remoteEventSent','event':{'name':'e'},'target':'ws://h:1/bernd'},
                  {'session':99,'type':'stateEntered','state':'unknown'},
                  {'session':3,'type':'sessionStarted','name':'child','parent':1},
                  {'session':3,'type':'somethingNew'},
@@ -79,7 +80,8 @@ public class SessionStoreTest {
         assertEquals(List.copyOf(session.getActiveStates()), List.of("on", "green"));
         assertEquals(List.copyOf(session.getLastTransitions()), List.of("red[2]"));
         assertEquals(session.getTraces().stream().map(TraceEntry::text).toList(), List.of("Received next {\"x\":1}",
-                "Exited red", "Transition red \u2192 green", "Entered green"));
+                "Exited red", "Transition red \u2192 green", "Entered green",
+                "Sent to ws://h:1/bernd: e"));
         assertEquals(store.getSession(3).getPhase(), TraceSession.Phase.ENDED);
         assertEquals(calls, List.of("added #3 child", "changed [#1 main, #3 child]"));
     }

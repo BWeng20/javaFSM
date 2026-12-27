@@ -156,6 +156,45 @@ class FsmServerTest {
     }
 
     @Test
+    void same_package_can_run_with_different_names() throws RequestException {
+        upload("p", Map.of("main.scxml", waiting("one")));
+        final RunInfo bernd = server.start("bernd", "p", null, List.of());
+        final RunInfo anna = server.start("anna", "p", null, List.of());
+        assertEquals("bernd", bernd.name());
+        assertNull(server.start("p", null, List.of()).name());
+        // Also the default names are considered.
+        for (String name : List.of("bernd", "p", "", "a b", "a/b"))
+            assertThrows(RequestException.class, () -> server.start(name, "p", null, List.of()), name);
+
+        // A restart keeps the name.
+        assertEquals("bernd", server.restart(bernd.run(), null, List.of()).name());
+        assertThrows(RequestException.class, () -> server.start("bernd", "p", null, List.of()));
+        // The name of a stopped run can be used again.
+        server.stop(anna.run());
+        assertEquals("anna", server.start("anna", "p", null, List.of()).name());
+    }
+
+    @Test
+    void names_are_split_from_files() {
+        for (String[] c : new String[][]{
+                {"bernd=light.scxml", "bernd", "light.scxml"},
+                {"Gr\u00f6\u00dfe_1.b-c=a=b.scxml", "Gr\u00f6\u00dfe_1.b-c", "a=b.scxml"},
+                {"light.scxml", null, "light.scxml"},
+                {"=light.scxml", null, "=light.scxml"},
+                {"bernd=", null, "bernd="},
+                {"C:\\a=b.scxml", null, "C:\\a=b.scxml"},
+                {"sub/a=b.scxml", null, "sub/a=b.scxml"},
+                {"http://h/x.scxml?a=b", null, "http://h/x.scxml?a=b"}}) {
+            final Map.Entry<String, String> result = FsmServer.split_name(c[0]);
+            assertEquals(c[1], result.getKey());
+            assertEquals(c[2], result.getValue());
+        }
+        for (String[] c : new String[][]{{"a/b\\light.v2.rfsm", "light.v2"},
+                {"https://host/x/light.scxml?a=b.c", "light"}, {"light", "light"}, {".scxml", ".scxml"}})
+            assertEquals(c[1], FsmServer.get_name_of_file(c[0]));
+    }
+
+    @Test
     void endless_loop_can_be_stopped() throws RequestException {
         upload("p", Map.of("main.scxml", invoke("child.scxml"), "child.scxml",
                 scxml("<state id='a'><onentry><script>report('loop')</script></onentry><transition target='b'/></state>"

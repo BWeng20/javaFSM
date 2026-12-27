@@ -106,7 +106,7 @@ local clients. The clients can also control the sessions, upload FSMs, start, st
 It uses the same [Trace Protocol](https://github.com/BWeng20/ruFSM/blob/main/doc/TraceProtocol.md) as rFSM, so clients work with both.
 
 ```
-gradlew :javaFSM-traceServer:run --args="-trace:port 4711 [<scxml-file> ...]"
+gradlew :javaFSM-traceServer:run --args="-trace:port 4711 [[<name>=]<scxml-file> ...]"
 ```
 
 Without a file, the tool waits for clients that upload and start FSMs, and runs until it is stopped. With files, it starts 

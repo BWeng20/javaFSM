@@ -261,7 +261,8 @@ public final class TraceConnection implements AutoCloseable {
                 yield response;
             }
             case "start" -> add_run(create_message("run"),
-                    server.start(get_text(request, "package"), get_version(request), get_parameters(request)));
+                    server.start(request.hasNonNull("name") ? get_text(request, "name") : null,
+                            get_text(request, "package"), get_version(request), get_parameters(request)));
             case "restart" -> add_run(create_message("run"),
                     server.restart(get_int(request, "run"), get_version(request), get_parameters(request)));
             case "stop" -> {
@@ -273,7 +274,10 @@ public final class TraceConnection implements AutoCloseable {
     }
 
     private static ObjectNode add_run(ObjectNode node, RunInfo info) {
-        return node.put("run", info.run()).put("package", info.package_name()).put("version", info.version())
+        node.put("run", info.run());
+        if (info.name() != null)
+            node.put("name", info.name());
+        return node.put("package", info.package_name()).put("version", info.version())
                 .put("session", info.session()).put("phase", info.phase().name());
     }
 

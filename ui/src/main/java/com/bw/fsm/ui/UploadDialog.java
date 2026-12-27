@@ -37,7 +37,7 @@ class UploadDialog extends JDialog {
         public String toString() {
             return switch (action) {
                 case RESTART -> "Restart run " + run;
-                case START -> "Start it with the start data";
+                case START -> "Start it with the entered name and data";
                 case NOTHING -> "Only upload";
             };
         }
@@ -128,11 +128,8 @@ class UploadDialog extends JDialog {
 
     private void updateChoices() {
         Choice selected = (Choice) choices.getSelectedItem();
-        FsmRun run = server.getActiveRun(getPackageName());
         DefaultComboBoxModel<Choice> model = new DefaultComboBoxModel<>();
-        if (run != null) {
-            model.addElement(new Choice(Action.RESTART, run));
-        }
+        server.getActiveRuns(getPackageName()).forEach(run -> model.addElement(new Choice(Action.RESTART, run)));
         model.addElement(new Choice(Action.START, null));
         model.addElement(new Choice(Action.NOTHING, null));
         if (selected != null && selected.action() == Action.NOTHING) {

@@ -33,10 +33,11 @@ public final class Main {
             FSM Trace Server - executes FSMs that can be monitored and controlled by trace clients.
 
             Usage:
-             -trace:port <n> [option...] [<scxml-file> or <rfsm-file> ...]
+             -trace:port <n> [option...] [[<name>=]<scxml-file or rfsm-file> ...]
 
             Without a file, the server waits for clients that upload and start FSMs, and runs until it is stopped.
             With files, it starts them immediately and ends if all runs have ended.
+            With a name, e.g. bernd=light.scxml, the same file can be used several times.
 
             Options:
               -trace:port <n>         Port of the server on 127.0.0.1. 0 means any free port.
@@ -89,9 +90,10 @@ public final class Main {
                 System.out.println("Waiting for clients that upload and start FSMs.");
                 new CountDownLatch(1).await();
             }
-            for (String file : arguments.final_args) {
-                fsm_server.add_document(file);
-                fsm_server.start(file, null, List.of());
+            for (String argument : arguments.final_args) {
+                final var file = FsmServer.split_name(argument);
+                fsm_server.add_document(file.getValue());
+                fsm_server.start(file.getKey(), file.getValue(), null, List.of());
             }
             fsm_server.wait_for_all();
             System.out.println("All FSMs have ended.");

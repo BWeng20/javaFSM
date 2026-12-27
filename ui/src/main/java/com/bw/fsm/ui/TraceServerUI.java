@@ -240,8 +240,8 @@ public class TraceServerUI extends JPanel {
         }
 
         @Override
-        public void startPackage(String packageName, String data) {
-            getProtocol().startPackage(packageName, data);
+        public void startPackage(String name, String packageName, String data) {
+            getProtocol().startPackage(name, packageName, data);
         }
 
         @Override
@@ -255,8 +255,8 @@ public class TraceServerUI extends JPanel {
         }
 
         @Override
-        public FsmRun getActiveRun(String packageName) {
-            return store.getActiveRun(packageName);
+        public List<FsmRun> getActiveRuns(String packageName) {
+            return store.getActiveRuns(packageName);
         }
 
         @Override

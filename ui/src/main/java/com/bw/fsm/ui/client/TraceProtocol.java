@@ -153,19 +153,23 @@ public final class TraceProtocol {
     /**
      * Starts the newest version of a package.
      *
+     * @param name Name of the run, so the same package can be used several times. Can be empty.
      * @param data JSON object with initial values for the data of the FSM or an empty text for none.
      * @throws IllegalArgumentException If the data is no valid JSON object.
      */
-    public void startPackage(String packageName, String data) {
+    public void startPackage(String name, String packageName, String data) {
         JsonNode values = data.isBlank() ? null : parseData(data);
         if (values != null && !values.isObject()) {
             throw new IllegalArgumentException("The start data has to be a JSON object, e.g. {\"x\": 1}");
         }
-        startPackage(packageName, values);
+        startPackage(name.isBlank() ? null : name.trim(), packageName, values);
     }
 
-    private void startPackage(String packageName, JsonNode data) {
+    private void startPackage(String name, String packageName, JsonNode data) {
         ObjectNode request = createRequest("start");
+        if (name != null) {
+            request.put("name", name);
+        }
         request.put("package", packageName);
         sendStart(request, data);
     }
@@ -200,7 +204,7 @@ public final class TraceProtocol {
             request.put("run", run.id());
             sendStart(request, data);
         } else if (run.isKnown()) {
-            startPackage(run.packageName(), data);
+            startPackage(run.name(), run.packageName(), data);
         } else {
             throw new IllegalStateException("The package of this run is not known");
         }

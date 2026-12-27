@@ -107,14 +107,15 @@ public final class SessionStore {
     }
 
     /**
-     * Adds package and version of runs.
+     * Adds name, package and version of runs.
      *
      * @param nodes The runs as described by the trace protocol.
      */
     public void addRuns(Iterable<JsonNode> nodes) {
         for (JsonNode node : nodes) {
             int id = node.path("run").asInt();
-            runs.put(id, new FsmRun(id, node.path("package").asText(), node.path("version").asInt()));
+            runs.put(id, new FsmRun(id, node.path("name").textValue(), node.path("package").asText(),
+                    node.path("version").asInt()));
         }
         List<TraceSession> changed = new ArrayList<>();
         for (TraceSession session : sessions.values()) {
@@ -137,11 +138,11 @@ public final class SessionStore {
     }
 
     /**
-     * Gets the newest active run of a package or null.
+     * Gets the active runs of a package, the newest one first.
      */
-    public FsmRun getActiveRun(String packageName) {
+    public List<FsmRun> getActiveRuns(String packageName) {
         return runs.values().stream().filter(run -> packageName.equals(run.packageName()) && isActive(run))
-                .max(Comparator.comparingInt(FsmRun::id)).orElse(null);
+                .sorted(Comparator.comparingInt(FsmRun::id).reversed()).toList();
     }
 
     /**
@@ -215,6 +216,7 @@ public final class SessionStore {
             case "internalEventSent" -> "Raised " + toText(event);
             case "internalEventReceived" -> "Received internal " + toText(event);
             case "externalEventSent" -> "Sent to #" + node.path("to").asInt() + ": " + toText(event);
+            case "remoteEventSent" -> "Sent to " + node.path("target").asText() + ": " + toText(event);
             case "externalEventReceived" -> "Received " + toText(event);
             default -> type;
         };

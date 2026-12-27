@@ -33,18 +33,19 @@ class ServerPanel extends JPanel {
         void upload(String packageName, PackageFiles files, Consumer<List<String>> resultListener);
 
         /**
+         * @param name Name of the run, can be empty.
          * @param data JSON object, can be empty.
          */
-        void startPackage(String packageName, String data);
+        void startPackage(String name, String packageName, String data);
 
         void stopRun(FsmRun run);
 
         void restartRun(FsmRun run);
 
         /**
-         * Gets the newest active run of a package or null.
+         * Gets the active runs of a package, the newest one first.
          */
-        FsmRun getActiveRun(String packageName);
+        List<FsmRun> getActiveRuns(String packageName);
 
         /**
          * Requests the packages, as other clients can add some.
@@ -59,6 +60,7 @@ class ServerPanel extends JPanel {
 
     private final transient Listener listener;
     private final JComboBox<PackageInfo> packages = new JComboBox<>();
+    private final JTextField runName = new JTextField(8);
     private final JTextField data = new JTextField(14);
     private final JButton start = new JButton("Start");
     private final JLabel runLabel = new JLabel();
@@ -70,31 +72,39 @@ class ServerPanel extends JPanel {
     private File lastFile;
 
     ServerPanel(Listener listener) {
-        super(new FlowLayout(FlowLayout.LEADING, 5, 5));
+        super(new GridLayout(0, 1));
         this.listener = listener;
 
         JButton upload = new JButton("Upload...");
         upload.setToolTipText("Uploads an SCXML file with all files it needs");
         packages.setPrototypeDisplayValue(new PackageInfo("some long package name", 10));
         packages.setToolTipText("The FSMs that can be started, with their newest version");
+        runName.setToolTipText("Name of the run in addresses, e.g. to start the same FSM several times. Can be empty");
         data.setToolTipText("Initial values for the data of the FSM as JSON, e.g. {\"x\": 1}. Can be empty");
-        restart.setToolTipText("Replaces this run by the newest version, with the same start data");
+        restart.setToolTipText("Replaces this run by the newest version, with the same name and start data");
         stop.setToolTipText("Cancels all sessions of this run");
         JLabel packageLabel = new JLabel("Package");
         packageLabel.setLabelFor(packages);
+        JLabel nameLabel = new JLabel("Name");
+        nameLabel.setLabelFor(runName);
         JLabel dataLabel = new JLabel("Start data (JSON)");
         dataLabel.setLabelFor(data);
 
-        add(upload);
-        add(packageLabel);
-        add(packages);
-        add(dataLabel);
-        add(data);
-        add(start);
-        add(Box.createHorizontalStrut(15));
-        add(runLabel);
-        add(restart);
-        add(stop);
+        JPanel startControls = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 5));
+        startControls.add(upload);
+        startControls.add(packageLabel);
+        startControls.add(packages);
+        startControls.add(nameLabel);
+        startControls.add(runName);
+        startControls.add(dataLabel);
+        startControls.add(data);
+        startControls.add(start);
+        JPanel runControls = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 0));
+        runControls.add(restart);
+        runControls.add(stop);
+        runControls.add(runLabel);
+        add(startControls);
+        add(runControls);
 
         packages.addPopupMenuListener(new PopupMenuListener() {
             @Override
@@ -114,6 +124,7 @@ class ServerPanel extends JPanel {
         });
         upload.addActionListener(e -> chooseFile());
         start.addActionListener(e -> startPackage());
+        runName.addActionListener(e -> startPackage());
         data.addActionListener(e -> startPackage());
         restart.addActionListener(e -> execute(() -> listener.restartRun(run)));
         stop.addActionListener(e -> execute(() -> listener.stopRun(run)));
@@ -167,7 +178,7 @@ class ServerPanel extends JPanel {
 
     private void startPackage() {
         if (packages.getSelectedItem() instanceof PackageInfo info) {
-            execute(() -> listener.startPackage(info.name(), data.getText()));
+            execute(() -> listener.startPackage(runName.getText(), info.name(), data.getText()));
         }
     }
 
@@ -213,7 +224,7 @@ class ServerPanel extends JPanel {
             execute(() -> {
                 switch (action) {
                     case RESTART -> listener.restartRun(replacedRun);
-                    case START -> listener.startPackage(uploadedName, data.getText());
+                    case START -> listener.startPackage(runName.getText(), uploadedName, data.getText());
                     case NOTHING -> {
                         // Can be started later.
                     }

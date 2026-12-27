@@ -5,7 +5,9 @@ import com.bw.fsm.tracer.TraceMode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.File;
 import java.io.IOException;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -13,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 
 /**
  * Keeps FSM packages in memory and starts them as often as needed.<br>
@@ -35,6 +38,8 @@ public final class FsmServer {
 
     private static final AtomicInteger RUN_ID_COUNTER = new AtomicInteger(1);
 
+    private static final Pattern NAME_PATTERN = Pattern.compile("[\\p{L}\\p{N}_.-]+");
+
     public enum RunPhase {
         running,
         /**
@@ -52,14 +57,19 @@ public final class FsmServer {
 
     /**
      * @param run            Number of the run.
+     * @param name           The name if one was specified, see {@link #start(String, String, Integer, List)}.
      * @param package_name   Name of the package
      * @param version        Version of the package
      * @param session        The session that was started, all others are invoked by it.
      */
-    public record RunInfo(int run, String package_name, int version, int session, RunPhase phase) {
+    public record RunInfo(int run, @Nullable String name, String package_name, int version, int session, RunPhase phase) {
     }
 
-    private record RunEntry(Run run, String package_name, int version, int session) {
+    /**
+     * @param default_name Used if there is no name.
+     */
+    private record RunEntry(Run run, @Nullable String name, String default_name, String package_name, int version,
+                            int session) {
     }
 
     /**
@@ -71,7 +81,7 @@ public final class FsmServer {
     /**
      * A package that was read and can be started.
      */
-    private record Prepared(String package_name, int version, Fsm fsm) {
+    private record Prepared(String package_name, int version, String default_name, Fsm fsm) {
     }
 
     private final FsmExecutor executor;
@@ -178,7 +188,7 @@ public final class FsmServer {
     private RunInfo get_info(RunEntry entry) {
         final RunPhase phase = !executor.is_active(entry.run) ? RunPhase.ended
                 : entry.run.stopped ? RunPhase.stopping : RunPhase.running;
-        return new RunInfo(entry.run.id, entry.package_name, entry.version, entry.session, phase);
+        return new RunInfo(entry.run.id, entry.name, entry.package_name, entry.version, entry.session, phase);
     }
 
     /**
@@ -188,7 +198,50 @@ public final class FsmServer {
      * @param data    Initial values for the top-level data of the FSM.
      */
     public RunInfo start(String package_name, @Nullable Integer version, List<ParamPair> data) throws RequestException {
-        return launch(prepare(package_name, version), data);
+        return start(null, package_name, version, data);
+    }
+
+    /**
+     * Starts a package with a name, so the same package can be used several times.
+     *
+     * @param name    Must not be used by another active run. If null, the name of the package or of the file is used,
+     *                this one needs not to be unique.
+     * @param version The newest one is used if null.
+     * @param data    Initial values for the top-level data of the FSM.
+     */
+    public RunInfo start(@Nullable String name, String package_name, @Nullable Integer version, List<ParamPair> data)
+            throws RequestException {
+        if (name != null && !is_legal_name(name))
+            throw new RequestException(String.format(
+                    "Illegal name '%s', only letters, digits, '_', '-' and '.' are possible", name));
+        return launch(prepare(package_name, version), name, data);
+    }
+
+    private static boolean is_legal_name(String name) {
+        return NAME_PATTERN.matcher(name).matches();
+    }
+
+    /**
+     * Splits an argument like "bernd=light.scxml" into the name of the run and the file.
+     *
+     * @return The name and the file. The name is null if there is none, also if there is a file with exactly this name.
+     */
+    public static Map.Entry<@Nullable String, String> split_name(String argument) {
+        final int end = argument.indexOf('=');
+        if (end > 0 && end < argument.length() - 1 && is_legal_name(argument.substring(0, end))
+                && !new File(argument).exists())
+            return new AbstractMap.SimpleImmutableEntry<>(argument.substring(0, end), argument.substring(end + 1));
+        return new AbstractMap.SimpleImmutableEntry<>(null, argument);
+    }
+
+    /**
+     * Gets the file name without the extension.
+     */
+    static String get_name_of_file(String uri) {
+        final String path = uri.split("[?#]", 2)[0];
+        final String file = path.substring(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
+        final int end = file.lastIndexOf('.');
+        return end > 0 ? file.substring(0, end) : file;
     }
 
     private Prepared prepare(String name, @Nullable Integer version) throws RequestException {
@@ -211,27 +264,30 @@ public final class FsmServer {
                 fsm = executor.create_reader().parse_from_source_file(SourceFile.main_of(source.content));
                 fsm.file = source.content.get_main();
             }
-            return new Prepared(name, used_version, fsm);
+            return new Prepared(name, used_version, source.content == null ? get_name_of_file(name) : name, fsm);
         } catch (IOException | RuntimeException e) {
             throw new RequestException(String.format("Can't read '%s': %s", name, get_message(e)));
         }
     }
 
-    private RunInfo launch(Prepared prepared, List<ParamPair> data) {
+    private synchronized RunInfo launch(Prepared prepared, @Nullable String name, List<ParamPair> data)
+            throws RequestException {
+        if (name != null && runs.values().stream().anyMatch(e -> !e.run.stopped
+                && name.equals(e.name == null ? e.default_name : e.name) && executor.is_active(e.run)))
+            throw new RequestException(String.format("The name '%s' is already used", name));
         final Run run = new Run(RUN_ID_COUNTER.getAndIncrement());
         final ScxmlSession session = prepared.fsm.start_fsm_with_data(
                 actions, new FsmExecutor(executor, run), data, trace);
-        final RunEntry entry = new RunEntry(run, prepared.package_name, prepared.version, session.session_id);
-        synchronized (this) {
-            runs.put(run.id, entry);
-            if (runs.size() > MAX_ENDED_RUNS) {
-                final List<Integer> ended = runs.values().stream()
-                        .filter(e -> !executor.is_active(e.run)).map(e -> e.run.id).toList();
-                for (int i = 0; i < ended.size() - MAX_ENDED_RUNS; ++i)
-                    runs.remove(ended.get(i));
-            }
-            return get_info(entry);
+        final RunEntry entry = new RunEntry(run, name, prepared.default_name, prepared.package_name,
+                prepared.version, session.session_id);
+        runs.put(run.id, entry);
+        if (runs.size() > MAX_ENDED_RUNS) {
+            final List<Integer> ended = runs.values().stream()
+                    .filter(e -> !executor.is_active(e.run)).map(e -> e.run.id).toList();
+            for (int i = 0; i < ended.size() - MAX_ENDED_RUNS; ++i)
+                runs.remove(ended.get(i));
         }
+        return get_info(entry);
     }
 
     private synchronized RunEntry get_entry(int run) throws RequestException {
@@ -250,7 +306,7 @@ public final class FsmServer {
     }
 
     /**
-     * Stops a run and starts another version of the same package with fresh data.<br>
+     * Stops a run and starts another version of the same package with the same name and fresh data.<br>
      * Waits until the old run is ended. If the new version can't be started, the old run continues.
      *
      * @param version The newest one is used if null.
@@ -266,7 +322,7 @@ public final class FsmServer {
             if (!executor.wait_for_end(entry.run, STOP_TIMEOUT_MS))
                 throw new RequestException(String.format(
                         "Run %d doesn't end, so nothing was started. Possibly a script is still executed", run));
-            return launch(prepared, data);
+            return launch(prepared, entry.name, data);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RequestException("The restart was interrupted");

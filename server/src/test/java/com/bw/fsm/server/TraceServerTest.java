@@ -509,13 +509,15 @@ public class TraceServerTest {
             assertEquals(rejected.get("type").textValue(), "error");
             assertEquals(rejected.get("message").textValue(), "Package 'p' was rejected");
             assertEquals(rejected.get("errors").size(), 1, rejected.toString());
-            final String start = "{'id': 2, 'request': 'start', 'package': 'p', 'data': {'n': 5}}";
+            final String start = "{'id': 2, 'request': 'start', 'name': 'bernd', 'package': 'p', 'data': {'n': 5}}";
             assertEquals(client.request(start).get("message").textValue(), "Unknown package 'p'");
 
             assert_json(client.request(upload("p", "main.scxml", document(main.formatted("one")), "sub/child.scxml", child)),
                     json("{'id': 1, 'type': 'uploaded', 'package': 'p', 'version': 1}"));
             first = client.request(start);
             assertEquals(first.get("type").textValue(), "run", first.toString());
+            assertEquals(first.get("name").textValue(), "bernd");
+            assertEquals(client.request(start).get("message").textValue(), "The name 'bernd' is already used");
             assertEquals(first.get("version").intValue(), 1);
             assertEquals(first.get("phase").textValue(), "running");
             final List<JsonNode> sessions = wait_for_states(client, first, "[[one], [child]]");
@@ -531,6 +533,7 @@ public class TraceServerTest {
             final String restart = "{'request': 'restart', 'run': " + first.get("run") + "}";
             second = client.request(restart);
             assertEquals(second.get("type").textValue(), "run", second.toString());
+            assertEquals(second.get("name").textValue(), "bernd");
             assertEquals(second.get("version").intValue(), 2);
             wait_for_states(client, second, "[[two], [child]]");
             wait_for_states(client, first, "[[], []]");
