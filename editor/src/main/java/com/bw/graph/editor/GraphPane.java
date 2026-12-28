@@ -13,6 +13,7 @@ import com.bw.graph.visual.VisualFlags;
 
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import java.awt.Dimension;
@@ -301,6 +302,22 @@ public class GraphPane extends JComponent {
         addMouseListener(_mouseHandler);
         addMouseMotionListener(_mouseMotionHandler);
         addMouseWheelListener(_mouseWheelHandler);
+    }
+
+    /**
+     * As this component handles the mouse wheel to zoom, Swing doesn't send any wheel event to the scroll pane.
+     * So all events that don't zoom have to be forwarded.
+     */
+    @Override
+    protected void processMouseWheelEvent(MouseWheelEvent e) {
+        boolean isZoom = _configuration._zoomByMetaMouseWheelEnabled
+                && (e.getModifiersEx() & (InputEvent.CTRL_DOWN_MASK | InputEvent.META_DOWN_MASK)) != 0;
+        JScrollPane scrollPane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+        if (isZoom || scrollPane == null) {
+            super.processMouseWheelEvent(e);
+        } else {
+            scrollPane.dispatchEvent(SwingUtilities.convertMouseEvent(this, e, scrollPane));
+        }
     }
 
     /**

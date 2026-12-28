@@ -18,9 +18,11 @@ import org.testng.annotations.Test;
 
 import java.awt.Component;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
@@ -28,7 +30,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JComponent;
+import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 
 /**
  * Edits the diagram by events, works without a window.
@@ -108,6 +112,27 @@ public class FsmGraphPanelTest {
         send(MouseEvent.MOUSE_DRAGGED, toX, toY, 0);
         send(MouseEvent.MOUSE_RELEASED, toX, toY, 1);
         paint();
+    }
+
+    private void sendWheel(int modifiers) {
+        pane.dispatchEvent(new MouseWheelEvent(pane, MouseEvent.MOUSE_WHEEL, 0, modifiers, 10, 10, 0, false,
+                MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, 1));
+    }
+
+    @Test
+    public void wheelScrollsOrZooms() {
+        JScrollPane scrollPane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, pane);
+        scrollPane.setSize(80, 80);
+        scrollPane.doLayout();
+        scrollPane.getViewport().doLayout();
+        sendWheel(0);
+        Point position = scrollPane.getViewport().getViewPosition();
+        assertEquals(position, new Point(0, 60));
+        assertEquals(pane.getGraphConfiguration()._scale, 1f);
+
+        sendWheel(InputEvent.CTRL_DOWN_MASK);
+        assertTrue(pane.getGraphConfiguration()._scale < 1);
+        assertEquals(scrollPane.getViewport().getViewPosition(), position);
     }
 
     @Test

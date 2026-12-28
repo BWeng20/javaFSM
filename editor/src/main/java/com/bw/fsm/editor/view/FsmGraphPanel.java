@@ -78,7 +78,10 @@ public class FsmGraphPanel extends JPanel {
     public FsmGraphPanel(Listener listener) {
         super(new BorderLayout());
         this.listener = listener;
-        add(new JScrollPane(pane), BorderLayout.CENTER);
+        JScrollPane scrollPane = new JScrollPane(pane);
+        scrollPane.getVerticalScrollBar().setUnitIncrement(20);
+        scrollPane.getHorizontalScrollBar().setUnitIncrement(20);
+        add(scrollPane, BorderLayout.CENTER);
         add(breadcrumbs, BorderLayout.SOUTH);
 
         pane.setOpaque(true);
