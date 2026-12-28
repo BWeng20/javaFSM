@@ -14,9 +14,15 @@ public interface StaticOptions {
      * Enables {@link com.bw.fsm.tracer.Tracer}
      */
     boolean trace = ${Config.Trace.On};
+    /**
+     * Method calls of the FSM runtime, only to debug the runtime itself.
+     */
     boolean trace_method = ${Config.Trace.On} && ${Config.Trace.Method};
     boolean trace_event = ${Config.Trace.On} && ${Config.Trace.Event};
     boolean trace_state = ${Config.Trace.On} && ${Config.Trace.State};
+    /**
+     * Prints all executed ECMAScript code, independent of the trace mode.
+     */
     boolean trace_script = ${Config.Trace.On} && ${Config.Trace.Script};
 
     /**

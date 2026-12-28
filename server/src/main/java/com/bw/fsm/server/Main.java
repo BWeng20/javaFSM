@@ -51,7 +51,7 @@ public final class Main {
               -ws:port <path>         Uses a domain socket for programs on the same computer instead, with the
                                       address ws+unix://<path>:/<name>.
               -ws:token <text>        Other programs need the same token to exchange events.
-              -trace <mode>           What is printed: methods, states, events, arguments, results or all.
+              -trace <mode>           What is printed: states, events or all. Default is states.
               -includePaths <paths>   Folders to search for files.
               -error:limit <n>        Maximal number of 'error.execution' events a session can raise
                                       without waiting for an event. Default 10, 0 for no limit.

@@ -40,10 +40,11 @@ ext.'StaticOptionsConfig' =
                 'Trace' :
                         [
                                 'On' : true,
-                                'Method': true,
+                                // Only to debug the FSM runtime itself, use "testBuild" for this.
+                                'Method': false,
                                 'Event': true,
                                 'State': true,
-                                'Script': true
+                                'Script': false
                         ],
                 'Datamodels':
                         [

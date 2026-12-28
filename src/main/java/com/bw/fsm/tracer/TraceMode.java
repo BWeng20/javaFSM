@@ -8,6 +8,10 @@ import java.util.Locale;
  * Trace mode for FSM Tracer.
  */
 public enum TraceMode {
+    /**
+     * Method calls of the FSM runtime, only to debug the runtime itself.
+     * Needs {@link com.bw.fsm.StaticOptions#trace_method}.
+     */
     METHODS,
     STATES,
     EVENTS,

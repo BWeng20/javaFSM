@@ -38,15 +38,16 @@ and [Minimal-Build](minimalBuild/build.gradle).
 
 You can add new variants easily.
 
-| Switch (StaticOptions) | Description                                                         | Runtime dependency<br/>if switched on |
-|------------------------|---------------------------------------------------------------------|---------------------------------------|
-| debug                  | Adds debug output to FSM execution                                  |                                       |
-| debug_reader           | Adds debug output to the SCXML reader (a lot)                       |                                       |
-| trace                  | Enables tracing of the FSM algorithm                                |                                       |
-| trace_method           | Enables tracing of methods calls in the FSM (if "trace" is enabled) |                                       |
-| trace_event            | Enables tracing of events in the FSM (if "trace" is enabled)        |                                       |
-| trace_state            | Enables tracing of state changes in the FSM (if "trace" is enabled) |                                       |
-| ecma                   | Enabled ECMA Datamodel                                              | graalvm.js                            |
+| Switch (StaticOptions) | Description                                                                           | Runtime dependency<br/>if switched on |
+|------------------------|---------------------------------------------------------------------------------------|---------------------------------------|
+| debug                  | Adds debug output to FSM execution, only to debug the runtime itself                  |                                       |
+| debug_reader           | Adds debug output to the SCXML reader (a lot)                                         |                                       |
+| trace                  | Enables tracing of the FSM algorithm                                                  |                                       |
+| trace_method           | Only to debug the FSM runtime itself: traces its method calls (if "trace" is enabled) |                                       |
+| trace_event            | Enables tracing of events in the FSM (if "trace" is enabled)                          |                                       |
+| trace_state            | Enables tracing of state changes in the FSM (if "trace" is enabled)                   |                                       |
+| trace_script           | Prints all executed ECMAScript code (if "trace" is enabled)                           |                                       |
+| ecma                   | Enabled ECMA Datamodel                                                                | graalvm.js                            |
 
 
 ## Distributed variants
@@ -58,8 +59,8 @@ Build them via their gradle tasks - the tasks also support creating distribution
 | Variant name          | Description                                                                                              |
 |-----------------------|----------------------------------------------------------------------------------------------------------|
 | javaFSM-minimal       | A minimal build without ECMA support and without traceing.                                               |
-| javaFSM-trace         | A build with full tracing enabled.                                                                       |
-| javaFSM-test          | A build to execute the W3C Test suit.                                                                    |
+| javaFSM-trace         | A build with traces of sessions, states, transitions and events.                                         |
+| javaFSM-test          | A build to execute the W3C Test suit and to debug the runtime itself, with all debug output and traces.  |
 | javaFSM-webSocket     | Exchanges events with FSMs of other programs, see [Events of other Programs](#events-of-other-programs). |
 | javaFSM-traceServer   | A tool to execute FSMs that can be monitored and controlled, see [Trace Server](#trace-server).          |
 | javaFSM-traceServerUI | A UI to monitor and control running FSMs, see [Trace UI](#trace-ui).                                     |
@@ -96,7 +97,7 @@ The Tracer package can be used to monitor the FSM.<br/>
 The default-tracer simply prints the traced actions.
 
 The Tracer has different flags to control what is traced, see Enum [TraceMode](src/main/java/com/bw/fsm/tracer/TraceMode.java) for details.<br>
-Remind, that these runtime flags only work, if these features are statically enabled (see above).
+Remind, that these runtime flags only work, if these features are statically enabled (see above). For details see [SW Design](SW_Design.md#traces).
 
 Each session has its own tracer. Use `Tracer.set_tracer_factory` to create your own ones.
 
@@ -106,21 +107,25 @@ The subproject `javaFSM-traceServer` contains a WebSocket server that sends the 
 local clients. The clients can also control the sessions, upload FSMs, start, stop and restart them.
 It uses the same [Trace Protocol](https://github.com/BWeng20/ruFSM/blob/main/doc/TraceProtocol.md) as rFSM, so clients work with both.
 
+**The server is only started if the option `-trace:port <number>` is given:**
+
 ```
-gradlew :javaFSM-traceServer:run --args="-trace:port 4711 [[<name>=]<scxml-file> ...]"
+gradlew :javaFSM-traceServer:run --args="-trace:port 4711 light.scxml"
 ```
 
-With files, `-trace:port` can be omitted if no client is needed.
+Now a client, e.g. the [Trace UI](#trace-ui), can connect to `127.0.0.1:4711`. The option `-trace` is not needed, it only selects what is printed.
 
-Without a file, the tool waits for clients that upload and start FSMs, and runs until it is stopped. With files, it starts 
-them immediately and ends if all runs have ended. `gradlew :javaFSM-traceServer:installDist` creates a version with a start 
-script in `server/build/install`. Option `-help` lists all options.
+Without a file, the tool waits for clients that upload and start FSMs, and runs until it is stopped. With files 
+(`[<name>=]<scxml-file> ...`), it starts them immediately and ends if all runs have ended. In this case, `-trace:port` can be omitted 
+if no client is needed. `gradlew :javaFSM-traceServer:installDist` creates a version with a start script in `server/build/install`. 
+Option `-help` lists all options. If started by Gradle, relative file names refer to the folder `server`.
 
 The tool can only be reached from the same computer. With `-trace:token <text>`, clients have to log in.
 Remind, that clients can execute any code by uploaded FSMs. These have the same rights as all others, so they can also start FSMs 
 from files and from the web.
 
-To use the server in your own program, set the tracer factory before the first session is started:
+To use the server in your own program, add `javaFSM-traceServer`, which uses the variant `javaFSM-trace`. The variant `javaFSM-minimal` 
+has no traces and can't be used. Set the tracer factory before the first session is started:
 
 ```java
 TraceHistory history = new TraceHistory(10_000);
@@ -141,7 +146,7 @@ by step, evaluate expressions and cancel them. FSMs can be uploaded with all fil
 restarted. It is not designed for production, but you can use it as base for own extensions.
 
 It connects to a trace server via WebSocket, either the [one of this project](#trace-server) or the one of 
-[rFSM](https://github.com/BWeng20/ruFSM). Start the server and then the UI: 
+[rFSM](https://github.com/BWeng20/ruFSM). Start the server with `-trace:port 4711` and then the UI: 
 
 ```
 gradlew :javaFSM-traceServerUI:run --args="127.0.0.1:4711"
