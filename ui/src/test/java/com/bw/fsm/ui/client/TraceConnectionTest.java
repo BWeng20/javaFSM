@@ -38,7 +38,7 @@ public class TraceConnectionTest {
         try {
             CompletableFuture<String> reason = new CompletableFuture<>();
             executor.execute(() -> new TraceConnection(URI.create("ws://127.0.0.1:" + port), executor,
-                    new TraceConnection.Listener() {
+                    new Connection.Listener() {
                         @Override
                         public void messageReceived(String message) {
                             reason.completeExceptionally(new AssertionError(message));

@@ -1,5 +1,7 @@
 package com.bw.fsm.ui;
 
+import com.bw.fsm.ui.client.BrowserConnection;
+import com.bw.fsm.ui.client.Connection;
 import com.bw.fsm.ui.client.PackageFiles;
 import com.bw.fsm.ui.client.PackageInfo;
 import com.bw.fsm.ui.client.TraceConnection;
@@ -30,11 +32,16 @@ import java.util.function.Consumer;
 public class TraceServerUI extends JPanel {
 
     private static final String DEFAULT_ADDRESS = "127.0.0.1:4711";
+    /**
+     * Web pages connect to this port.
+     */
+    private static final int BROWSER_PORT = 4712;
 
     private final JLabel connectionStatusLabel;
     private final JTextField address;
     private final JPasswordField token;
     private final JButton startStop;
+    private final JButton waitForBrowser;
     private final SessionTree sessionTree;
     private final ChartPanel chartPanel;
     private final JTable traceTable;
@@ -44,7 +51,7 @@ public class TraceServerUI extends JPanel {
 
     private final transient SessionStore store = new SessionStore(new StoreListener());
     private transient StateChart shownChart;
-    private transient TraceConnection connection;
+    private transient Connection connection;
     private transient TraceProtocol protocol;
 
     public TraceServerUI() {
@@ -55,6 +62,9 @@ public class TraceServerUI extends JPanel {
         token = new JPasswordField(12);
         startStop = new JButton("Connect");
         startStop.addActionListener(e -> toggle());
+        waitForBrowser = new JButton("Wait for a browser");
+        waitForBrowser.setToolTipText("Web pages with rFSM have to connect to ws://127.0.0.1:" + BROWSER_PORT);
+        waitForBrowser.addActionListener(e -> startWaiting());
         address.addActionListener(e -> toggle());
         token.addActionListener(e -> toggle());
 
@@ -70,6 +80,7 @@ public class TraceServerUI extends JPanel {
         controls.add(tokenLabel);
         controls.add(token);
         controls.add(startStop);
+        controls.add(waitForBrowser);
 
         sessionTree = new SessionTree(session -> showSelected());
         chartPanel = new ChartPanel();
@@ -145,8 +156,21 @@ public class TraceServerUI extends JPanel {
         setStatus(Color.ORANGE, "Connecting to " + uri);
         setConnected(true);
         connection = new TraceConnection(uri, SwingUtilities::invokeLater, new ConnectionListener());
-        protocol = new TraceProtocol(store, new String(token.getPassword()), connection::send,
-                new ProtocolListener());
+        createProtocol(new String(token.getPassword()));
+    }
+
+    /**
+     * Waits for a web page with FSMs, as it can't accept connections itself.
+     */
+    protected void startWaiting() {
+        stop();
+        setConnected(true);
+        connection = new BrowserConnection(BROWSER_PORT, SwingUtilities::invokeLater, new BrowserListener());
+        createProtocol("");
+    }
+
+    private void createProtocol(String serverToken) {
+        protocol = new TraceProtocol(store, serverToken, connection::send, new ProtocolListener());
         showSelected();
     }
 
@@ -165,6 +189,7 @@ public class TraceServerUI extends JPanel {
         address.setEditable(!connected);
         token.setEditable(!connected);
         startStop.setText(connected ? "Disconnect" : "Connect");
+        waitForBrowser.setEnabled(!connected);
     }
 
     private void setStatus(Color color, String message) {
@@ -295,7 +320,7 @@ public class TraceServerUI extends JPanel {
         }
     }
 
-    private final class ConnectionListener implements TraceConnection.Listener {
+    private class ConnectionListener implements Connection.Listener {
         @Override
         public void messageReceived(String message) {
             try {
@@ -314,6 +339,33 @@ public class TraceServerUI extends JPanel {
         @Override
         public void connectionClosed(String reason) {
             setDisconnected("Disconnected: " + reason);
+        }
+    }
+
+    private final class BrowserListener extends ConnectionListener implements BrowserConnection.Listener {
+
+        private String waitingMessage = "";
+
+        @Override
+        public void waitingForPage(String pageAddress) {
+            waitingMessage = "Waiting for a web page to connect to " + pageAddress;
+            setStatus(Color.ORANGE, waitingMessage);
+        }
+
+        @Override
+        public void waitingFailed(String reason) {
+            setDisconnected(reason);
+        }
+
+        /**
+         * The page was possibly only loaded again, so wait for the next one.
+         */
+        @Override
+        public void connectionClosed(String reason) {
+            protocol.connectionClosed();
+            serverPanel.disconnected();
+            createProtocol("");
+            setStatus(Color.ORANGE, reason + ". " + waitingMessage);
         }
     }
 

@@ -147,6 +147,10 @@ It connects to a trace server via WebSocket, either the [one of this project](#t
 gradlew :javaFSM-traceServerUI:run --args="127.0.0.1:4711"
 ```
 
+FSMs that rFSM executes [in a web page](https://github.com/BWeng20/ruFSM/blob/main/wasm/README.md) can't accept connections.
+For them, press "Wait for a browser", then the page can connect to `ws://127.0.0.1:4712`. Only pages of a web server on the 
+same computer are accepted.
+
 To build the UI, the project `jStateLayout` has to be checked out next to this project. All other variants don't need it.
 
 To get a single file with the UI and all libraries, use

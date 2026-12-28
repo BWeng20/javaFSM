@@ -14,19 +14,7 @@ import java.util.concurrent.Executor;
  * WebSocket connection to a trace server.<br>
  * The next message is not read until the current one is handled. So a server with many traces can't flood the client.
  */
-public final class TraceConnection {
-
-    /**
-     * All methods are called by the executor of the connection.
-     */
-    public interface Listener {
-        void messageReceived(String message);
-
-        /**
-         * Called once if the connection failed or was closed by the server.
-         */
-        void connectionClosed(String reason);
-    }
+public final class TraceConnection implements Connection {
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
@@ -74,6 +62,7 @@ public final class TraceConnection {
         return uri;
     }
 
+    @Override
     public void send(String message) {
         sending = sending.thenCompose(webSocket -> webSocket.sendText(message, true));
         sending.whenCompleteAsync((webSocket, error) -> {
@@ -83,9 +72,7 @@ public final class TraceConnection {
         }, executor);
     }
 
-    /**
-     * Closes the connection. After that, the listener is not called anymore.
-     */
+    @Override
     public void close() {
         closed = true;
         socket.thenAccept(WebSocket::abort);
