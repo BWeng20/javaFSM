@@ -370,11 +370,11 @@ public final class TraceConnection implements AutoCloseable {
         final List<TraceHistory.Trace> traces = history.read_after(position, MAX_TRACES_PER_MESSAGE);
         if (traces.isEmpty())
             return null;
-        final ObjectNode message = create_message("traces").put("lost", traces.get(0).sequence() > position + 1);
+        final ObjectNode message = create_message("traces").put("lost", traces.getFirst().sequence() > position + 1);
         final ArrayNode records = message.putArray("records");
         for (TraceHistory.Trace trace : traces)
             records.add(trace.content());
-        position = traces.get(traces.size() - 1).sequence();
+        position = traces.getLast().sequence();
         return to_text(message, null);
     }
 }

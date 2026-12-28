@@ -15,11 +15,12 @@ import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import javax.swing.JComponent;
 
 /**
  * Primitive that carries a Sub-Model. The primitive draws a thumb of it.
  */
-public class ModelPrimitive extends DrawPrimitive {
+public class ModelPrimitive extends DrawPrimitive<JComponent> {
     /**
      * A sub-model.
      */

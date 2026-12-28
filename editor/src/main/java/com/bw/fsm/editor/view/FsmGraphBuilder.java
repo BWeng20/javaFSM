@@ -201,7 +201,7 @@ public class FsmGraphBuilder {
         List<String> outside = transition.getData().targets().stream()
                 .filter(id -> parent.getChildWith(_document.getState(id)) == null).toList();
         if (!outside.isEmpty()) {
-            text.add("\u2192 " + String.join(" ", outside));
+            text.add("→ " + String.join(" ", outside));
         }
         return text;
     }

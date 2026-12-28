@@ -55,7 +55,7 @@ public class List<E> {
      * <b>W3C says:</b> Returns the head of the list
      */
     public E head() {
-        return this.data.isEmpty() ? null : this.data.get(0);
+        return this.data.isEmpty() ? null : this.data.getFirst();
     }
 
     /**
@@ -64,7 +64,7 @@ public class List<E> {
      */
     public List<E> tail() {
         List<E> t = new List<>(new ArrayList<>(this.data));
-        t.data.remove(0);
+        t.data.removeFirst();
         return t;
     }
 
@@ -171,7 +171,7 @@ public class List<E> {
      * as mutable reference .
      */
     public E last() {
-        return data.isEmpty() ? null : data.get(data.size() - 1);
+        return data.isEmpty() ? null : data.getLast();
     }
 
     @Override

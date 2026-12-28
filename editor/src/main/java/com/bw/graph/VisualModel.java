@@ -84,7 +84,7 @@ public class VisualModel {
         boolean zOrderChanged = false;
         if (visual instanceof VisualContainer visualContainer) {
             List<Visual> subVisuals = visualContainer.getVisuals();
-            subVisuals.add(0, visual);
+            subVisuals.addFirst(visual);
 
             int index = subVisuals.size();
             int mainIndex = _visuals.size();
@@ -103,7 +103,7 @@ public class VisualModel {
                 fireModelChange();
             }
 
-        } else if (_visuals.get(_visuals.size() - 1) != visual) {
+        } else if (_visuals.getLast() != visual) {
             if (_visuals.remove(visual)) {
                 _visuals.add(visual);
                 zOrderChanged = true;

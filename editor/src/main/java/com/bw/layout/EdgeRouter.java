@@ -65,8 +65,8 @@ final class EdgeRouter {
                     upperX = left < right ? (left + right) / 2 : getCenter(lower);
                     lowerX = left < right ? upperX : getCenter(upper);
                 } else {
-                    upperX = link.waypoints.get(0).x;
-                    lowerX = link.waypoints.get(link.waypoints.size() - 1).x;
+                    upperX = link.waypoints.getFirst().x;
+                    lowerX = link.waypoints.getLast().x;
                 }
                 Port start = bottoms.add(upper, link.edge, upperX);
                 Port end = tops.add(lower, link.edge, lowerX);

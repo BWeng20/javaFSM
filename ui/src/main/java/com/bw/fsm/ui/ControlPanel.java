@@ -6,6 +6,7 @@ import javax.swing.*;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import java.awt.*;
+import java.io.Serial;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -14,6 +15,7 @@ import java.util.function.Consumer;
  */
 class ControlPanel extends JPanel {
 
+    @Serial
     private static final long serialVersionUID = 1L;
 
     private static final String PAUSE = "Pause";

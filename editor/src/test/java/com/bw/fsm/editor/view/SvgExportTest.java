@@ -2,6 +2,7 @@ package com.bw.fsm.editor.view;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
@@ -42,7 +43,7 @@ public class SvgExportTest {
                 new ScxmlFile(Path.of("../src/examples/resources/TrafficLight.scxml")).getText());
 
         Document svg = parse(SvgExport.toSvg(document, document.getRoot()));
-        assertEquals(svg.getDocumentElement().getNamespaceURI(), null);
+        assertNull(svg.getDocumentElement().getNamespaceURI());
         List<String> texts = getTexts(svg);
         assertTrue(texts.containsAll(List.of("off", "on", "end", "[switch.on]", "[switch.off/error.*]", "red")), "" + texts);
         // Stored position of "off", the first rectangle is the background.
@@ -71,7 +72,7 @@ public class SvgExportTest {
                     <state id="b"/>
                 </scxml>""");
         List<String> texts = getTexts(parse(SvgExport.toSvg(document, document.getState("a"))));
-        assertTrue(texts.containsAll(List.of("[stay] ?x", "[leave/error] \u2192 b", "[split]", "\u2192 b", "[loop]",
+        assertTrue(texts.containsAll(List.of("[stay] ?x", "[leave/error] → b", "[split]", "→ b", "[loop]",
                 "(empty)")), "" + texts);
     }
 

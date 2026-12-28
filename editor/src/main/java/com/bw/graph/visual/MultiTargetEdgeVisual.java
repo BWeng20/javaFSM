@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import javax.swing.JComponent;
 
 /**
  * Visualize an edges to multiple targets.<br>
@@ -82,7 +83,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
     }
 
     @Override
-    public DrawPrimitive getEditablePrimitiveAt(float x, float y) {
+    public DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
         return null;
     }
 
@@ -109,7 +110,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
 
     @Override
     public void dispose() {
-        _edgeVisuals.forEach(ev -> ev.dispose());
+        _edgeVisuals.forEach(Visual::dispose);
         _edgeVisuals.clear();
         super.dispose();
     }
@@ -127,13 +128,13 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
     }
 
     @Override
-    public List<DrawPrimitive> getPrimitives() {
+    public List<DrawPrimitive<JComponent>> getPrimitives() {
         return Collections.emptyList();
     }
 
     @Override
     public ConnectorVisual getSourceConnector() {
-        return _edgeVisuals.isEmpty() ? null : _edgeVisuals.get(0)._sourceConnector;
+        return _edgeVisuals.isEmpty() ? null : _edgeVisuals.getFirst()._sourceConnector;
     }
 
     /**
@@ -154,7 +155,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      * @return The source visual or null.
      */
     public Visual getSourceVisual() {
-        return _edgeVisuals.isEmpty() ? null : _edgeVisuals.get(0)
+        return _edgeVisuals.isEmpty() ? null : _edgeVisuals.getFirst()
                 .getSourceVisual();
     }
 
@@ -181,7 +182,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      */
     public boolean isConnectedTo(Visual v) {
         if (v != null && !_edgeVisuals.isEmpty()) {
-            return _edgeVisuals.get(0)
+            return _edgeVisuals.getFirst()
                     .getSourceVisual() == v || _edgeVisuals.stream()
                     .anyMatch(s -> s.getTargetVisuals()
                             .contains(v));
@@ -224,7 +225,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
     public List<Visual> getVisuals() {
         if (!_edgeVisuals.isEmpty()) {
             List<Visual> v = new ArrayList<>();
-            v.add(_edgeVisuals.get(0)._sourceConnector);
+            v.add(_edgeVisuals.getFirst()._sourceConnector);
             _edgeVisuals.forEach(ev ->
             {
                 if (ev._targetConnector != null)

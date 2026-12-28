@@ -18,6 +18,7 @@ import java.awt.geom.Rectangle2D;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -59,7 +60,7 @@ public class IncludeTest {
     @AfterMethod
     public void deleteFiles() throws IOException {
         try (Stream<Path> files = Files.walk(folder)) {
-            for (Path path : files.sorted((a, b) -> b.compareTo(a)).toList()) {
+            for (Path path : files.sorted(Comparator.reverseOrder()).toList()) {
                 Files.delete(path);
             }
         }

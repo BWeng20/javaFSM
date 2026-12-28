@@ -15,7 +15,6 @@ import java.awt.Composite;
 import java.awt.Graphics2D;
 import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsDevice;
-import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -23,6 +22,7 @@ import java.awt.image.BufferedImage;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
+import javax.swing.JComponent;
 
 /**
  * A visual that is build of generic primitives.
@@ -31,14 +31,9 @@ public class GenericPrimitiveVisual extends Visual {
     /**
      * The drawing primitives.
      */
-    protected List<DrawPrimitive> _primitives = new LinkedList<>();
+    protected List<DrawPrimitive<JComponent>> _primitives = new LinkedList<>();
 
     private BufferedImage _buffer;
-
-    /**
-     * Statistical counter for double buffer creation.
-     */
-    private long _buffersRecreated = 0;
 
     /**
      * Create a new empty visual.
@@ -49,7 +44,7 @@ public class GenericPrimitiveVisual extends Visual {
         super(id, configuration, style);
     }
 
-    private PrimitiveConsumer _drawWithAlignment = (primitive, g2, offset) ->
+    private final PrimitiveConsumer _drawWithAlignment = (primitive, g2, offset) ->
     {
         if ((getFlags() & primitive.getFlags()) != 0) {
             g2.translate(offset.x, offset.y);
@@ -97,7 +92,6 @@ public class GenericPrimitiveVisual extends Visual {
                 int scaledBoundsWidth = (int) Math.ceil((width + 2 * inset) * scaleX);
                 int scaledBoundsHeight = (int) Math.ceil((height + 2 * inset) * scaleY);
                 if (_buffer == null || _buffer.getWidth() != scaledBoundsWidth || _buffer.getHeight() != scaledBoundsHeight) {
-                    ++_buffersRecreated;
                     _buffer = ImageUtil.createCompatibleImage(graphicsConfiguration, scaledBoundsWidth, scaledBoundsHeight);
                     needsToBeCleared = false;
                 }
@@ -135,14 +129,14 @@ public class GenericPrimitiveVisual extends Visual {
     }
 
     @Override
-    public DrawPrimitive getEditablePrimitiveAt(float x, float y) {
+    public DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
         Point2D.Float pt = new Point2D.Float();
         getAbsolutePosition(pt);
         Dimension2DFloat dimension = new Dimension2DFloat(getAbsoluteBounds2D(null));
-        DrawPrimitive p = null;
+        DrawPrimitive<JComponent> p = null;
         Point2D.Float alignedPos = new Point2D.Float();
 
-        for (DrawPrimitive pw : _primitives) {
+        for (DrawPrimitive<JComponent> pw : _primitives) {
             if (pw.isFlagSet(VisualFlags.EDITABLE)) {
                 Rectangle2D.Float rt = pw.getBounds2D(pt, null);
                 getAlignmentOffset(null, pw, dimension, alignedPos);
@@ -190,7 +184,7 @@ public class GenericPrimitiveVisual extends Visual {
      * @param primitive The new primitive to add.
      * @see #resetBounds()
      */
-    public void addDrawingPrimitive(DrawPrimitive primitive) {
+    public void addDrawingPrimitive(DrawPrimitive<JComponent> primitive) {
         _primitives.remove(primitive);
         _primitives.add(primitive);
         resetBounds();
@@ -209,7 +203,7 @@ public class GenericPrimitiveVisual extends Visual {
     @Override
     public void invalidateBuffers() {
         super.invalidateBuffers();
-        for (DrawPrimitive primitive : _primitives) {
+        for (DrawPrimitive<JComponent> primitive : _primitives) {
             primitive.repaint();
         }
     }
@@ -245,7 +239,7 @@ public class GenericPrimitiveVisual extends Visual {
          * @param g2        The graphics context to use.
          * @param offset    Additional alignment offset
          */
-        void consume(DrawPrimitive primitive, Graphics2D g2, Point2D.Float offset);
+        void consume(DrawPrimitive<JComponent> primitive, Graphics2D g2, Point2D.Float offset);
 
     }
 
@@ -277,7 +271,7 @@ public class GenericPrimitiveVisual extends Visual {
 
         final Point2D.Float pt = new Point2D.Float();
         final Point2D.Float zero = new Point2D.Float();
-        for (DrawPrimitive primitive : _primitives) {
+        for (DrawPrimitive<JComponent> primitive : _primitives) {
             // Optimized to spare the call to getAlignmentOffset if not needed.
             switch (primitive.getAlignment()) {
                 case Left:
@@ -299,35 +293,35 @@ public class GenericPrimitiveVisual extends Visual {
     public void dispose() {
         super.dispose();
         _buffer = null;
-        for (DrawPrimitive primitive : _primitives) {
+        for (DrawPrimitive<JComponent> primitive : _primitives) {
             primitive.dispose();
         }
         _primitives.clear();
     }
 
     @Override
-    public List<DrawPrimitive> getPrimitives() {
+    public List<DrawPrimitive<JComponent>> getPrimitives() {
         return Collections.unmodifiableList(_primitives);
     }
 
     @Override
     public void setFlags(int flags) {
         super.setFlags(flags);
-        for (DrawPrimitive primitive : _primitives)
+        for (DrawPrimitive<JComponent> primitive : _primitives)
             primitive.setFlags(getFlagsFor(primitive, flags) & ~VisualFlags.MODIFIED);
     }
 
     @Override
     public void clearFlags(int flags) {
         super.clearFlags(flags);
-        for (DrawPrimitive primitive : _primitives)
+        for (DrawPrimitive<JComponent> primitive : _primitives)
             primitive.clearFlags(getFlagsFor(primitive, flags));
     }
 
     /**
      * If this visual is selected, the visuals in the inner model are not.
      */
-    private static int getFlagsFor(DrawPrimitive primitive, int flags) {
+    private static int getFlagsFor(DrawPrimitive<JComponent> primitive, int flags) {
         return primitive instanceof ModelPrimitive ? flags & ~(VisualFlags.SELECTED | VisualFlags.HOVER) : flags;
     }
 

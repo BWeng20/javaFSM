@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
+import javax.swing.JComponent;
 
 /**
  * Used to visualize edges in different modes.<br>
@@ -105,8 +106,8 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
     }
 
     @Override
-    public DrawPrimitive getEditablePrimitiveAt(float x, float y) {
-        DrawPrimitive p = _path;
+    public DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
+        DrawPrimitive<JComponent> p = _path;
         if (_targetConnector != null)
             p = _targetConnector.getEditablePrimitiveAt(x, y);
         if (p == null && _sourceConnector != null)
@@ -153,7 +154,7 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
 
 
     @Override
-    public List<DrawPrimitive> getPrimitives() {
+    public List<DrawPrimitive<JComponent>> getPrimitives() {
         return Collections.emptyList();
     }
 

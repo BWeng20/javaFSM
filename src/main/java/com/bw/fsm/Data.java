@@ -321,7 +321,7 @@ public abstract class Data {
 
         @Override
         public java.lang.String toString() {
-            return value ? "true" : "false";
+            return java.lang.Boolean.toString(value);
         }
 
         @Override

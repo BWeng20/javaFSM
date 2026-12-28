@@ -211,7 +211,7 @@ public final class SessionStore {
                 String source = node.path("source").asText();
                 session.takeTransition(getTransitionId(source, node.path("index").asInt()));
                 List<String> targets = toList(node.path("targets"));
-                yield "Transition " + source + (targets.isEmpty() ? "" : " \u2192 " + String.join(" ", targets));
+                yield "Transition " + source + (targets.isEmpty() ? "" : " → " + String.join(" ", targets));
             }
             case "internalEventSent" -> "Raised " + toText(event);
             case "internalEventReceived" -> "Received internal " + toText(event);
@@ -272,9 +272,9 @@ public final class SessionStore {
         List<String> initial = toList(parent.path("initial"));
         if (!initial.isEmpty()) {
             for (ChartState state : states) {
-                if (state.contains(initial.get(0))) {
+                if (state.contains(initial.getFirst())) {
                     states.remove(state);
-                    states.add(0, state);
+                    states.addFirst(state);
                     break;
                 }
             }

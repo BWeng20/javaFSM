@@ -220,7 +220,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
 
     @Override
     public String get_location(int session_id) {
-        return new RemoteAddress(servers.isEmpty() ? null : servers.get(0),
+        return new RemoteAddress(servers.isEmpty() ? null : servers.getFirst(),
                 RemoteTarget.of_session(program, session_id)).toString();
     }
 
@@ -401,13 +401,13 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
             fail(peer, e.getMessage());
             return;
         }
-        if (received instanceof EventConnection.ReceivedEvent event) {
-            final String error = deliver(event.target(), event.event());
+        if (received instanceof EventConnection.ReceivedEvent(long id, RemoteTarget target, Event event)) {
+            final String error = deliver(target, event);
             synchronized (peer.connection) {
-                peer.connection.answer(event.id(), error);
+                peer.connection.answer(id, error);
             }
-        } else if (received instanceof EventConnection.Failed failed) {
-            failed.on_failure().accept(failed.message());
+        } else if (received instanceof EventConnection.Failed(Consumer<String> on_failure, String message)) {
+            on_failure.accept(message);
         }
         peer.flush();
     }

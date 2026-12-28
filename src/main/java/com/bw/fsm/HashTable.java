@@ -11,7 +11,7 @@ public class HashTable<K, T> {
     public HashMap<K, T> data;
 
     public HashTable() {
-        data = new HashMap();
+        data = new HashMap<>();
     }
 
     /// Extension to re-use exiting instances.

@@ -11,8 +11,7 @@ public enum TransitionType {
     public static TransitionType map_transition_type(String ts) {
         return switch (ts.toLowerCase()) {
             case "internal" -> TransitionType.Internal;
-            case "external" -> TransitionType.External;
-            case "" -> TransitionType.External;
+            case "external", "" -> TransitionType.External;
             default -> {
                 Log.panic("Unknown transition type '%s'", ts);
                 yield null;

@@ -15,6 +15,7 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.List;
 import java.util.Objects;
+import javax.swing.JComponent;
 
 /**
  * A visual representation in the graph.
@@ -74,7 +75,7 @@ public abstract class Visual {
     /**
      * The main editor for this visual.
      */
-    protected Editor _editor;
+    protected Editor<JComponent> _editor;
 
     /**
      * True if offscreen buffers needs to be updated.
@@ -375,7 +376,7 @@ public abstract class Visual {
      *
      * @return The editor or null.
      */
-    public Editor getEditor() {
+    public Editor<JComponent> getEditor() {
         return _editor;
     }
 
@@ -384,7 +385,7 @@ public abstract class Visual {
      *
      * @param editor The Editor ot null.
      */
-    public void setEditor(Editor editor) {
+    public void setEditor(Editor<JComponent> editor) {
         _editor = editor;
     }
 
@@ -395,7 +396,7 @@ public abstract class Visual {
      * @param y The y ordinate.
      * @return The found primitive or null.
      */
-    public abstract DrawPrimitive getEditablePrimitiveAt(float x, float y);
+    public abstract DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y);
 
     /**
      * Get bounds of primitive according to style and alignment.
@@ -404,7 +405,7 @@ public abstract class Visual {
      * @param primitive The primitive to measure.
      * @return The bounds or null.
      */
-    public Rectangle2D.Float getAbsoluteBoundsOfPrimitive(Graphics2D g2, DrawPrimitive primitive) {
+    public Rectangle2D.Float getAbsoluteBoundsOfPrimitive(Graphics2D g2, DrawPrimitive<JComponent> primitive) {
         if (_absoluteBounds.width < 0)
             updateBounds(g2);
 
@@ -428,7 +429,7 @@ public abstract class Visual {
      * @return The aligned base point or null if {@link com.bw.graph.Alignment#Hidden}. Always same as pt if not null.
      * @see DrawPrimitive#getAlignment()
      */
-    protected Point2D.Float getAlignmentOffset(Graphics2D g2, DrawPrimitive primitive,
+    protected Point2D.Float getAlignmentOffset(Graphics2D g2, DrawPrimitive<JComponent> primitive,
                                                Dimension2DFloat dimension, Point2D.Float pt) {
         switch (primitive.getAlignment()) {
             case Left:
@@ -583,10 +584,10 @@ public abstract class Visual {
      * @param <T>            The type of the class.
      * @return The primitive or null.
      */
-    public <T extends DrawPrimitive> T getPrimitiveOf(Class<T> primitiveClass) {
-        for (DrawPrimitive primitive : getPrimitives()) {
-            if (primitiveClass.isAssignableFrom(primitive.getClass()))
-                return (T) primitive;
+    public <T extends DrawPrimitive<JComponent>> T getPrimitiveOf(Class<T> primitiveClass) {
+        for (DrawPrimitive<JComponent> primitive : getPrimitives()) {
+            if (primitiveClass.isInstance(primitive))
+                return primitiveClass.cast(primitive);
         }
         return null;
     }
@@ -596,7 +597,7 @@ public abstract class Visual {
      *
      * @return The list of primitives. Possibly empty but never null.
      */
-    public abstract List<DrawPrimitive> getPrimitives();
+    public abstract List<DrawPrimitive<JComponent>> getPrimitives();
 
     /**
      * Gets the display name.

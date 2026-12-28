@@ -8,11 +8,12 @@ import com.bw.graph.visual.VisualFlags;
 import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.geom.Rectangle2D;
+import javax.swing.JComponent;
 
 /**
  * A draw primitive base class for all primitives that use shapes to draw.<br>
  */
-public abstract class ShapePrimitiveBase extends DrawPrimitive {
+public abstract class ShapePrimitiveBase extends DrawPrimitive<JComponent> {
     /**
      * The shape to draw.
      */

@@ -78,7 +78,7 @@ public class Log {
     /**
      * Current time millis of system start.
      */
-    private static long start_time = System.currentTimeMillis();
+    private static final long start_time = System.currentTimeMillis();
 
     /**
      * If true, all output is additionally printed to System.out and System.err .
@@ -118,7 +118,7 @@ public class Log {
     public static void releaseStream() {
         PrintStream writer = thread_writer.get();
         if (writer != null) {
-            thread_writer.set(null);
+            thread_writer.remove();
             writer.flush();
             if (writer instanceof LogPrintStream lp) {
                 lp.unlock();

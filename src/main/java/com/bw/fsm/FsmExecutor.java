@@ -87,7 +87,7 @@ public class FsmExecutor {
     public int get_session_by_name(String name) throws IOException {
         final List<Integer> ids = get_sessions_by_name(name);
         if (ids.size() == 1)
-            return ids.get(0);
+            return ids.getFirst();
         throw new IOException(String.format(ids.isEmpty()
                 ? "There is no session with the name '%s'" : "Several sessions have the name '%s'", name));
     }
@@ -167,7 +167,7 @@ public class FsmExecutor {
         }
         final var processors = state.processors;
         while (!processors.isEmpty()) {
-            var pp = processors.remove(processors.size() - 1);
+            var pp = processors.removeLast();
             if (pp != null) {
                 pp.shutdown();
             }

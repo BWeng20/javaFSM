@@ -3,6 +3,7 @@ package com.bw.fsm.editor.view;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 
 import com.bw.fsm.editor.document.DiagramLayout;
@@ -217,7 +218,7 @@ public class FsmGraphPanelTest {
         assertEquals(document.getState("a").getPosition().bounds(), a);
         assertNotNull(document.getRoot().getStartPosition());
         assertEquals(getBounds("a"), a);
-        assertTrue(pane.getSelectedVisual() == findVisual("b"));
+        assertSame(pane.getSelectedVisual(), findVisual("b"));
 
         // The size must not change with each move
         for (int i = 0; i < 3; ++i) {
@@ -297,7 +298,7 @@ public class FsmGraphPanelTest {
     }
 
     @Test
-    public void transitionsAreDrawn() throws Exception {
+    public void transitionsAreDrawn() {
         Rectangle2D.Float a = getBounds("a");
         Rectangle2D.Float b = getBounds("b");
         connect(b.getCenterX(), b.getCenterY(), 900, 900, a.getCenterX(), a.getCenterY());
@@ -543,7 +544,7 @@ public class FsmGraphPanelTest {
         assertEquals(document.getStateIds().size(), 6);
         assertEquals(getBounds("a_2"), new Rectangle2D.Float(70, 40, 50, 80));
         assertEquals(pane.getSelectedVisuals().size(), 2);
-        assertTrue(messages.getLast().startsWith("Renamed: a \u2192 a_2"), messages.toString());
+        assertTrue(messages.getLast().startsWith("Renamed: a → a_2"), messages.toString());
 
         // The copies are selected
         panel.deleteSelected();
@@ -606,9 +607,9 @@ public class FsmGraphPanelTest {
 
         list.getList().setSelectedIndex(0);
         assertEquals(panel.getLevel(), document.getState("a"));
-        assertTrue(pane.getSelectedVisual() == getRows().get(1));
+        assertSame(pane.getSelectedVisual(), getRows().get(1));
         list.getList().setSelectedIndex(1);
-        assertTrue(pane.getSelectedVisual() == findVisual("a2"));
+        assertSame(pane.getSelectedVisual(), findVisual("a2"));
         list.setActive(false);
         assertFalse(list.isVisible());
     }
@@ -648,7 +649,7 @@ public class FsmGraphPanelTest {
             double y = bounds.getMaxY() - 4;
             send(MouseEvent.MOUSE_PRESSED, bounds.x + 20, y, 1);
             send(MouseEvent.MOUSE_RELEASED, bounds.x + 20, y, 1);
-            assertTrue(pane.getSelectedVisual() == row);
+            assertSame(pane.getSelectedVisual(), row);
         }
 
         // It can't be moved, but it follows the state

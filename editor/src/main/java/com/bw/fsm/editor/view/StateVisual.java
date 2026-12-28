@@ -437,9 +437,4 @@ public class StateVisual extends GenericPrimitiveVisual {
     public Shape getConnectorShape() {
         return _connectorFrame.getShape();
     }
-
-    @Override
-    public Visual getVisualAt(float x, float y) {
-        return this;
-    }
 }

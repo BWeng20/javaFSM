@@ -15,9 +15,9 @@ public class Length implements Action {
     public Data execute(List<Data> arguments, GlobalData global) throws ExpressionException {
         if (arguments.size() != 1)
             throw new ExpressionException("Wrong number of arguments for 'length'.");
-        if (arguments.get(0) instanceof Data.Error error)
+        if (arguments.getFirst() instanceof Data.Error error)
             throw new ExpressionException(error.toString());
-        final Data value = arguments.get(0);
+        final Data value = arguments.getFirst();
         final int length = switch (value.type) {
             case Source, String -> {
                 final String text = value.toString();

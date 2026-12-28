@@ -46,8 +46,9 @@ final class IncludeReader {
         try {
             // Same as in the runtime: first as relative path, also with a leading "/".
             Path path = containingFile.toAbsolutePath().resolveSibling(href.replaceFirst("^[/\\\\]+", "")).normalize();
-            if (!Files.isRegularFile(path) && Path.of(href).isAbsolute()) {
-                path = Path.of(href).normalize();
+            Path original = Path.of(href);
+            if (!Files.isRegularFile(path) && original.isAbsolute()) {
+                path = original.normalize();
             }
             IncludedFile file = files.get(path);
             if (file == null) {

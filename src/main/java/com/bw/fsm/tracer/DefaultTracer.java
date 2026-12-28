@@ -14,7 +14,7 @@ public class DefaultTracer extends Tracer {
 
     protected Set<TraceMode> trace_flags = new HashSet<>();
 
-    private static ThreadLocal<Integer> trace_indent = ThreadLocal.withInitial(() -> 1);
+    private static final ThreadLocal<Integer> trace_indent = ThreadLocal.withInitial(() -> 1);
 
     public static int get_indent() {
         return trace_indent.get();

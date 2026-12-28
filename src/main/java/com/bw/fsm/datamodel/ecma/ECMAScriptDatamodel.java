@@ -123,7 +123,7 @@ public class ECMAScriptDatamodel extends Datamodel {
         this.global_data = global_data;
 
         context = Context.newBuilder("js")
-                .option("engine.WarnInterpreterOnly", StaticOptions.debug ? "true" : "false")
+                .option("engine.WarnInterpreterOnly", Boolean.toString(StaticOptions.debug))
                 .out(Log.getPrintStream())
                 .err(Log.getPrintStream())
                 .build();
@@ -331,7 +331,8 @@ public class ECMAScriptDatamodel extends Datamodel {
     @Override
     public @NotNull Data evaluate_event_content(@Nullable CommonContent content) {
         final Data value = this.evaluate_content(content);
-        if (value instanceof Data.String text && (content.content_expr == null || content.content_expr.isEmpty())) {
+        if (content != null && value instanceof Data.String text
+                && (content.content_expr == null || content.content_expr.isEmpty())) {
             final Data json = json_text_to_data(text.value);
             return json != null ? json : new Data.String(text_to_string(text.value));
         }
@@ -485,10 +486,6 @@ public class ECMAScriptDatamodel extends Datamodel {
         if (r instanceof Data.Error)
             this.internal_error_execution();
         return r;
-    }
-
-    @Override
-    public void clear() {
     }
 
     private Data script_error(Data script, Exception e) {
@@ -704,7 +701,7 @@ public class ECMAScriptDatamodel extends Datamodel {
             }
             data = new Data.Map(values);
         }
-        parents.remove(parents.size() - 1);
+        parents.removeLast();
         return data;
     }
 }

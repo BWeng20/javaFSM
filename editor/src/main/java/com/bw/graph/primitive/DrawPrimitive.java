@@ -102,7 +102,7 @@ public abstract class DrawPrimitive<C> {
      */
     public void setDrawConditionFlags(int flags, boolean any) {
         this._drawFlags = flags;
-        this._drawFlagsAny = (flags == 0) ? false : any;
+        this._drawFlagsAny = flags != 0 && any;
     }
 
     /**

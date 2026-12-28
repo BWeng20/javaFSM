@@ -7,6 +7,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
+import java.io.Serial;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
@@ -17,6 +18,7 @@ import java.util.function.Consumer;
  */
 public class SessionTree extends Outline {
 
+    @Serial
     private static final long serialVersionUID = 1L;
 
     private final transient Map<Integer, DefaultMutableTreeNode> nodes = new HashMap<>();

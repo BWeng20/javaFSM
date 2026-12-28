@@ -230,7 +230,7 @@ public class TraceProtocolTest {
         FsmRun first = store.getSession(1).getRun();
         protocol.stopRun(first);
         protocol.restartRun(first);
-        assertTrue(sent.get(0).endsWith("'request':'stop','run':1}"), sent.get(0));
+        assertTrue(sent.getFirst().endsWith("'request':'stop','run':1}"), sent.getFirst());
         // The data of a run that was not started by this client is unknown.
         assertTrue(sent.get(1).endsWith("'request':'restart','run':1}"), sent.get(1));
     }
@@ -243,8 +243,8 @@ public class TraceProtocolTest {
     public void restartUsesTheSameData() throws TraceProtocol.ProtocolException {
         connectToFsmServer();
         protocol.startPackage(" bernd ", "p", "{\"x\":1}");
-        assertTrue(sent.get(0).endsWith("'request':'start','name':'bernd','package':'p','data':{'x':1}}"), sent.get(0));
-        handle("{'type':'run','id':" + idOf(sent.get(0))
+        assertTrue(sent.getFirst().endsWith("'request':'start','name':'bernd','package':'p','data':{'x':1}}"), sent.getFirst());
+        handle("{'type':'run','id':" + idOf(sent.getFirst())
                 + ",'run':2,'name':'bernd','package':'p','version':2,'session':5,'phase':'running'}");
         assertEquals(startedSessions, List.of(5));
         handle("{'type':'traces','records':[{'sequence':1,'session':5,'type':'sessionStarted','name':'a','run':2}]}");
@@ -271,7 +271,7 @@ public class TraceProtocolTest {
         handle("{'type':'traces','records':[{'sequence':1,'session':7,'type':'sessionStarted','name':'b','run':9}]}");
         handle("{'type':'traces','records':[{'sequence':2,'session':7,'type':'stateEntered','state':'s'}]}");
         assertEquals(sent.size(), 1);
-        assertTrue(sent.get(0).endsWith("'request':'runs'}"), sent.get(0));
+        assertTrue(sent.getFirst().endsWith("'request':'runs'}"), sent.getFirst());
         assertFalse(store.getSession(7).getRun().isKnown());
         expectThrows(IllegalStateException.class, () -> {
             handle("{'type':'traces','records':[{'sequence':3,'session':7,'type':'sessionEnded'}]}");
@@ -288,9 +288,9 @@ public class TraceProtocolTest {
             List<List<String>> results = new ArrayList<>();
             connectToFsmServer();
             protocol.upload("p", files, results::add);
-            assertTrue(sent.get(0).endsWith(
-                    "'request':'upload','package':'p','main':'m.scxml','files':{'m.scxml':'<scxml/>'}}"), sent.get(0));
-            handle("{'type':'error','id':" + idOf(sent.get(0)) + ",'message':'Rejected','errors':['a','b']}");
+            assertTrue(sent.getFirst().endsWith(
+                    "'request':'upload','package':'p','main':'m.scxml','files':{'m.scxml':'<scxml/>'}}"), sent.getFirst());
+            handle("{'type':'error','id':" + idOf(sent.getFirst()) + ",'message':'Rejected','errors':['a','b']}");
             protocol.upload("p", files, results::add);
             handle("{'type':'uploaded','id':" + idOf(sent.get(1)) + ",'package':'p','version':3}");
             assertTrue(sent.get(2).endsWith("'request':'packages'}"), sent.get(2));

@@ -80,7 +80,7 @@ public class SessionStoreTest {
         assertEquals(List.copyOf(session.getActiveStates()), List.of("on", "green"));
         assertEquals(List.copyOf(session.getLastTransitions()), List.of("red[2]"));
         assertEquals(session.getTraces().stream().map(TraceEntry::text).toList(), List.of("Received next {\"x\":1}",
-                "Exited red", "Transition red \u2192 green", "Entered green",
+                "Exited red", "Transition red → green", "Entered green",
                 "Sent to ws://h:1/bernd: e"));
         assertEquals(store.getSession(3).getPhase(), TraceSession.Phase.ENDED);
         assertEquals(calls, List.of("added #3 child", "changed [#1 main, #3 child]"));
@@ -92,7 +92,7 @@ public class SessionStoreTest {
         String taken = "{'session':1,'type':'transitionTaken','source':'%s','index':0,'targets':[]}";
         store.addTraces(json("[" + taken.formatted("a") + "," + taken.formatted("b") + "]"));
         assertEquals(List.copyOf(store.getSession(1).getLastTransitions()), List.of("a[0]", "b[0]"));
-        assertEquals(store.getSession(1).getTraces().get(0).text(), "Transition a");
+        assertEquals(store.getSession(1).getTraces().getFirst().text(), "Transition a");
         store.addTraces(json("[{'session':1,'type':'externalEventReceived','event':{'name':'e'}},"
                 + taken.formatted("c") + "]"));
         assertEquals(List.copyOf(store.getSession(1).getLastTransitions()), List.of("c[0]"));
@@ -113,7 +113,7 @@ public class SessionStoreTest {
         store.addTraces(json(records.toString()));
         List<TraceEntry> traces = store.getSession(1).getTraces();
         assertEquals(traces.size(), TraceSession.MAX_TRACES);
-        assertEquals(traces.get(0).text(), "Entered s5");
+        assertEquals(traces.getFirst().text(), "Entered s5");
         // The failed session of the snapshot is the oldest one. Running sessions are never removed.
         assertNull(store.getSession(2));
         assertEquals(store.getSessions().size(), SessionStore.MAX_ENDED_SESSIONS + 1);

@@ -18,11 +18,12 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JComponent;
 
 /**
  * A Path.
  */
-public class Path extends DrawPrimitive {
+public class Path extends DrawPrimitive<JComponent> {
 
     /**
      * Edge mode.

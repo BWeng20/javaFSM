@@ -228,11 +228,11 @@ public final class ExpressionParser {
     }
 
     private static @Nullable Item last(List<Item> stack) {
-        return stack.isEmpty() ? null : stack.get(stack.size() - 1);
+        return stack.isEmpty() ? null : stack.getLast();
     }
 
     private static Item pop(List<Item> stack) {
-        return stack.remove(stack.size() - 1);
+        return stack.removeLast();
     }
 
     /**
@@ -294,7 +294,7 @@ public final class ExpressionParser {
                                 List<Expression> v = parse_argument_list(']', location);
                                 if (v.size() != 1)
                                     throw lexer.error_at("Index operator '[]' needs exactly one argument", location);
-                                stack.add(new Item(new Index(operand.to_expression(), v.get(0)), operand.location));
+                                stack.add(new Item(new Index(operand.to_expression(), v.getFirst()), operand.location));
                             } else {
                                 throw unexpected(location);
                             }
@@ -329,7 +329,7 @@ public final class ExpressionParser {
         take_expression(stack, expressions);
         return new SubExpression(stop, switch (expressions.size()) {
             case 0 -> null;
-            case 1 -> expressions.get(0);
+            case 1 -> expressions.getFirst();
             default -> new Sequence(expressions);
         });
     }
@@ -342,7 +342,7 @@ public final class ExpressionParser {
             return;
         expressions.add(stack_to_expression(stack));
         if (!stack.isEmpty())
-            throw expected_before("Operator", stack.get(0).location);
+            throw expected_before("Operator", stack.getFirst().location);
     }
 
     /**
@@ -469,7 +469,7 @@ public final class ExpressionParser {
             }
             if (best_idx_prio == NO_PRIORITY) {
                 // No operator? Return first one.
-                return stack.remove(0).to_expression();
+                return stack.removeFirst().to_expression();
             }
             if (stack.get(best_idx).token instanceof Token.Operator token) {
                 final Operator operator = token.value;

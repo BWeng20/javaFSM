@@ -143,7 +143,7 @@ final class Level {
             path.add(start);
             states[start.position] = isOnPath;
             while (!path.isEmpty()) {
-                Item item = path.get(path.size() - 1);
+                Item item = path.getLast();
                 if (nextLinks[item.position] < item.links.size()) {
                     Link link = item.links.get(nextLinks[item.position]++);
                     int state = states[link.lower.position];
@@ -154,7 +154,7 @@ final class Level {
                         loops.add(link);
                     }
                 } else {
-                    path.remove(path.size() - 1);
+                    path.removeLast();
                     states[item.position] = isDone;
                     sorted.add(item);
                 }
@@ -181,7 +181,7 @@ final class Level {
         }
         // Avoid long edges, but keep the first child on top.
         for (Item item : items) {
-            if (!hasUpper[item.position] && !item.links.isEmpty() && item != items.get(0)) {
+            if (!hasUpper[item.position] && !item.links.isEmpty() && item != items.getFirst()) {
                 int row = Integer.MAX_VALUE;
                 for (Link link : item.links) {
                     row = Math.min(row, link.lower.row - 1);
@@ -330,7 +330,7 @@ final class Level {
 
         double left = Double.MAX_VALUE;
         for (List<Item> row : rows) {
-            Item first = row.get(0);
+            Item first = row.getFirst();
             left = Math.min(left, first.value - first.width / 2.0);
         }
         int width = 0;

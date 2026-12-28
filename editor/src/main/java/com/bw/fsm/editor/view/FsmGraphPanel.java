@@ -45,10 +45,12 @@ import java.awt.geom.Rectangle2D;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
@@ -366,28 +368,34 @@ public class FsmGraphPanel extends JPanel {
             listener.message("The included file \"" + include + "\" can't be changed here");
             return;
         }
-        if (action instanceof RenameStateAction rename) {
-            rename(rename.state(), rename.newName());
-        } else if (action instanceof ChangeTransitionAction transitionChange) {
-            changeByDialog(() -> document.changeTransition(transitionChange.transition(), transitionChange.data(),
-                    transitionChange.content()));
-        } else if (action instanceof ChangeContentAction contentChange) {
-            changeByDialog(() -> document.setContent(contentChange.state(), contentChange.content()));
-        } else if (action instanceof MoveAction move) {
-            if (move._what instanceof ConnectorVisual connector) {
-                moveConnector(connector);
-            } else if (move._what instanceof PathControlVisual control) {
-                TransitionVisual visual = (TransitionVisual) control.getEdgeVisual().getParentEdge();
-                change(() -> document.setControlPoints(visual.getTransition(), getControlPoints(visual)));
-            } else {
-                change(() -> document.setPositions(getLayout(List.of(move._what))));
+        switch (action) {
+            case RenameStateAction(StateNode state, String newName) -> rename(state, newName);
+            case ChangeTransitionAction(TransitionNode transition, TransitionData data, String content) ->
+                    changeByDialog(() -> document.changeTransition(transition, data, content));
+            case ChangeContentAction(StateNode state, String content) ->
+                    changeByDialog(() -> document.setContent(state, content));
+            case MoveAction move -> move(move);
+            case ResizeStateAction(StateVisual visual) ->
+                    change(() -> document.setPositions(getLayout(List.of(visual))));
+            case MultiAction(List<EditAction> actions) -> {
+                List<MoveAction> moves = actions.stream().filter(MoveAction.class::isInstance)
+                        .map(MoveAction.class::cast).toList();
+                change(() -> document.setPositions(getMovedLayout(moves)));
             }
-        } else if (action instanceof ResizeStateAction resize) {
-            change(() -> document.setPositions(getLayout(List.of(resize.visual()))));
-        } else if (action instanceof MultiAction multi) {
-            List<MoveAction> moves = multi.actions().stream().filter(MoveAction.class::isInstance)
-                    .map(MoveAction.class::cast).toList();
-            change(() -> document.setPositions(getMovedLayout(moves)));
+            default -> {
+                // Changes nothing in the document
+            }
+        }
+    }
+
+    private void move(MoveAction move) throws EditException {
+        if (move._what instanceof ConnectorVisual connector) {
+            moveConnector(connector);
+        } else if (move._what instanceof PathControlVisual control) {
+            TransitionVisual visual = (TransitionVisual) control.getEdgeVisual().getParentEdge();
+            change(() -> document.setControlPoints(visual.getTransition(), getControlPoints(visual)));
+        } else {
+            change(() -> document.setPositions(getLayout(List.of(move._what))));
         }
     }
 
@@ -439,12 +447,13 @@ public class FsmGraphPanel extends JPanel {
      */
     private DiagramLayout getMovedLayout(List<MoveAction> moves) {
         List<Visual> moved = moves.stream().map(move -> move._what).toList();
+        Set<Visual> movedSet = new HashSet<>(moved);
         DiagramLayout layout = getLayout(moved);
         Point2D.Float from = moves.getFirst()._from;
         Point2D.Float to = moves.getFirst()._to;
         for (Visual visual : pane.getModel().getVisuals()) {
             if (visual instanceof TransitionVisual transition && !transition.getPathPoints().isEmpty()
-                    && moved.contains(transition.getSourceVisual()) && moved.containsAll(transition.getTargetVisuals())) {
+                    && movedSet.contains(transition.getSourceVisual()) && movedSet.containsAll(transition.getTargetVisuals())) {
                 layout.paths().put(transition.getTransition(), transition.getPathPoints().stream()
                         .map(point -> new Point2D.Float(point.x + to.x - from.x, point.y + to.y - from.y)).toList());
             }
@@ -859,7 +868,7 @@ public class FsmGraphPanel extends JPanel {
             Map<String, String> newNames = result.getFirst().newNames();
             if (!newNames.isEmpty()) {
                 listener.message("Renamed: " + newNames.entrySet().stream()
-                        .map(entry -> entry.getKey() + " \u2192 " + entry.getValue()).collect(Collectors.joining(", ")));
+                        .map(entry -> entry.getKey() + " → " + entry.getValue()).collect(Collectors.joining(", ")));
             }
         }
     }

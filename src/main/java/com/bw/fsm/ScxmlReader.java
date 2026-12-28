@@ -509,7 +509,7 @@ public class ScxmlReader {
         protected ExecutableContent get_last_executable_content_entry_for_block(ExecutableContentBlock ec_id) {
             if (ec_id == null || ec_id.content.isEmpty())
                 return null;
-            return ec_id.content.get(ec_id.content.size() - 1);
+            return ec_id.content.getLast();
         }
 
         /**
@@ -1554,11 +1554,9 @@ public class ScxmlReader {
             }
             this.in_scxml = true;
             String name = attr.getValue(ATTR_NAME);
+            // @TODO: Use the filename if there is no name?
             if (name != null)
                 this.fsm.name = name;
-            else {
-                // @TODO: Filename?
-            }
             String datamodel = attr.getValue(ATTR_DATAMODEL);
             if (datamodel != null) {
                 if (StaticOptions.debug_reader)
@@ -1599,7 +1597,7 @@ public class ScxmlReader {
                     // Same as for the attribute. Otherwise, the root is entered like a state.
                     t.transition_type = TransitionType.Internal;
                     t.source = state;
-                    t.target.add(state.states.get(0));
+                    t.target.add(state.states.getFirst());
                 }
             }
         }

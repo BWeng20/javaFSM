@@ -159,9 +159,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
         int id = read_int();
         if (id == 0)
             return null;
-        ExecutableContentBlock e = executableContent
-                .computeIfAbsent(id, k -> new ExecutableContentBlock(Collections.emptyList(), ""));
-        return e;
+        return executableContent.computeIfAbsent(id, k -> new ExecutableContentBlock(Collections.emptyList(), ""));
     }
 
     public int read_int() throws IOException {
@@ -382,9 +380,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
             case ExecutableContent.TYPE_RAISE -> read_executable_content_raise();
             case ExecutableContent.TYPE_CANCEL -> read_executable_content_cancel();
             case ExecutableContent.TYPE_ASSIGN -> read_executable_content_assign();
-            default -> {
-                throw new IOException("Unknown Executable Content: " + ec_type);
-            }
+            default -> throw new IOException("Unknown Executable Content: " + ec_type);
         };
         if (StaticOptions.debug_serializer)
             Log.debug("<<ExecutableContent");

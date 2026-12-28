@@ -1,6 +1,7 @@
 package com.bw.fsm.ui.sessions;
 
 import javax.swing.table.AbstractTableModel;
+import java.io.Serial;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -11,6 +12,7 @@ import java.util.List;
  */
 public class TraceTableModel extends AbstractTableModel {
 
+    @Serial
     private static final long serialVersionUID = 1L;
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")

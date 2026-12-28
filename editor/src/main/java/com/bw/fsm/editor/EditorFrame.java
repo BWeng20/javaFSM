@@ -137,10 +137,10 @@ public class EditorFrame extends JFrame {
         addItem(viewMenu, "Fit to Window", KeyStroke.getKeyStroke(KeyEvent.VK_9, ctrl), panel::fitToWindow);
         viewMenu.addSeparator();
         var configuration = panel.getGraphConfiguration();
-        addOption(viewMenu, "Problems", PREFS_PROBLEMS, true, problems::setActive);
-        addOption(viewMenu, "Antialiasing", PREFS_ANTIALIASING, true, configuration::setAntialiasing);
-        addOption(viewMenu, "Fractional Metrics", PREFS_FRACTIONAL_METRICS, true, configuration::setFractionalMetrics);
-        addOption(viewMenu, "Stroke Control Pure", PREFS_STROKE_CONTROL_PURE, true, configuration::setStrokeControlPure);
+        addOption(viewMenu, "Problems", PREFS_PROBLEMS, problems::setActive);
+        addOption(viewMenu, "Antialiasing", PREFS_ANTIALIASING, configuration::setAntialiasing);
+        addOption(viewMenu, "Fractional Metrics", PREFS_FRACTIONAL_METRICS, configuration::setFractionalMetrics);
+        addOption(viewMenu, "Stroke Control Pure", PREFS_STROKE_CONTROL_PURE, configuration::setStrokeControlPure);
 
         JMenuBar menu = new JMenuBar();
         menu.add(fileMenu);
@@ -177,8 +177,11 @@ public class EditorFrame extends JFrame {
         }
     }
 
-    private void addOption(JMenu menu, String text, String key, boolean defaultValue, Consumer<Boolean> setter) {
-        JCheckBoxMenuItem item = new JCheckBoxMenuItem(text, preferences.getBoolean(key, defaultValue));
+    /**
+     * Adds an option that is on by default.
+     */
+    private void addOption(JMenu menu, String text, String key, Consumer<Boolean> setter) {
+        JCheckBoxMenuItem item = new JCheckBoxMenuItem(text, preferences.getBoolean(key, true));
         setter.accept(item.isSelected());
         item.addItemListener(e -> {
             preferences.putBoolean(key, item.isSelected());

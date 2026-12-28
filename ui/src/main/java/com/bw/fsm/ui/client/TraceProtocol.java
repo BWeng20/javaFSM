@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import java.io.Serial;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -58,6 +59,7 @@ public final class TraceProtocol {
      * The connection can't be used.
      */
     public static final class ProtocolException extends Exception {
+        @Serial
         private static final long serialVersionUID = 1L;
 
         ProtocolException(String message) {

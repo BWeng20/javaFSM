@@ -68,7 +68,7 @@ public class GraphPane extends JComponent {
     /**
      * Graph configuration
      */
-    private GraphConfiguration _configuration;
+    private final GraphConfiguration _configuration;
 
     /**
      * Executes the edit-actions.
@@ -225,7 +225,7 @@ public class GraphPane extends JComponent {
                 x /= _configuration._scale;
                 y /= _configuration._scale;
 
-                DrawPrimitive editablePrimitive = clicked.getEditablePrimitiveAt(x, y);
+                DrawPrimitive<JComponent> editablePrimitive = clicked.getEditablePrimitiveAt(x, y);
                 if (editablePrimitive == null) {
                     ModelPrimitive modelPrimitive = clicked.getPrimitiveOf(ModelPrimitive.class);
                     if (modelPrimitive != null) {
@@ -715,7 +715,7 @@ public class GraphPane extends JComponent {
     /**
      * The current selected primitive.
      */
-    protected DrawPrimitive _selectedPrimitive;
+    protected DrawPrimitive<JComponent> _selectedPrimitive;
 
     /**
      * The current active editor component.
@@ -867,7 +867,7 @@ public class GraphPane extends JComponent {
         }
 
         if (_selectedVisual != null && !_selectedVisual.isFlagSet(VisualFlags.SELECTED)) {
-            visual.setFlags(VisualFlags.SELECTED);
+            _selectedVisual.setFlags(VisualFlags.SELECTED);
             triggerRepaint = true;
         }
         List<Visual> visuals = _model.getVisuals();
@@ -934,7 +934,7 @@ public class GraphPane extends JComponent {
      *
      * @param p The primitive
      */
-    public void editPrimitive(DrawPrimitive p) {
+    public void editPrimitive(DrawPrimitive<JComponent> p) {
         if (p != _selectedPrimitive) {
             cancelEdit();
             _selectedPrimitive = p;

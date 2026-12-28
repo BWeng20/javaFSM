@@ -11,13 +11,14 @@ import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 import java.util.Collections;
 import java.util.List;
+import javax.swing.JComponent;
 
 /**
  * A control point of an edge that can be moved. Only drawn if the edge is selected.
  */
 public class PathControlVisual extends Visual implements PathControlPoint {
-    private DrawPrimitive _primitive;
-    private float _radius = 3;
+    private static final float RADIUS = 3;
+    private DrawPrimitive<JComponent> _primitive;
 
     /**
      * Sets the edge.
@@ -44,7 +45,7 @@ public class PathControlVisual extends Visual implements PathControlPoint {
     public PathControlVisual(GraphConfiguration configuration, DrawStyle style) {
         super(null, configuration, style);
         this._vPriority = 3;
-        this._primitive = new Rectangle(-_radius, -_radius, 2 * _radius, 2 * _radius, 0, _configuration, _style, VisualFlags.ALWAYS);
+        this._primitive = new Rectangle(-RADIUS, -RADIUS, 2 * RADIUS, 2 * RADIUS, 0, _configuration, _style, VisualFlags.ALWAYS);
     }
 
     /**
@@ -60,7 +61,7 @@ public class PathControlVisual extends Visual implements PathControlPoint {
     }
 
     @Override
-    public DrawPrimitive getEditablePrimitiveAt(float x, float y) {
+    public DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
         _primitive.setVisual(this);
         return _primitive;
     }
@@ -87,7 +88,7 @@ public class PathControlVisual extends Visual implements PathControlPoint {
     }
 
     @Override
-    public List<DrawPrimitive> getPrimitives() {
+    public List<DrawPrimitive<JComponent>> getPrimitives() {
         return Collections.singletonList(_primitive);
     }
 }

@@ -71,7 +71,7 @@ public class PackageFilesTest {
         PackageFiles files = new PackageFiles(write("a/main.scxml", "<scxml><invoke srcexpr=\"'x' + n\"/></scxml>"));
         assertEquals(files.getMainName(), "main.scxml");
         assertEquals(files.getNotes().size(), 1);
-        assertTrue(files.getNotes().get(0).contains("'x' + n"), files.getNotes().toString());
+        assertTrue(files.getNotes().getFirst().contains("'x' + n"), files.getNotes().toString());
         write("b/x.js", "x");
         files.add(write("b/x1.scxml", "<scxml><script src='x.js'/></scxml>"));
         assertEquals(files.getMainName(), "a/main.scxml");

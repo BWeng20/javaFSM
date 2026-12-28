@@ -544,9 +544,8 @@ public class Fsm {
                 // the event at the point at which it removes it from the external event queue of
                 // the invoking session for processing.
                 ScxmlSession session = gd.child_sessions.get(invokeId);
-                if (session == null) {
-                    // TODO: Clarify, communication error?
-                } else {
+                // TODO: Clarify if a missing session is a communication error.
+                if (session != null) {
                     session.sender.enqueue(externalEvent.get_copy());
                 }
             }

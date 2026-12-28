@@ -1,7 +1,9 @@
 package com.bw.fsm.ui.chart;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
@@ -77,8 +79,8 @@ public class ChartPaneTest {
         assertTrue(getBounds("on").contains(getBounds("red")));
         assertTrue(getBounds("on").contains(getBounds("green")));
         assertTrue(getBounds("both").contains(getBounds("a")));
-        assertTrue(!getBounds("on").intersects(getBounds("both")));
-        assertTrue(!getBounds("red").intersects(getBounds("green")));
+        assertFalse(getBounds("on").intersects(getBounds("both")));
+        assertFalse(getBounds("red").intersects(getBounds("green")));
     }
 
     @Test
@@ -98,10 +100,10 @@ public class ChartPaneTest {
         Rectangle2D.Float bounds = getBounds("red");
         int x = (int) bounds.getCenterX();
         int y = (int) bounds.getCenterY();
-        assertEquals(pane.getVisualAt(x, y), null);
+        assertNull(pane.getVisualAt(x, y));
         pane.dispatchEvent(new MouseEvent(pane, MouseEvent.MOUSE_MOVED, 0, 0, x, y, 0, false));
         assertEquals(getBounds("red"), bounds);
-        assertEquals(pane.getSelectedVisual(), null);
+        assertNull(pane.getSelectedVisual());
     }
 
     @Test

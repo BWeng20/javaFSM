@@ -11,13 +11,14 @@ import com.bw.svg.SVGWriter;
 import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
+import javax.swing.JComponent;
 
 /**
  * A Line.
  */
-public class Line extends DrawPrimitive {
+public class Line extends DrawPrimitive<JComponent> {
 
-    private Line2D.Float _shape;
+    private final Line2D.Float _shape;
 
     /**
      * Creates a new Line Primitive.

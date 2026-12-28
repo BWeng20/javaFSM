@@ -67,7 +67,7 @@ public class Main {
             NullDatamodel.register();
             RFsmExpressionDatamodel.register();
 
-            String arg = arguments.final_args.get(0);
+            String arg = arguments.final_args.getFirst();
 
             Path runConfigPath = Paths.get(arg);
             Path runConfigFolder = runConfigPath.getParent().toAbsolutePath();
@@ -98,9 +98,8 @@ public class Main {
                         executor, Collections.emptyList(), m.options.trace.mode
                 );
 
-                Timer watchdog = null;
                 if (m.timeoutMS > 0) {
-                    watchdog = new Timer(m.timeoutMS, e -> {
+                    final Timer watchdog = new Timer(m.timeoutMS, e -> {
                         if (session.thread.isAlive()) {
                             session.cancel();
                         }

@@ -11,6 +11,6 @@ public class ParamPair {
 
     @Override
     public String toString() {
-        return name + "=" + String.valueOf(value);
+        return name + "=" + value;
     }
 }

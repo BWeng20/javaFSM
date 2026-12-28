@@ -13,6 +13,7 @@ import com.bw.svg.SVGWriter;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import javax.swing.JComponent;
 
 /**
  * A transition without a target in the shown diagram: it has no target at all, or it leaves the shown state.<br>
@@ -107,7 +108,7 @@ class TransitionRowVisual extends GenericPrimitiveVisual {
     }
 
     @Override
-    public DrawPrimitive getEditablePrimitiveAt(float x, float y) {
+    public DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
         return null;
     }
 

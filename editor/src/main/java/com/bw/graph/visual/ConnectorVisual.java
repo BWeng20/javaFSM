@@ -17,6 +17,7 @@ import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import javax.swing.JComponent;
 
 /**
  * Used to visualize connectors in different modes.<br>
@@ -27,7 +28,7 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
      * All primitives of this connector.<br>
      * Additional primitives may be added by inheritances.
      */
-    protected List<DrawPrimitive> _primitives = new ArrayList<>();
+    protected List<DrawPrimitive<JComponent>> _primitives = new ArrayList<>();
 
     /**
      * The radius of the connector circle.
@@ -41,9 +42,9 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
      */
     protected Point2D.Float _relativePosition;
 
-    private Point2D.Float _dragPosition = new Point2D.Float(0, 0);
+    private final Point2D.Float _dragPosition = new Point2D.Float(0, 0);
 
-    private Point2D.Float _startDragRelativePosition = new Point2D.Float(0, 0);
+    private final Point2D.Float _startDragRelativePosition = new Point2D.Float(0, 0);
 
     private Visual _targetedParentChild;
 
@@ -114,7 +115,7 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
 
             g2.translate(pt.x, pt.y);
             try {
-                for (DrawPrimitive primitive : _primitives)
+                for (DrawPrimitive<JComponent> primitive : _primitives)
                     primitive.draw(g2);
             } finally {
                 g2.translate(-pt.x, -pt.y);
@@ -152,10 +153,10 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
     }
 
     @Override
-    public DrawPrimitive getEditablePrimitiveAt(float x, float y) {
+    public DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
         Point2D.Float pt = new Point2D.Float();
         getAbsolutePosition(pt);
-        for (DrawPrimitive primitive : _primitives) {
+        for (DrawPrimitive<JComponent> primitive : _primitives) {
             if (primitive.getBounds2D(pt, null)
                     .contains(x, y)) {
                 primitive.setVisual(this);
@@ -263,7 +264,7 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
     }
 
     @Override
-    public List<DrawPrimitive> getPrimitives() {
+    public List<DrawPrimitive<JComponent>> getPrimitives() {
         return Collections.unmodifiableList(_primitives);
     }
 

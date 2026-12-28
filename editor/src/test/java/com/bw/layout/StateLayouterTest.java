@@ -40,8 +40,8 @@ public class StateLayouterTest {
         for (LayoutEdge edge : layout(RandomGraphs.create(seed, nodes, edges, false)).getEdges()) {
             List<LayoutPoint> points = edge.getPoints();
             assertTrue(points.size() > 1, edge.toString());
-            assertOnBorder(points.get(0), edge.getFrom(), edge);
-            assertOnBorder(points.get(points.size() - 1), edge.getTo(), edge);
+            assertOnBorder(points.getFirst(), edge.getFrom(), edge);
+            assertOnBorder(points.getLast(), edge.getTo(), edge);
         }
     }
 

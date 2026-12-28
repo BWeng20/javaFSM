@@ -15,7 +15,7 @@ import java.awt.geom.Point2D;
  * A Circle.
  */
 public class Circle extends ShapePrimitiveBase {
-    private float _diameter;
+    private final float _diameter;
 
     /**
      * Creates a new Circle Primitive.
