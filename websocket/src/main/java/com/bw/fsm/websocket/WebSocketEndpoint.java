@@ -515,6 +515,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
 
         Server(InetSocketAddress address) {
             super(address, 1, List.of(create_draft()));
+            setWebSocketFactory(new ServerSocketFactory());
             setDaemon(true);
             setTcpNoDelay(true);
             setConnectionLostTimeout(PING_INTERVAL_S);

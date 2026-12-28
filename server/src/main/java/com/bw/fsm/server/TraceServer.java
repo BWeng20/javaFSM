@@ -2,6 +2,7 @@ package com.bw.fsm.server;
 
 import com.bw.fsm.FsmServer;
 import com.bw.fsm.Log;
+import com.bw.fsm.websocket.ServerSocketFactory;
 import org.java_websocket.WebSocket;
 import org.java_websocket.WebSocketImpl;
 import org.java_websocket.drafts.Draft;
@@ -114,6 +115,7 @@ public final class TraceServer implements AutoCloseable {
 
         SocketServer(InetSocketAddress address) {
             super(address, 1, List.of(new Draft_6455(List.of(), MAX_REQUEST_SIZE)));
+            setWebSocketFactory(new ServerSocketFactory());
             setDaemon(true);
             // Traces are small and shall be shown immediately.
             setTcpNoDelay(true);
