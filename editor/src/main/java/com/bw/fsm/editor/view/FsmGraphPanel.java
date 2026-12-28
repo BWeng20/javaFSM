@@ -222,16 +222,25 @@ public class FsmGraphPanel extends JPanel {
     }
 
     /**
-     * Gets the selected transition, also if only one of its connectors or control points is selected.
+     * Gets the visual of the selected transition, also if only one of its connectors or control points is selected.
+     *
+     * @return null if no transition is selected.
      */
-    private TransitionVisual getSelectedTransition() {
+    private Visual getSelectedTransition() {
         Visual selected = pane.getSelectedVisual();
         if (selected instanceof ConnectorVisual connector) {
             selected = connector.getEdgeVisual().getParentEdge();
         } else if (selected instanceof PathControlVisual control) {
             selected = control.getEdgeVisual().getParentEdge();
         }
-        return selected instanceof TransitionVisual visual && visual.getTransition() != null ? visual : null;
+        return getTransition(selected) == null ? null : selected;
+    }
+
+    private static TransitionNode getTransition(Visual visual) {
+        if (visual instanceof TransitionRowVisual row) {
+            return row.getTransition();
+        }
+        return visual instanceof TransitionVisual transition ? transition.getTransition() : null;
     }
 
     private void change(Change change) throws EditException {
@@ -356,7 +365,7 @@ public class FsmGraphPanel extends JPanel {
     private JPopupMenu createPopup(Point2D.Float position) {
         JPopupMenu menu = new JPopupMenu();
         StateNode state = getState(pane.getSelectedVisual());
-        TransitionVisual transition = getSelectedTransition();
+        Visual transition = getSelectedTransition();
         if (state != null) {
             addItem(menu, "New Transition...", () -> addTransition(state));
             if (state.canHaveChildren()) {
@@ -365,11 +374,11 @@ public class FsmGraphPanel extends JPanel {
             addItem(menu, "Delete State", this::deleteSelected);
         } else if (transition != null) {
             addItem(menu, "Edit Transition...", () -> pane.editVisual(transition));
-            if (transition.getTransition().getData().targets().size() == 1) {
-                addItem(menu, "Add Control Point", () -> addControlPoint(transition, position));
-                if (!transition.getControlPoints().isEmpty()) {
+            if (transition instanceof TransitionVisual edge && edge.getTransition().getData().targets().size() == 1) {
+                addItem(menu, "Add Control Point", () -> addControlPoint(edge, position));
+                if (!edge.getControlPoints().isEmpty()) {
                     addItem(menu, "Remove Control Points", () -> changeWithMessage(() ->
-                            document.setControlPoints(transition.getTransition(), List.of())));
+                            document.setControlPoints(edge.getTransition(), List.of())));
                 }
             }
             addItem(menu, "Delete Transition", this::deleteSelected);
@@ -471,11 +480,11 @@ public class FsmGraphPanel extends JPanel {
      */
     public void deleteSelected() {
         StateNode state = getState(pane.getSelectedVisual());
-        TransitionVisual transition = getSelectedTransition();
+        TransitionNode transition = getTransition(getSelectedTransition());
         if (state != null) {
             changeWithMessage(() -> document.removeState(state));
         } else if (transition != null) {
-            changeWithMessage(() -> document.removeTransition(transition.getTransition()));
+            changeWithMessage(() -> document.removeTransition(transition));
         }
     }
 

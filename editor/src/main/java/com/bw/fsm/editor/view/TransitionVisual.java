@@ -60,8 +60,9 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
      * @param sourceState The source visual.
      * @param transition  The transition or null for start nodes without explicit transition.
      * @param targets     The list of targets.
+     * @param text        The lines of text to show at the source.
      */
-    TransitionVisual(Visual sourceState, TransitionNode transition, List<Target> targets,
+    TransitionVisual(Visual sourceState, TransitionNode transition, List<Target> targets, List<String> text,
                      GraphConfiguration configuration, DrawStyle style) {
         super(null, configuration, style);
         _transition = transition;
@@ -75,7 +76,7 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
             _targetIndices.add(target.index());
         }
 
-        _text = transition == null || !(sourceState instanceof StateVisual) ? List.of() : getText(transition);
+        _text = text;
     }
 
     /**
@@ -124,7 +125,8 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
         final float linesHeight = (_text.size() - 1) * fm.getHeight();
         final Point2D.Float source = new Point2D.Float();
         _source.getControlPosition(source);
-        final Rectangle2D.Float state = ((StateVisual) _source.getParentVisual()).getPosAndBounds().bounds();
+        final StateVisual sourceState = (StateVisual) _source.getParentVisual();
+        final Rectangle2D.Float state = sourceState.getPosAndBounds().bounds();
 
         var tc = getTargetConnectors();
         if (tc.stream().allMatch(c -> c.getParentVisual() == _source.getParentVisual())) {
@@ -148,7 +150,7 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
             source.y += target.y < source.y ? TEXT_DISTANCE + fm.getAscent() : -TEXT_DISTANCE - fm.getDescent() - linesHeight;
         } else {
             source.x += TEXT_DISTANCE;
-            source.y += source.y > state.getCenterY() ? TEXT_DISTANCE + fm.getAscent()
+            source.y += source.y > state.getCenterY() ? TEXT_DISTANCE + fm.getAscent() + sourceState.getListHeight()
                     : -TEXT_DISTANCE - fm.getDescent() - linesHeight;
         }
         return source;

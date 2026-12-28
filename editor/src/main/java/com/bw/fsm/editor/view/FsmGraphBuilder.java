@@ -35,6 +35,11 @@ public class FsmGraphBuilder {
      */
     private static final float COLUMN_HEIGHT = 600;
 
+    /**
+     * Distance between the list of transitions and a loop at the same state.
+     */
+    private static final float LIST_LOOP_DISTANCE = 5;
+
     private final ScxmlDocument _document;
     private final FsmGraphConfiguration _configuration;
     private final FsmStyles _styles;
@@ -98,7 +103,8 @@ public class FsmGraphBuilder {
         for (StateNode state : parent.getChildren()) {
             PosAndBounds stored = state.getPosition();
             if (stored != null) {
-                firstY = Math.max(firstY, stored.position().y + stored.bounds().height + GAP_Y);
+                firstY = Math.max(firstY, stored.position().y + stored.bounds().height
+                        + getListHeight(parent, state) + GAP_Y);
             }
         }
         Map<StateNode, StateVisual> visuals = new HashMap<>();
@@ -114,14 +120,15 @@ public class FsmGraphBuilder {
                 }
                 VisualModel childModel = state.getChildren().isEmpty() ? null : createModel(state);
                 StateVisual visual = new StateVisual(state, childModel, x, y, _configuration, _styles, _editable);
+                visual.setListHeight(getListHeight(parent, state));
                 visuals.put(state, visual);
                 if (state.getPosition() == null) {
-                    y += visual.getSize()._height + GAP_Y;
-                    columnWidth = Math.max(columnWidth, visual.getSize()._width);
+                    y += visual.getSize()._height + visual.getListHeight() + GAP_Y;
+                    columnWidth = Math.max(columnWidth, Math.max(visual.getSize()._width, getListWidth(parent, state)));
                 }
             }
             if (columnWidth > 0) {
-                x += columnWidth + Math.max(GAP_X, getMaxTextWidth(column) + _fh);
+                x += columnWidth + Math.max(GAP_X, getMaxTextWidth(parent, column) + _fh);
             }
         }
         _stateVisuals.putAll(visuals);
@@ -157,11 +164,12 @@ public class FsmGraphBuilder {
         return columns;
     }
 
-    private float getMaxTextWidth(List<StateNode> states) {
+    private float getMaxTextWidth(StateNode parent, List<StateNode> states) {
         FontMetrics fm = _styles.edge().getFontMetrics();
         return (float) states.stream()
                 .flatMap(state -> state.getTransitions().stream())
-                .flatMap(transition -> TransitionVisual.getText(transition).stream())
+                .filter(transition -> !isListed(parent, transition))
+                .flatMap(transition -> getText(parent, transition).stream())
                 .mapToDouble(fm::stringWidth).max().orElse(0);
     }
 
@@ -180,6 +188,54 @@ public class FsmGraphBuilder {
 
     private List<StateNode> getVisibleStates(StateNode parent, List<String> ids) {
         return ids.stream().map(id -> getVisibleState(parent, _document.getState(id))).filter(Objects::nonNull).toList();
+    }
+
+    /**
+     * Checks if a transition has no target in the shown diagram. These transitions are listed below their source.
+     */
+    private boolean isListed(StateNode parent, TransitionNode transition) {
+        return getVisibleStates(parent, transition.getData().targets()).isEmpty();
+    }
+
+    /**
+     * Gets the lines of text of a transition, including the targets that are not part of the shown diagram.
+     */
+    private List<String> getText(StateNode parent, TransitionNode transition) {
+        List<String> text = new ArrayList<>(TransitionVisual.getText(transition));
+        List<String> outside = transition.getData().targets().stream()
+                .filter(id -> getVisibleState(parent, _document.getState(id)) == null).toList();
+        if (!outside.isEmpty()) {
+            text.add("\u2192 " + String.join(" ", outside));
+        }
+        return text;
+    }
+
+    private String getListText(StateNode parent, TransitionNode transition) {
+        List<String> text = getText(parent, transition);
+        return text.isEmpty() ? "(empty)" : String.join(" ", text);
+    }
+
+    private float getListWidth(StateNode parent, StateNode state) {
+        return (float) state.getTransitions().stream().filter(transition -> isListed(parent, transition))
+                .mapToDouble(transition -> TransitionRowVisual.getWidth(getListText(parent, transition), _styles))
+                .max().orElse(0);
+    }
+
+    /**
+     * Gets the height of the list of transitions, including the distance to the state.
+     */
+    private float getListHeight(StateNode parent, StateNode state) {
+        long count = state.getTransitions().stream().filter(transition -> isListed(parent, transition)).count();
+        return count == 0 ? 0 : getListDistance(parent, state) + count * TransitionRowVisual.getHeight(_styles);
+    }
+
+    /**
+     * The list has to start below the loops at the lower right corner.
+     */
+    private float getListDistance(StateNode parent, StateNode state) {
+        boolean hasLoop = state.getTransitions().stream().anyMatch(transition ->
+                getVisibleStates(parent, transition.getData().targets()).equals(List.of(state)));
+        return hasLoop ? TransitionVisual.SELF_TRANSITION_SIZE * 1.25f + LIST_LOOP_DISTANCE : 0;
     }
 
     /**
@@ -226,12 +282,21 @@ public class FsmGraphBuilder {
     }
 
     private void createTransitions(StateNode parent, StateNode state, VisualModel model) {
+        StateVisual source = _stateVisuals.get(state);
         int selfTransitions = 0;
+        float listDistance = getListDistance(parent, state);
         for (TransitionNode transition : state.getTransitions()) {
-            List<TransitionVisual.Target> targets = getTargets(parent, transition.getData().targets());
-            if (!targets.isEmpty()) {
-                StateVisual source = _stateVisuals.get(state);
-                TransitionVisual visual = createEdge(source, transition, targets, model);
+            if (isListed(parent, transition)) {
+                TransitionRowVisual row = new TransitionRowVisual(source, transition, getListText(parent, transition),
+                        listDistance, _configuration, _styles);
+                if (_editable) {
+                    row.setEditor(new TransitionEditor(transition, _document.getStateIds()));
+                }
+                model.addVisual(row);
+                listDistance += TransitionRowVisual.getHeight(_styles);
+            } else {
+                List<TransitionVisual.Target> targets = getTargets(parent, transition.getData().targets());
+                TransitionVisual visual = createEdge(source, transition, targets, getText(parent, transition), model);
                 if (targets.size() == 1 && targets.getFirst().visual() == source) {
                     setSelfTransitionPath(visual, source, ++selfTransitions);
                 }
@@ -240,8 +305,8 @@ public class FsmGraphBuilder {
     }
 
     private TransitionVisual createEdge(Visual source, TransitionNode transition, List<TransitionVisual.Target> targets,
-                                        VisualModel model) {
-        TransitionVisual visual = new TransitionVisual(source, transition, targets, _configuration, _styles.edge());
+                                        List<String> text, VisualModel model) {
+        TransitionVisual visual = new TransitionVisual(source, transition, targets, text, _configuration, _styles.edge());
         if (transition != null) {
             setStoredLayout(visual, transition);
             if (_editable && transition != transition.getSource().getInitial()) {
@@ -322,7 +387,7 @@ public class FsmGraphBuilder {
         if (!targets.isEmpty()) {
             StartVisual start = new StartVisual(parent, _fh / 2, _fh, _fh / 2, _configuration, _styles.start());
             model.addVisual(start);
-            createEdge(start, transition, targets, model);
+            createEdge(start, transition, targets, List.of(), model);
         }
     }
 }

@@ -39,6 +39,10 @@ public class StateVisual extends GenericPrimitiveVisual {
     private final FsmStyles _styles;
     private final Dimension2DFloat _size;
     private Rectangle _connectorFrame;
+    /**
+     * Height of the list of transitions below the state.
+     */
+    private float _listHeight;
 
     /**
      * Create a state.
@@ -288,6 +292,14 @@ public class StateVisual extends GenericPrimitiveVisual {
 
     Dimension2DFloat getSize() {
         return _size;
+    }
+
+    void setListHeight(float height) {
+        _listHeight = height;
+    }
+
+    float getListHeight() {
+        return _listHeight;
     }
 
     @Override

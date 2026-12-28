@@ -178,6 +178,7 @@ gradlew :javaFSM-editor:run --args="../src/examples/resources/TrafficLight.scxml
 
 + States with inner states contain a small image of them. A double-click on the image shows the inner states, the buttons below the 
   diagram go back.
++ Transitions without target and transitions that leave the shown state are listed below their source, e.g. `[error.*] → off`.
 + States, start nodes, the ends of transitions and control points can be moved with the mouse.
 + A double-click on the name renames a state, together with all references in the file. Only uses of `In()` inside of expressions have to be 
   changed manually.
@@ -207,8 +208,8 @@ The layout is stored inside the SCXML file, by additional attributes with the na
 
 States without position are arranged in columns, ordered by the number of transitions that are needed to reach them.
 
-Limits: transitions without target and transitions that leave the shown state are not visible in the diagram. Included files 
-(`xi:include`) are not shown. Executable content, data and invokes can only be changed in a text editor.
+Limits: the list of transitions below a state can't be moved separately. Included files (`xi:include`) are not shown. 
+Executable content, data and invokes can only be changed in a text editor.
 
 ## Events of other Programs
 

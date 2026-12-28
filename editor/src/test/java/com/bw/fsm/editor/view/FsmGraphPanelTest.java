@@ -268,6 +268,66 @@ public class FsmGraphPanelTest {
         assertFalse(document.isModified());
     }
 
+    private List<TransitionRowVisual> getRows() {
+        return pane.getModel().getVisuals().stream().filter(TransitionRowVisual.class::isInstance)
+                .map(TransitionRowVisual.class::cast).toList();
+    }
+
+    @Test
+    public void transitionsWithoutVisibleTargetAreListed() throws Exception {
+        document = new ScxmlDocument("""
+                <scxml>
+                    <state id="a">
+                        <state id="a1">
+                            <transition event="stay"/>
+                            <transition event="leave" target="b"/>
+                            <transition event="up" target="a"/>
+                            <transition event="visible" target="a2"/>
+                            <transition target="unknown"/>
+                        </state>
+                        <state id="a2"/>
+                    </state>
+                    <state id="b"/>
+                </scxml>""");
+        panel.setDocument(document);
+        assertTrue(getRows().isEmpty());
+        Rectangle2D.Float a = getBounds("a");
+        doubleClick(a.getCenterX(), a.getCenterY() + 20);
+        List<TransitionNode> transitions = document.getState("a1").getTransitions();
+        assertEquals(getRows().stream().map(TransitionRowVisual::getTransition).toList(),
+                List.of(transitions.get(0), transitions.get(1), transitions.get(2), transitions.get(4)));
+
+        // Each line is found at its own position
+        for (TransitionRowVisual row : getRows()) {
+            Rectangle2D.Float bounds = row.getAbsoluteBounds2D(null);
+            double y = bounds.getMaxY() - 4;
+            send(MouseEvent.MOUSE_PRESSED, bounds.x + 20, y, 1);
+            send(MouseEvent.MOUSE_RELEASED, bounds.x + 20, y, 1);
+            assertTrue(pane.getSelectedVisual() == row);
+        }
+
+        // It can't be moved, but it follows the state
+        TransitionRowVisual row = getRows().get(1);
+        Rectangle2D.Float bounds = row.getAbsoluteBounds2D(null);
+        drag(bounds.x + 20, bounds.getMaxY() - 4, bounds.x + 90, bounds.getMaxY() + 50);
+        assertFalse(document.isModified());
+        assertEquals(row.getAbsoluteBounds2D(null), bounds);
+        Rectangle2D.Float a1 = getBounds("a1");
+        drag(a1.getCenterX(), a1.getCenterY(), a1.getCenterX() + 30, a1.getCenterY());
+        assertEquals(getRows().get(1).getAbsoluteBounds2D(null).x, bounds.x + 30, 0.01);
+
+        List<Runnable> accept = new ArrayList<>();
+        pane.setDialogHandler(new TestDialogHandler(accept));
+        bounds = getRows().get(1).getAbsoluteBounds2D(null);
+        doubleClick(bounds.x + 20, bounds.getMaxY() - 4);
+        assertEquals(accept.size(), 1);
+
+        pane.setSelectedVisual(getRows().getFirst());
+        panel.deleteSelected();
+        assertEquals(getRows().size(), 3);
+        assertEquals(document.getState("a1").getTransitions().getFirst().getData().events(), List.of("leave"));
+    }
+
     /**
      * Collects the actions of the Ok button.
      */

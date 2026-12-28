@@ -55,6 +55,27 @@ public class SvgExportTest {
     }
 
     @Test
+    public void allTransitionsAreExported() throws Exception {
+        ScxmlDocument document = new ScxmlDocument("""
+                <scxml>
+                    <state id="a">
+                        <state id="a1">
+                            <transition event="stay" cond="x"/>
+                            <transition event="leave error" target="b"/>
+                            <transition event="split" target="a2 b"/>
+                            <transition event="loop" target="a1"/>
+                            <transition/>
+                        </state>
+                        <state id="a2"/>
+                    </state>
+                    <state id="b"/>
+                </scxml>""");
+        List<String> texts = getTexts(parse(SvgExport.toSvg(document, document.getState("a"))));
+        assertTrue(texts.containsAll(List.of("[stay] ?x", "[leave/error] \u2192 b", "[split]", "\u2192 b", "[loop]",
+                "(empty)")), "" + texts);
+    }
+
+    @Test
     public void specialCharactersAreEscaped() throws Exception {
         ScxmlDocument document = new ScxmlDocument(
                 "<scxml name='&lt;&amp;'><state id='a'><transition cond='1 &lt; 2 &amp;&amp; 3 > 2' target='a'/></state></scxml>");
