@@ -14,6 +14,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.PrintStream;
 import java.util.*;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -80,7 +81,10 @@ public class Fsm {
     public String caller_invoke_id;
     public Integer parent_session_id;
 
-    public Timer timer;
+    /**
+     * Executes delayed actions, created with the first one.
+     */
+    private ScheduledThreadPoolExecutor timer;
 
     public int generate_id_count = 0;
 
@@ -1983,11 +1987,19 @@ public class Fsm {
             return null;
         }
         if (timer == null)
-            timer = new Timer("timer_" + this.name, true);
+            timer = create_timer();
+        return new FsmTimer(timer, delay_ms, r);
+    }
 
-        FsmTimer fsmTimer = new FsmTimer(r);
-        timer.schedule(fsmTimer, delay_ms);
-        return fsmTimer;
+    private ScheduledThreadPoolExecutor create_timer() {
+        final var executor = new ScheduledThreadPoolExecutor(1, action -> {
+            final Thread thread = new Thread(action, "timer_" + this.name);
+            thread.setDaemon(true);
+            return thread;
+        });
+        executor.setRemoveOnCancelPolicy(true);
+        executor.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+        return executor;
     }
 
     /**
@@ -1995,7 +2007,7 @@ public class Fsm {
      */
     private synchronized void stop_timer() {
         if (timer != null) {
-            timer.cancel();
+            timer.shutdown();
             timer = null;
         }
     }
