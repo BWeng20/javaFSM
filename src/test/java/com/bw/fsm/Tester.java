@@ -108,14 +108,21 @@ public class Tester {
         this.config = config;
     }
 
+    /**
+     * Tests can be started by several threads, all have to wait until this is done.
+     */
+    private static synchronized void register_datamodels() {
+        if (!modelsInitialized) {
+            ECMAScriptDatamodel.register();
+            NullDatamodel.register();
+            RFsmExpressionDatamodel.register();
+            modelsInitialized = true;
+        }
+    }
+
     public boolean runTest(Fsm fsm, IncludePaths include_paths, TraceMode traceMode) {
         if (config != null) {
-            if (!modelsInitialized) {
-                modelsInitialized = true;
-                ECMAScriptDatamodel.register();
-                NullDatamodel.register();
-                RFsmExpressionDatamodel.register();
-            }
+            register_datamodels();
             TestUseCase test = new TestUseCase();
             test.name = fsm.name;
             test.fsm = fsm;

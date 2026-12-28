@@ -4,16 +4,16 @@ import com.bw.fsm.Log;
 import com.bw.fsm.datamodel.null_datamodel.NullDatamodel;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public abstract class DatamodelFactory {
 
     /// Create a NEW datamodel.
     public abstract Datamodel create(GlobalData global_data, Map<String, String> options);
 
-    private static final Map<String, DatamodelFactory> datamodel_factories = new HashMap<>();
+    private static final Map<String, DatamodelFactory> datamodel_factories = new ConcurrentHashMap<>();
 
     /**
      * Register a new Datamodel.\
