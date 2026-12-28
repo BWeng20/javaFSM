@@ -8,6 +8,7 @@ import com.bw.fsm.editor.document.StateNode;
 import com.bw.fsm.editor.document.StateType;
 import com.bw.fsm.editor.document.TransitionData;
 import com.bw.fsm.editor.document.TransitionNode;
+import com.bw.graph.editor.ConnectHandler;
 import com.bw.graph.editor.EditException;
 import com.bw.graph.editor.GraphPane;
 import com.bw.graph.editor.InteractionAdapter;
@@ -32,6 +33,7 @@ import java.awt.FlowLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -90,6 +92,25 @@ public class FsmGraphPanel extends JPanel {
 
         pane.setOpaque(true);
         pane.setEditHandler(this::execute);
+        pane.setConnectHandler(new ConnectHandler() {
+            @Override
+            public boolean isSource(Visual visual) {
+                if (visual instanceof StartVisual start) {
+                    return start.getParentState().getKind() != StateNode.Kind.PARALLEL;
+                }
+                return visual instanceof StateVisual state && state.getState().getKind() != StateNode.Kind.FINAL;
+            }
+
+            @Override
+            public boolean isTarget(Visual visual) {
+                return visual instanceof StateVisual;
+            }
+
+            @Override
+            public void connect(Visual source, Visual target) {
+                FsmGraphPanel.this.connect(source, getState(target));
+            }
+        });
         pane.addInteractionListener(new InteractionAdapter() {
             @Override
             public void hierarchyChanged() {
@@ -346,13 +367,22 @@ public class FsmGraphPanel extends JPanel {
     private void moveConnector(ConnectorVisual connector) throws EditException {
         TransitionVisual visual = (TransitionVisual) connector.getEdgeVisual().getParentEdge();
         TransitionNode transition = visual.getTransition();
+        int targetIndex = visual.getTargetIndex(connector);
+        StateNode newTarget = targetIndex < 0 ? null : getOtherStateAt(connector);
+        if (newTarget != null) {
+            if (visual.getSourceConnector().getParentVisual() instanceof StartVisual) {
+                change(() -> document.setInitial(newTarget));
+            } else {
+                change(() -> setTarget(transition, targetIndex, newTarget));
+            }
+            return;
+        }
         if (transition == null) {
             // There is no element in the file for it.
             refresh();
             listener.message("This connector can only be moved if the state has an <initial> element");
             return;
         }
-        int targetIndex = visual.getTargetIndex(connector);
         if (targetIndex < 0) {
             change(() -> document.setSourcePosition(transition, connector.getRelativePosition()));
             return;
@@ -365,6 +395,64 @@ public class FsmGraphPanel extends JPanel {
         }
         positions.set(targetIndex, connector.getRelativePosition());
         change(() -> document.setTargetPositions(transition, positions));
+    }
+
+    /**
+     * Gets the state where a moved connector was dropped.
+     *
+     * @return null if the connector is still at its own state or if there is no state.
+     */
+    private StateNode getOtherStateAt(ConnectorVisual connector) {
+        Point2D.Float position = new Point2D.Float();
+        connector.getControlPosition(position);
+        Rectangle2D.Float own = ((StateVisual) connector.getParentVisual()).getPosAndBounds().bounds();
+        // Also at the border
+        if (new Rectangle2D.Float(own.x - 1, own.y - 1, own.width + 2, own.height + 2).contains(position)) {
+            return null;
+        }
+        return pane.getModel().getVisuals().reversed().stream()
+                .filter(visual -> visual instanceof StateVisual state && state != connector.getParentVisual()
+                        && state.getPosAndBounds().bounds().contains(position))
+                .map(FsmGraphPanel::getState).findFirst().orElse(null);
+    }
+
+    private void setTarget(TransitionNode transition, int index, StateNode target) throws DocumentException {
+        checkHasName(target);
+        TransitionData data = transition.getData();
+        List<String> targets = new ArrayList<>(data.targets());
+        targets.set(index, target.getId());
+        document.changeTransition(transition, new TransitionData(data.internal(), data.events(), data.condition(),
+                targets.stream().distinct().toList()));
+    }
+
+    private static void checkHasName(StateNode target) throws DocumentException {
+        if (target.getId() == null) {
+            throw new DocumentException("The target needs a name");
+        }
+    }
+
+    /**
+     * Executes a line drawn by the user.
+     */
+    private void connect(Visual source, StateNode target) {
+        if (source instanceof StartVisual) {
+            changeWithMessage(() -> document.setInitial(target));
+            return;
+        }
+        try {
+            checkHasName(target);
+        } catch (DocumentException e) {
+            showError(e.getMessage());
+            return;
+        }
+        StateNode state = getState(source);
+        TransitionData data = new TransitionData(false, List.of(), null, List.of(target.getId()));
+        if (state.getKind() == StateNode.Kind.HISTORY) {
+            // Nothing else is possible, so there is nothing to ask.
+            changeWithMessage(() -> document.addTransition(state, data));
+        } else {
+            addTransition(state, data);
+        }
     }
 
     private static List<Point2D.Float> getControlPoints(TransitionVisual visual) {
@@ -384,7 +472,8 @@ public class FsmGraphPanel extends JPanel {
         StateNode state = getState(pane.getSelectedVisual());
         Visual transition = getSelectedTransition();
         if (state != null) {
-            addItem(menu, "New Transition...", () -> addTransition(state));
+            addItem(menu, "New Transition...", () -> addTransition(state,
+                    new TransitionData(false, List.of(), null, List.of())));
             if (state.canHaveChildren()) {
                 addItem(menu, "New Inner State...", () -> addState(state, null));
             }
@@ -470,8 +559,13 @@ public class FsmGraphPanel extends JPanel {
         changeWithMessage(() -> document.removeLayout(level));
     }
 
-    private void addTransition(StateNode source) {
-        TransitionData data = new TransitionData(false, List.of(), null, List.of());
+    /**
+     * Asks for the properties of a new transition and adds it.
+     *
+     * @param initialData The values to start with.
+     */
+    void addTransition(StateNode source, TransitionData initialData) {
+        TransitionData data = initialData;
         while (true) {
             TransitionForm form = new TransitionForm(data, document.getStateIds());
             if (JOptionPane.showConfirmDialog(this, form, "New Transition", JOptionPane.OK_CANCEL_OPTION,

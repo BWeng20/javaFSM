@@ -180,6 +180,10 @@ gradlew :javaFSM-editor:run --args="../src/examples/resources/TrafficLight.scxml
 + States, start nodes, the ends of transitions and control points can be moved with the mouse.
 + A double-click on the name renames a state, together with all references in the file. Only uses of `In()` inside of expressions have to be 
   changed manually.
++ Shift + drag from one state to another draws a new transition, then a dialog asks for events and condition. To get a transition to the 
+  same state, leave the state and go back. Shift + drag from the start node sets the initial state.
++ If the target end of a transition is dropped on another state, this becomes the new target. The end of the start arrow sets the 
+  initial state this way.
 + A double-click on a transition changes type, events, condition and targets. 
 + The context menu adds and deletes states, transitions and control points and arranges the states.
 + The context menu of a state also changes its type (state, parallel, final, history) and sets the initial state. Only types that are 

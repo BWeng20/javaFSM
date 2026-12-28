@@ -5,9 +5,11 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 
+import com.bw.fsm.editor.document.DiagramLayout;
 import com.bw.fsm.editor.document.ScxmlDocument;
 import com.bw.fsm.editor.document.StateNode;
 import com.bw.fsm.editor.document.StateType;
+import com.bw.fsm.editor.document.TransitionData;
 import com.bw.fsm.editor.document.TransitionNode;
 import com.bw.graph.editor.DialogHandler;
 import com.bw.graph.editor.GraphPane;
@@ -52,6 +54,10 @@ public class FsmGraphPanelTest {
             """;
 
     private final List<String> messages = new ArrayList<>();
+    /**
+     * The transitions the user was asked for.
+     */
+    private final List<String> newTransitions = new ArrayList<>();
     private int changes;
     private ScxmlDocument document;
     private FsmGraphPanel panel;
@@ -61,6 +67,7 @@ public class FsmGraphPanelTest {
     public void createPanel() throws Exception {
         changes = 0;
         messages.clear();
+        newTransitions.clear();
         panel = new FsmGraphPanel(new FsmGraphPanel.Listener() {
             @Override
             public void documentChanged() {
@@ -71,7 +78,13 @@ public class FsmGraphPanelTest {
             public void message(String message) {
                 messages.add(message);
             }
-        });
+        }) {
+            @Override
+            void addTransition(StateNode source, TransitionData data) {
+                // There is no dialog without a window
+                newTransitions.add(source.getId() + "->" + String.join(" ", data.targets()));
+            }
+        };
         pane = panel.getGraphPane();
         document = new ScxmlDocument(TEXT);
         panel.setDocument(document);
@@ -96,7 +109,11 @@ public class FsmGraphPanelTest {
     }
 
     private void send(int type, double x, double y, int clicks) {
-        pane.dispatchEvent(new MouseEvent(pane, type, 0, InputEvent.BUTTON1_DOWN_MASK, (int) x, (int) y, clicks, false,
+        send(type, x, y, clicks, 0);
+    }
+
+    private void send(int type, double x, double y, int clicks, int modifiers) {
+        pane.dispatchEvent(new MouseEvent(pane, type, 0, InputEvent.BUTTON1_DOWN_MASK | modifiers, (int) x, (int) y, clicks, false,
                 MouseEvent.BUTTON1));
     }
 
@@ -113,6 +130,24 @@ public class FsmGraphPanelTest {
         send(MouseEvent.MOUSE_DRAGGED, toX, toY, 0);
         send(MouseEvent.MOUSE_RELEASED, toX, toY, 1);
         paint();
+    }
+
+    /**
+     * Draws a line with Shift + drag.
+     */
+    private void connect(double... points) {
+        int shift = InputEvent.SHIFT_DOWN_MASK;
+        send(MouseEvent.MOUSE_PRESSED, points[0], points[1], 1, shift);
+        for (int i = 2; i < points.length; i += 2) {
+            send(MouseEvent.MOUSE_DRAGGED, points[i], points[i + 1], 0, shift);
+            paint();
+        }
+        send(MouseEvent.MOUSE_RELEASED, points[points.length - 2], points[points.length - 1], 1, shift);
+        paint();
+    }
+
+    private Visual getStart() {
+        return pane.getModel().getVisuals().stream().filter(StartVisual.class::isInstance).findFirst().orElseThrow();
     }
 
     private void sendWheel(int modifiers) {
@@ -226,6 +261,82 @@ public class FsmGraphPanelTest {
         assertEquals(node.getTargetPositions().size(), 1);
         assertEquals(node.getTargetPositions().getFirst().y, b.height, 1);
         assertEquals(node.getTargetPositions().getFirst().x, b.width / 2, 1);
+    }
+
+    @Test
+    public void transitionsAreDrawn() throws Exception {
+        Rectangle2D.Float a = getBounds("a");
+        Rectangle2D.Float b = getBounds("b");
+        connect(b.getCenterX(), b.getCenterY(), 900, 900, a.getCenterX(), a.getCenterY());
+        assertEquals(newTransitions, List.of("b->a"));
+        // Outside of all states
+        connect(b.getCenterX(), b.getCenterY(), 900, 900);
+        // Only a click with a small movement
+        connect(b.getCenterX(), b.getCenterY(), b.getCenterX() + 3, b.getCenterY());
+        assertEquals(newTransitions.size(), 1);
+        // To itself
+        connect(b.getCenterX(), b.getCenterY(), 900, 900, b.getCenterX(), b.getCenterY());
+        assertEquals(newTransitions, List.of("b->a", "b->b"));
+        // No state was moved
+        assertFalse(document.isModified());
+        assertEquals(getBounds("b"), b);
+
+        // The next drag without Shift moves the state
+        drag(b.getCenterX(), b.getCenterY(), b.getCenterX() + 30, b.getCenterY());
+        assertEquals(getBounds("b").x, b.x + 30);
+        assertEquals(newTransitions.size(), 2);
+    }
+
+    @Test
+    public void historyIsConnectedWithoutDialog() throws Exception {
+        document = new ScxmlDocument("""
+                <scxml><state id="a"><history id="h"/><state id="a1"/><final id="f"/></state></scxml>""");
+        panel.setDocument(document);
+        Rectangle2D.Float a = getBounds("a");
+        doubleClick(a.getCenterX(), a.getCenterY() + 20);
+        Rectangle2D.Float h = getBounds("h");
+        Rectangle2D.Float a1 = getBounds("a1");
+        connect(h.getCenterX(), h.getCenterY(), a1.getCenterX(), a1.getCenterY());
+        assertEquals(document.getState("h").getTransitions().getFirst().getData().targets(), List.of("a1"));
+        assertTrue(newTransitions.isEmpty());
+    }
+
+    @Test
+    public void startArrowSetsInitialState() {
+        Rectangle2D.Float start = getStart().getAbsoluteBounds2D(null);
+        Rectangle2D.Float b = getBounds("b");
+        connect(start.getCenterX(), start.getCenterY(), b.getCenterX(), b.getCenterY());
+        assertEquals(document.getRoot().getInitialIds(), List.of("b"));
+        assertEquals(changes, 1);
+
+        // The same with the end of the arrow
+        TransitionVisual arrow = pane.getModel().getVisuals().stream()
+                .filter(visual -> visual instanceof TransitionVisual t && t.getTransition() == null)
+                .map(TransitionVisual.class::cast).findFirst().orElseThrow();
+        dropTarget(arrow, "a");
+        assertEquals(document.getRoot().getInitialIds(), List.of("a"));
+        assertTrue(messages.isEmpty());
+    }
+
+    private void dropTarget(TransitionVisual transition, String id) {
+        pane.setSelectedVisual(transition);
+        Point2D.Float position = new Point2D.Float();
+        transition.getTargetConnectors().getFirst().getControlPosition(position);
+        Rectangle2D.Float state = getBounds(id);
+        drag(position.x, position.y, state.getCenterX(), state.getCenterY());
+    }
+
+    @Test
+    public void droppedConnectorChangesTarget() throws Exception {
+        document.addState(document.getRoot(), "c", StateType.STATE, null, DiagramLayout.EMPTY);
+        document.setTargetPositions(document.getState("a").getTransitions().getFirst(), List.of(new Point2D.Float(0, 5)));
+        panel.refresh();
+        paint();
+        dropTarget(getTransition(), "c");
+        TransitionNode transition = document.getState("a").getTransitions().getFirst();
+        assertEquals(transition.getData(), new TransitionData(false, List.of("e"), null, List.of("c")));
+        // The position at the old target doesn't fit anymore
+        assertTrue(transition.getTargetPositions().isEmpty());
     }
 
     private TransitionVisual getTransition() {

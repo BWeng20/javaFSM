@@ -16,12 +16,14 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
+import java.awt.BasicStroke;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -34,12 +36,15 @@ import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionListener;
 import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * Component to draw the graph.
@@ -55,6 +60,31 @@ public class GraphPane extends JComponent {
      */
     private EditHandler _editHandler = action -> {
     };
+
+    /**
+     * Connects visuals. If null, no lines can be drawn.
+     */
+    private ConnectHandler _connectHandler;
+
+    /**
+     * The visual where the currently drawn line starts or null.
+     */
+    private Visual _connectSource;
+
+    /**
+     * The visual below the end of the currently drawn line or null if it can't end there.
+     */
+    private Visual _connectTarget;
+
+    /**
+     * The end of the currently drawn line, in coordinates of this component. Null until the mouse was moved.
+     */
+    private Point _connectPoint;
+
+    /**
+     * True if the currently drawn line was outside its source. Otherwise, it was possibly only a click.
+     */
+    private boolean _connectLeftSource;
 
     /**
      * Repaints this pane if the model was changed.
@@ -178,10 +208,30 @@ public class GraphPane extends JComponent {
             setSelectedVisual(_clickedVisual);
             _pressPoint.setLocation(e.getPoint());
             SwingUtilities.convertPointToScreen(_lastDragPoint, GraphPane.this);
+
+            endConnect();
+            if (_connectHandler != null && e.isShiftDown() && SwingUtilities.isLeftMouseButton(e)) {
+                _connectSource = getVisualAt(e.getPoint(), _connectHandler::isSource);
+                if (_connectSource != null) {
+                    setSelectedVisual(_connectSource);
+                    _clickedVisual = null;
+                }
+            }
         }
 
         @Override
         public void mouseReleased(MouseEvent e) {
+            if (_connectSource != null) {
+                if (SwingUtilities.isLeftMouseButton(e)) {
+                    Visual source = _connectSource;
+                    Visual target = _connectTarget;
+                    endConnect();
+                    if (target != null) {
+                        _connectHandler.connect(source, target);
+                    }
+                }
+                return;
+            }
             boolean fireDragged = _draggingVisual != null;
             if (fireDragged) {
                 EditAction action = _draggingVisual.endDrag();
@@ -248,6 +298,10 @@ public class GraphPane extends JComponent {
         public void mouseDragged(MouseEvent e) {
             if (!SwingUtilities.isLeftMouseButton(e))
                 return;
+            if (_connectSource != null) {
+                connectTo(e.getPoint());
+                return;
+            }
             // Work on global coordinates as the component we are dragging
             // on will change its location.
             Point mp = e.getPoint();
@@ -318,6 +372,74 @@ public class GraphPane extends JComponent {
         } else {
             scrollPane.dispatchEvent(SwingUtilities.convertMouseEvent(this, e, scrollPane));
         }
+    }
+
+    /**
+     * Moves the end of the drawn line.
+     */
+    private void connectTo(Point point) {
+        _connectPoint = point;
+        Visual target = getVisualAt(point, _connectHandler::isTarget);
+        _connectLeftSource |= getVisualAt(point, visual -> visual == _connectSource) == null;
+        if (target == _connectSource && !_connectLeftSource) {
+            target = null;
+        }
+        if (target != _connectTarget) {
+            if (_connectTarget != null) {
+                _connectTarget.clearFlags(VisualFlags.HOVER);
+            }
+            _connectTarget = target;
+            if (target != null) {
+                target.setFlags(VisualFlags.HOVER);
+            }
+        }
+        scrollRectToVisible(new Rectangle(point.x, point.y, 1, 1));
+        repaint();
+    }
+
+    /**
+     * Removes the drawn line.
+     */
+    private void endConnect() {
+        if (_connectTarget != null) {
+            _connectTarget.clearFlags(VisualFlags.HOVER);
+        }
+        _connectSource = null;
+        _connectTarget = null;
+        _connectPoint = null;
+        _connectLeftSource = false;
+        repaint();
+    }
+
+    private void drawConnectLine(Graphics2D g2) {
+        Point2D.Float start = toModelCoordinates(_pressPoint.x, _pressPoint.y);
+        Point2D.Float end = toModelCoordinates(_connectPoint.x, _connectPoint.y);
+        g2.setPaint(getForeground());
+        g2.setStroke(new BasicStroke(1.5f));
+        g2.draw(new Line2D.Float(start, end));
+        final float radius = _configuration._connectorSize;
+        g2.fill(new Ellipse2D.Float(end.x - radius, end.y - radius, 2 * radius, 2 * radius));
+    }
+
+    /**
+     * Sets the handler for lines the user draws with Shift + drag.
+     *
+     * @param connectHandler The handler or null if no lines can be drawn.
+     */
+    public void setConnectHandler(ConnectHandler connectHandler) {
+        endConnect();
+        _connectHandler = connectHandler;
+    }
+
+    /**
+     * Gets the top visual at a point that matches the filter.
+     *
+     * @return The found visual or null.
+     */
+    private Visual getVisualAt(Point point, Predicate<Visual> filter) {
+        Point2D.Float p = toModelCoordinates(point.x, point.y);
+        return _model.getVisuals().reversed().stream()
+                .filter(visual -> filter.test(visual) && visual.containsPoint(p.x, p.y)).findFirst().orElse(null);
     }
 
     /**
@@ -426,6 +548,9 @@ public class GraphPane extends JComponent {
             g2.scale(_configuration._scale, _configuration._scale);
 
             _model.draw(g2);
+            if (_connectPoint != null) {
+                drawConnectLine(g2);
+            }
 
         } finally {
             g2.dispose();
@@ -465,6 +590,7 @@ public class GraphPane extends JComponent {
             _selectedPrimitive = null;
             _mouseOverVisual = null;
             _clickedVisual = null;
+            endConnect();
             if (this._model != null) {
                 this._model.removeListener(_modelListener);
             }
