@@ -1,0 +1,270 @@
+package com.bw.fsm.editor.view;
+
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
+
+import com.bw.fsm.editor.document.ScxmlDocument;
+import com.bw.fsm.editor.document.StateNode;
+import com.bw.fsm.editor.document.TransitionNode;
+import com.bw.graph.editor.DialogHandler;
+import com.bw.graph.editor.GraphPane;
+import com.bw.graph.visual.ConnectorVisual;
+import com.bw.graph.visual.Visual;
+
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Test;
+
+import java.awt.Component;
+import java.awt.Graphics2D;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.swing.JComponent;
+import javax.swing.JTextField;
+
+/**
+ * Edits the diagram by events, works without a window.
+ */
+public class FsmGraphPanelTest {
+
+    private static final String TEXT = """
+            <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0">
+                <state id="a">
+                    <transition event="e" target="b"/>
+                    <state id="a1"><transition event="f" target="a2"/></state>
+                    <state id="a2"/>
+                </state>
+                <state id="b"/>
+            </scxml>
+            """;
+
+    private final List<String> messages = new ArrayList<>();
+    private int changes;
+    private ScxmlDocument document;
+    private FsmGraphPanel panel;
+    private GraphPane pane;
+
+    @BeforeMethod
+    public void createPanel() throws Exception {
+        changes = 0;
+        messages.clear();
+        panel = new FsmGraphPanel(new FsmGraphPanel.Listener() {
+            @Override
+            public void documentChanged() {
+                ++changes;
+            }
+
+            @Override
+            public void message(String message) {
+                messages.add(message);
+            }
+        });
+        pane = panel.getGraphPane();
+        document = new ScxmlDocument(TEXT);
+        panel.setDocument(document);
+        pane.setSize(1000, 1000);
+        paint();
+    }
+
+    private void paint() {
+        Graphics2D g2 = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_RGB).createGraphics();
+        pane.paint(g2);
+        g2.dispose();
+    }
+
+    private Visual findVisual(String id) {
+        return pane.getModel().getVisuals().stream()
+                .filter(visual -> visual instanceof StateVisual state && id.equals(state.getState().getId()))
+                .findFirst().orElseThrow();
+    }
+
+    private Rectangle2D.Float getBounds(String id) {
+        return findVisual(id).getAbsoluteBounds2D(null);
+    }
+
+    private void send(int type, double x, double y, int clicks) {
+        pane.dispatchEvent(new MouseEvent(pane, type, 0, InputEvent.BUTTON1_DOWN_MASK, (int) x, (int) y, clicks, false,
+                MouseEvent.BUTTON1));
+    }
+
+    private void doubleClick(double x, double y) {
+        send(MouseEvent.MOUSE_PRESSED, x, y, 2);
+        send(MouseEvent.MOUSE_RELEASED, x, y, 2);
+        send(MouseEvent.MOUSE_CLICKED, x, y, 2);
+        paint();
+    }
+
+    private void drag(double x, double y, double toX, double toY) {
+        send(MouseEvent.MOUSE_PRESSED, x, y, 1);
+        send(MouseEvent.MOUSE_DRAGGED, (x + toX) / 2, (y + toY) / 2, 0);
+        send(MouseEvent.MOUSE_DRAGGED, toX, toY, 0);
+        send(MouseEvent.MOUSE_RELEASED, toX, toY, 1);
+        paint();
+    }
+
+    @Test
+    public void draggedStateIsStored() {
+        Rectangle2D.Float a = getBounds("a");
+        Rectangle2D.Float b = getBounds("b");
+        drag(b.getCenterX(), b.getCenterY(), b.getCenterX() + 30, b.getCenterY() + 40);
+
+        assertEquals(changes, 1);
+        assertEquals(document.getState("b").getPosition().bounds(),
+                new Rectangle2D.Float(b.x + 30, b.y + 40, b.width, b.height));
+        // The others keep their place
+        assertEquals(document.getState("a").getPosition().bounds(), a);
+        assertNotNull(document.getRoot().getStartPosition());
+        assertEquals(getBounds("a"), a);
+        assertTrue(pane.getSelectedVisual() == findVisual("b"));
+
+        // The size must not change with each move
+        for (int i = 0; i < 3; ++i) {
+            Rectangle2D.Float bounds = getBounds("b");
+            drag(bounds.getCenterX(), bounds.getCenterY(), bounds.getCenterX() + 5, bounds.getCenterY());
+        }
+        assertEquals(document.getState("b").getPosition().bounds(),
+                new Rectangle2D.Float(b.x + 45, b.y + 40, b.width, b.height));
+    }
+
+    @Test
+    public void clickChangesNothing() {
+        Rectangle2D.Float b = getBounds("b");
+        drag(b.getCenterX(), b.getCenterY(), b.getCenterX(), b.getCenterY());
+        assertEquals(changes, 0);
+        assertFalse(document.isModified());
+    }
+
+    @Test
+    public void innerStatesAreEdited() {
+        Rectangle2D.Float a = getBounds("a");
+        doubleClick(a.getCenterX(), a.getCenterY() + 20);
+        assertEquals(panel.getLevel(), document.getState("a"));
+
+        Rectangle2D.Float a2 = getBounds("a2");
+        drag(a2.getCenterX(), a2.getCenterY(), a2.getCenterX() + 10, a2.getCenterY());
+        assertEquals(document.getState("a2").getPosition().position().x, a2.x + 10);
+        assertEquals(panel.getLevel(), document.getState("a"));
+
+        document.undo();
+        panel.refresh();
+        assertEquals(panel.getLevel(), document.getState("a"));
+        assertEquals(getBounds("a2"), a2);
+
+        // Without inner states, the level doesn't exist anymore.
+        pane.setSelectedVisual(findVisual("a1"));
+        panel.deleteSelected();
+        pane.setSelectedVisual(findVisual("a2"));
+        panel.deleteSelected();
+        assertEquals(panel.getLevel(), document.getRoot());
+    }
+
+    @Test
+    public void nameIsEditedInPlace() {
+        Rectangle2D.Float b = getBounds("b");
+        doubleClick(b.getCenterX(), b.y + 10);
+        JTextField field = null;
+        for (Component component : pane.getComponents()) {
+            field = (JTextField) component;
+        }
+        assertNotNull(field);
+        field.setText("aMuchLongerNameThanBefore");
+        for (var listener : field.getKeyListeners()) {
+            listener.keyTyped(new KeyEvent(field, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED, '\n'));
+        }
+        assertEquals(changes, 1);
+        assertEquals(pane.getComponentCount(), 0);
+        assertEquals(document.getState("a").getTransitions().getFirst().getData().targets(),
+                List.of("aMuchLongerNameThanBefore"));
+        assertTrue(getBounds("aMuchLongerNameThanBefore").width > b.width);
+    }
+
+    @Test
+    public void connectorIsMoved() {
+        TransitionVisual transition = getTransition();
+        ConnectorVisual target = transition.getTargetConnectors().getFirst();
+        Rectangle2D.Float b = getBounds("b");
+        pane.setSelectedVisual(transition);
+        Point2D.Float position = new Point2D.Float();
+        target.getControlPosition(position);
+        drag(position.x, position.y, b.getCenterX(), b.getMaxY());
+
+        TransitionNode node = document.getState("a").getTransitions().getFirst();
+        assertEquals(node.getTargetPositions().size(), 1);
+        assertEquals(node.getTargetPositions().getFirst().y, b.height, 1);
+        assertEquals(node.getTargetPositions().getFirst().x, b.width / 2, 1);
+    }
+
+    private TransitionVisual getTransition() {
+        return pane.getModel().getVisuals().stream()
+                .filter(visual -> visual instanceof TransitionVisual t && t.getTransition() != null)
+                .map(TransitionVisual.class::cast).findFirst().orElseThrow();
+    }
+
+    @Test
+    public void startConnectorIsRestored() {
+        TransitionVisual start = pane.getModel().getVisuals().stream()
+                .filter(visual -> visual instanceof TransitionVisual t && t.getTransition() == null)
+                .map(TransitionVisual.class::cast).findFirst().orElseThrow();
+        pane.setSelectedVisual(start);
+        Point2D.Float position = new Point2D.Float();
+        start.getTargetConnectors().getFirst().getControlPosition(position);
+        drag(position.x, position.y, position.x, position.y + 20);
+        assertFalse(document.isModified());
+        assertEquals(messages.size(), 1);
+    }
+
+    @Test
+    public void controlPointIsMoved() throws Exception {
+        document.setControlPoints(document.getState("a").getTransitions().getFirst(), List.of(new Point2D.Float(300, 400)));
+        panel.refresh();
+        paint();
+        pane.setSelectedVisual(getTransition());
+        drag(300, 400, 320, 430);
+        assertEquals(document.getState("a").getTransitions().getFirst().getControlPoints(),
+                List.of(new Point2D.Float(320, 430)));
+    }
+
+    @Test
+    public void transitionIsEditedInDialog() {
+        List<Runnable> accept = new ArrayList<>();
+        pane.setDialogHandler(new TestDialogHandler(accept));
+        pane.editVisual(getTransition());
+        assertEquals(accept.size(), 1);
+        // Nothing was entered
+        accept.getFirst().run();
+        assertFalse(document.isModified());
+    }
+
+    /**
+     * Collects the actions of the Ok button.
+     */
+    private record TestDialogHandler(List<Runnable> accept) implements DialogHandler {
+
+        @Override
+        public void openEditor(GraphPane pane, JComponent editor, Runnable ok, Runnable cancel) {
+            accept.add(ok);
+        }
+
+        @Override
+        public void closeEditor() {
+            // Nothing is open
+        }
+    }
+
+    @Test
+    public void selectedStateIsDeleted() {
+        pane.setSelectedVisual(findVisual("b"));
+        panel.deleteSelected();
+        StateNode root = document.getRoot();
+        assertEquals(root.getChildren().size(), 1);
+        assertTrue(document.getState("a").getTransitions().isEmpty());
+    }
+}

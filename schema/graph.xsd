@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://berndwengenroth.de/GraphExtension/1.0"
+            xmlns="http://berndwengenroth.de/GraphExtension/1.0"
+            elementFormDefault="qualified">
+
+    <xsd:annotation>
+        <xsd:documentation>
+            This is the XML Schema for ScXML Graph extensions 1.0.
+
+            The attributes store the layout of the diagram inside the SCXML file. They are used by the graphical editor
+            and ignored by the runtime. All of them are optional and can be added to:
+
+            + scxml:                start-pos
+            + state, parallel:      pos, start-pos
+            + final, history:       pos
+            + transition:           source-pos, target-pos, path-control-pos
+
+            All coordinates of states and control points refer to the diagram of the parent state.
+        </xsd:documentation>
+    </xsd:annotation>
+
+    <xsd:attribute name="start-pos" type="PosAndBoundsType">
+        <xsd:annotation>
+            <xsd:documentation>
+                Allows to define the position and dimension of the start-node inside this state.
+            </xsd:documentation>
+        </xsd:annotation>
+    </xsd:attribute>
+
+    <xsd:attribute name="pos" type="PosAndBoundsType">
+        <xsd:annotation>
+            <xsd:documentation>
+                Allows to define the position and dimension of a state.
+            </xsd:documentation>
+        </xsd:annotation>
+    </xsd:attribute>
+
+    <xsd:attribute name="source-pos" type="PosType">
+        <xsd:annotation>
+            <xsd:documentation>
+                Allows to define the relative position of a connector on source state of an edge.
+            </xsd:documentation>
+        </xsd:annotation>
+    </xsd:attribute>
+
+    <xsd:attribute name="target-pos" type="PosListType">
+        <xsd:annotation>
+            <xsd:documentation>
+                Allows to define the relative positions of the connectors on the target states of an edge.
+                One position for each target, in the same order.
+            </xsd:documentation>
+        </xsd:annotation>
+    </xsd:attribute>
+
+    <xsd:attribute name="path-control-pos" type="PosListType">
+        <xsd:annotation>
+            <xsd:documentation>
+                Allows to define the positions of path control points, from source to target.
+                Only used for transitions with a single target.
+            </xsd:documentation>
+        </xsd:annotation>
+    </xsd:attribute>
+
+    <xsd:simpleType name="PosAndBoundsType">
+        <xsd:annotation>
+            <xsd:documentation>
+                Allows to define position and dimension of visuals.
+                The value must consist of six floating point values, separated by spaces.
+                First the X- and Y-ordinates of base-position, then the X,Y,width and height of the bounding box.
+            </xsd:documentation>
+        </xsd:annotation>
+        <xsd:restriction base="xsd:string">
+            <xsd:pattern value="\s*[+-]?(([0-9]+[.]?[0-9]*)|([0-9]*[.]?[0-9]+))(\s+[+-]?(([0-9]+[.]?[0-9]*)|([0-9]*[.]?[0-9]+))){5}\s*"/>
+        </xsd:restriction>
+    </xsd:simpleType>
+
+    <xsd:simpleType name="PosType">
+        <xsd:annotation>
+            <xsd:documentation>
+                Allows to define a position.
+                The value must consist of two floating point values, separated by spaces.
+            </xsd:documentation>
+        </xsd:annotation>
+        <xsd:restriction base="xsd:string">
+            <xsd:pattern value="\s*[+-]?(([0-9]+[.]?[0-9]*)|([0-9]*[.]?[0-9]+))\s+[+-]?(([0-9]+[.]?[0-9]*)|([0-9]*[.]?[0-9]+))\s*"/>
+        </xsd:restriction>
+    </xsd:simpleType>
+
+    <xsd:simpleType name="PosListType">
+        <xsd:annotation>
+            <xsd:documentation>
+                Allows to define a list of positions.
+                The value must consist of two floating point values for each position, separated by spaces.
+            </xsd:documentation>
+        </xsd:annotation>
+        <xsd:restriction base="xsd:string">
+            <xsd:pattern value="\s*([+-]?(([0-9]+[.]?[0-9]*)|([0-9]*[.]?[0-9]+))\s+[+-]?(([0-9]+[.]?[0-9]*)|([0-9]*[.]?[0-9]+))(\s+[+-]?(([0-9]+[.]?[0-9]*)|([0-9]*[.]?[0-9]+))\s+[+-]?(([0-9]+[.]?[0-9]*)|([0-9]*[.]?[0-9]+)))*)?\s*"/>
+        </xsd:restriction>
+    </xsd:simpleType>
+
+</xsd:schema>

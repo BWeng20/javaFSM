@@ -1,0 +1,129 @@
+package com.bw.fsm.editor.document;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * An element with its position in the text.
+ */
+final class XmlElement {
+
+    private static final String XMLNS = "xmlns";
+
+    final String name;
+    /**
+     * Null for the root.
+     */
+    final XmlElement parent;
+    final List<XmlElement> children = new ArrayList<>();
+    final List<XmlAttribute> attributes = new ArrayList<>();
+
+    /**
+     * Offset of the start tag.
+     */
+    final int start;
+    /**
+     * Offset behind the name in the start tag.
+     */
+    final int nameEnd;
+    /**
+     * Offset behind the start tag.
+     */
+    int contentStart;
+    /**
+     * Offset of the end tag. Same as {@link #contentStart} if there is none.
+     */
+    int contentEnd;
+    /**
+     * Offset behind the element.
+     */
+    int end;
+
+    XmlElement(String name, XmlElement parent, int start, int nameEnd) {
+        this.name = name;
+        this.parent = parent;
+        this.start = start;
+        this.nameEnd = nameEnd;
+    }
+
+    /**
+     * True for elements like &lt;state/>.
+     */
+    boolean hasNoEndTag() {
+        return contentEnd == end;
+    }
+
+    XmlAttribute getAttribute(String attributeName) {
+        for (XmlAttribute attribute : attributes) {
+            if (attribute.name().equals(attributeName)) {
+                return attribute;
+            }
+        }
+        return null;
+    }
+
+    String getValue(String attributeName) {
+        XmlAttribute attribute = getAttribute(attributeName);
+        return attribute == null ? null : attribute.value();
+    }
+
+    /**
+     * Gets the attribute of a namespace. All prefixes of the namespace are accepted.
+     */
+    XmlAttribute getAttribute(String namespace, String localName) {
+        for (XmlAttribute attribute : attributes) {
+            int colon = attribute.name().indexOf(':');
+            if (colon > 0 && attribute.name().substring(colon + 1).equals(localName)
+                    && namespace.equals(getNamespace(attribute.name().substring(0, colon)))) {
+                return attribute;
+            }
+        }
+        return null;
+    }
+
+    String getPrefix() {
+        int colon = name.indexOf(':');
+        return colon < 0 ? "" : name.substring(0, colon);
+    }
+
+    String getLocalName() {
+        return name.substring(name.indexOf(':') + 1);
+    }
+
+    /**
+     * Gets the namespace of a prefix.
+     *
+     * @param prefix The prefix or an empty string for the default namespace.
+     * @return null if the prefix is unknown.
+     */
+    String getNamespace(String prefix) {
+        String declaration = prefix.isEmpty() ? XMLNS : XMLNS + ':' + prefix;
+        for (XmlElement element = this; element != null; element = element.parent) {
+            String namespace = element.getValue(declaration);
+            if (namespace != null) {
+                return namespace;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Finds a prefix for attributes of the namespace that is valid in this element.
+     *
+     * @return null if there is none.
+     */
+    String findPrefix(String namespace) {
+        for (XmlElement element = this; element != null; element = element.parent) {
+            for (XmlAttribute attribute : element.attributes) {
+                if (attribute.name().startsWith(XMLNS + ':') && attribute.value().equals(namespace)) {
+                    String prefix = attribute.name().substring(XMLNS.length() + 1);
+                    // Possibly declared again with another namespace.
+                    if (namespace.equals(getNamespace(prefix))) {
+                        return prefix;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+}

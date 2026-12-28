@@ -64,6 +64,7 @@ Build them via their gradle tasks - the tasks also support creating distribution
 | javaFSM-webSocket     | Exchanges events with FSMs of other programs, see [Events of other Programs](#events-of-other-programs). |
 | javaFSM-traceServer   | A tool to execute FSMs that can be monitored and controlled, see [Trace Server](#trace-server).          |
 | javaFSM-traceServerUI | A UI to monitor and control running FSMs, see [Trace UI](#trace-ui).                                     |
+| javaFSM-editor        | A graphical editor for SCXML files, see [Graphical Editor](#graphical-editor).                           |
 
 The build needs a JDK 25. Gradle finds it by itself if it is installed in one of the usual places, `JAVA_HOME` can point to 
 any other JDK from 17 on. The result runs with Java 21 or newer. Both versions are defined in [java-version.gradle](java-version.gradle), 
@@ -166,6 +167,48 @@ gradlew :javaFSM-traceServerUI:fatJar
 
 The result `ui/build/dist/fsm-trace-client.jar` can be started with `java -jar` and is also part of rFSM (folder `tools`). 
 It has to be copied to rFSM manually after changes. 
+
+## Graphical Editor
+
+The subproject `javaFSM-editor` shows an SCXML file as diagram and can change it. It doesn't execute FSMs. 
+
+```
+gradlew :javaFSM-editor:run --args="../src/examples/resources/TrafficLight.scxml"
+```
+
++ States with inner states contain a small image of them. A double-click on the image shows the inner states, the buttons below the 
+  diagram go back.
++ States, start nodes, the ends of transitions and control points can be moved with the mouse.
++ A double-click on the name renames a state, together with all references in the file. Only uses of `In()` inside of expressions have to be 
+  changed manually.
++ A double-click on a transition changes type, events, condition and targets. 
++ The context menu adds and deletes states, transitions and control points.
++ Ctrl + mouse wheel changes the zoom.
+
+All other content of the file, also formatting and comments, is kept.
+
+The shown diagram can be exported as SVG image. This is also possible without UI, optionally for the inner states of one state:
+
+```
+gradlew :javaFSM-editor:installDist
+editor/build/install/fsm-editor/bin/fsm-editor -export image.svg file.scxml [state]
+```
+
+The layout is stored inside the SCXML file, by additional attributes with the namespace 
+`http://berndwengenroth.de/GraphExtension/1.0`. They are described in [graph.xsd](schema/graph.xsd) and ignored by the runtime:
+
+| Attribute          | Element                         | Description                                                             |
+|--------------------|---------------------------------|-------------------------------------------------------------------------|
+| `pos`              | state, parallel, final, history | Position and bounds of the state: `x y`, then `x y width height`.       |
+| `start-pos`        | scxml, state, parallel          | Position and bounds of the start node inside.                           |
+| `source-pos`       | transition                      | Start of the transition, relative to the source.                        |
+| `target-pos`       | transition                      | End of the transition, relative to the target. One position per target. |
+| `path-control-pos` | transition                      | Control points of the path, only with a single target.                  |
+
+States without position are arranged in columns, ordered by the number of transitions that are needed to reach them.
+
+Limits: transitions without target and transitions that leave the shown state are not visible in the diagram. Included files 
+(`xi:include`) are not shown. Executable content, data and invokes can only be changed in a text editor.
 
 ## Events of other Programs
 

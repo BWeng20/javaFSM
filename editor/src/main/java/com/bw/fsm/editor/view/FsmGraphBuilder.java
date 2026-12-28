@@ -1,0 +1,328 @@
+package com.bw.fsm.editor.view;
+
+import com.bw.fsm.editor.document.PosAndBounds;
+import com.bw.fsm.editor.document.ScxmlDocument;
+import com.bw.fsm.editor.document.StateNode;
+import com.bw.fsm.editor.document.TransitionNode;
+import com.bw.graph.VisualModel;
+import com.bw.graph.primitive.PathControlPoint;
+import com.bw.graph.util.InsetsFloat;
+import com.bw.graph.visual.ConnectorVisual;
+import com.bw.graph.visual.PathControlVisual;
+import com.bw.graph.visual.SingleTargetEdgeVisual;
+import com.bw.graph.visual.Visual;
+
+import java.awt.FontMetrics;
+import java.awt.geom.Point2D;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Builder to create Graph visuals from an SCXML document.<br>
+ * Each state with inner states has its own model.
+ */
+public class FsmGraphBuilder {
+
+    private static final float GAP_X = 60;
+    private static final float GAP_Y = 40;
+    /**
+     * After this height, states without position are placed in the next column.
+     */
+    private static final float COLUMN_HEIGHT = 600;
+
+    private final ScxmlDocument _document;
+    private final FsmGraphConfiguration _configuration;
+    private final FsmStyles _styles;
+    private final boolean _editable;
+    private final float _fh;
+
+    private final Map<StateNode, StateVisual> _stateVisuals = new HashMap<>();
+    private final Map<StateNode, VisualModel> _models = new HashMap<>();
+
+    /**
+     * Creates the visuals of a document.
+     *
+     * @param editable True if the visuals shall have editors.
+     */
+    public FsmGraphBuilder(ScxmlDocument document, FsmGraphConfiguration configuration, FsmStyles styles, boolean editable) {
+        _document = document;
+        _configuration = configuration;
+        _styles = styles;
+        _editable = editable;
+        _fh = styles.stateOutline().getFontMetrics().getHeight();
+        _configuration._innerModelBoxInsets = new InsetsFloat(_fh * 2.5f, _fh, _fh, _fh);
+        createModel(document.getRoot());
+    }
+
+    /**
+     * Gets the model with the inner states.
+     *
+     * @return null if the state has no inner states. The document itself always has a model.
+     */
+    public VisualModel getModel(StateNode state) {
+        return _models.get(state);
+    }
+
+    /**
+     * Gets the visual of a state. The document itself has none.
+     */
+    public StateVisual getVisual(StateNode state) {
+        return _stateVisuals.get(state);
+    }
+
+    private VisualModel createModel(StateNode parent) {
+        VisualModel model = new VisualModel(parent.getDisplayName());
+        _models.put(parent, model);
+        createStates(parent, model);
+        for (StateNode state : parent.getChildren()) {
+            createTransitions(parent, state, model);
+        }
+        if (!parent.getChildren().isEmpty()) {
+            createStart(parent, model);
+        }
+        for (StateNode state : parent.getChildren()) {
+            StateVisual visual = _stateVisuals.get(state);
+            visual.placeConnectors(model.getEdgesAt(visual));
+        }
+        return model;
+    }
+
+    private void createStates(StateNode parent, VisualModel model) {
+        // Place states without a stored position below the others.
+        float firstY = _fh;
+        for (StateNode state : parent.getChildren()) {
+            PosAndBounds stored = state.getPosition();
+            if (stored != null) {
+                firstY = Math.max(firstY, stored.position().y + stored.bounds().height + GAP_Y);
+            }
+        }
+        Map<StateNode, StateVisual> visuals = new HashMap<>();
+        float x = 3 * _fh;
+        for (List<StateNode> column : getColumns(parent)) {
+            float y = firstY;
+            float columnWidth = 0;
+            for (StateNode state : column) {
+                if (y - firstY > COLUMN_HEIGHT) {
+                    x += columnWidth + GAP_X;
+                    y = firstY;
+                    columnWidth = 0;
+                }
+                VisualModel childModel = state.getChildren().isEmpty() ? null : createModel(state);
+                StateVisual visual = new StateVisual(state, childModel, x, y, _configuration, _styles, _editable);
+                visuals.put(state, visual);
+                if (state.getPosition() == null) {
+                    y += visual.getSize()._height + GAP_Y;
+                    columnWidth = Math.max(columnWidth, visual.getSize()._width);
+                }
+            }
+            if (columnWidth > 0) {
+                x += columnWidth + Math.max(GAP_X, getMaxTextWidth(column) + _fh);
+            }
+        }
+        _stateVisuals.putAll(visuals);
+        // The order in the document decides which one is in front.
+        parent.getChildren().forEach(state -> model.addVisual(visuals.get(state)));
+    }
+
+    /**
+     * Orders the inner states by the number of transitions that are needed to reach them.
+     */
+    private List<List<StateNode>> getColumns(StateNode parent) {
+        List<List<StateNode>> columns = new ArrayList<>();
+        Set<StateNode> found = new HashSet<>();
+        List<StateNode> startStates = new ArrayList<>(getStartStates(parent));
+        // States that are not reachable are handled like additional start states.
+        startStates.addAll(parent.getChildren());
+        for (StateNode start : startStates) {
+            List<StateNode> column = found.add(start) ? List.of(start) : List.of();
+            for (int i = 0; !column.isEmpty(); ++i) {
+                if (i == columns.size()) {
+                    columns.add(new ArrayList<>());
+                }
+                columns.get(i).addAll(column);
+                List<StateNode> next = new ArrayList<>();
+                for (StateNode state : column) {
+                    for (TransitionNode transition : state.getTransitions()) {
+                        getVisibleStates(parent, transition.getData().targets()).stream().filter(found::add).forEach(next::add);
+                    }
+                }
+                column = next;
+            }
+        }
+        return columns;
+    }
+
+    private float getMaxTextWidth(List<StateNode> states) {
+        FontMetrics fm = _styles.edge().getFontMetrics();
+        return (float) states.stream()
+                .flatMap(state -> state.getTransitions().stream())
+                .flatMap(transition -> TransitionVisual.getText(transition).stream())
+                .mapToDouble(fm::stringWidth).max().orElse(0);
+    }
+
+    /**
+     * Finds the inner state of "parent" that is or contains "target".
+     *
+     * @return null if the target is outside of the parent or unknown.
+     */
+    private static StateNode getVisibleState(StateNode parent, StateNode target) {
+        StateNode visible = target;
+        while (visible != null && visible.getParent() != parent) {
+            visible = visible.getParent();
+        }
+        return visible;
+    }
+
+    private List<StateNode> getVisibleStates(StateNode parent, List<String> ids) {
+        return ids.stream().map(id -> getVisibleState(parent, _document.getState(id))).filter(Objects::nonNull).toList();
+    }
+
+    /**
+     * Gets the inner states that are entered with the parent.
+     */
+    private List<StateNode> getStartStates(StateNode parent) {
+        if (parent.getInitial() != null) {
+            return getVisibleStates(parent, parent.getInitial().getData().targets());
+        } else if (!parent.getInitialIds().isEmpty()) {
+            return getVisibleStates(parent, parent.getInitialIds());
+        }
+        return getDefaultStates(parent);
+    }
+
+    /**
+     * The first state, or all inner states of a parallel one.
+     */
+    private static List<StateNode> getDefaultStates(StateNode parent) {
+        List<StateNode> states = parent.getChildren().stream()
+                .filter(state -> state.getKind() != StateNode.Kind.HISTORY).toList();
+        return parent.getKind() == StateNode.Kind.PARALLEL || states.isEmpty() ? states : states.subList(0, 1);
+    }
+
+    /**
+     * Finds the target that is visible in the model of a state.
+     *
+     * @return null if the target is outside of the state.
+     */
+    private TransitionVisual.Target getTarget(StateNode parent, int index, StateNode target) {
+        StateNode visible = getVisibleState(parent, target);
+        return visible == null ? null : new TransitionVisual.Target(index, _stateVisuals.get(visible),
+                visible == target ? null : _stateVisuals.get(target));
+    }
+
+    private List<TransitionVisual.Target> getTargets(StateNode parent, List<String> ids) {
+        List<TransitionVisual.Target> targets = new ArrayList<>();
+        for (int i = 0; i < ids.size(); ++i) {
+            TransitionVisual.Target target = getTarget(parent, i, _document.getState(ids.get(i)));
+            if (target != null) {
+                targets.add(target);
+            }
+        }
+        return targets;
+    }
+
+    private void createTransitions(StateNode parent, StateNode state, VisualModel model) {
+        int selfTransitions = 0;
+        for (TransitionNode transition : state.getTransitions()) {
+            List<TransitionVisual.Target> targets = getTargets(parent, transition.getData().targets());
+            if (!targets.isEmpty()) {
+                StateVisual source = _stateVisuals.get(state);
+                TransitionVisual visual = createEdge(source, transition, targets, model);
+                if (targets.size() == 1 && targets.getFirst().visual() == source) {
+                    setSelfTransitionPath(visual, source, ++selfTransitions);
+                }
+            }
+        }
+    }
+
+    private TransitionVisual createEdge(Visual source, TransitionNode transition, List<TransitionVisual.Target> targets,
+                                        VisualModel model) {
+        TransitionVisual visual = new TransitionVisual(source, transition, targets, _configuration, _styles.edge());
+        if (transition != null) {
+            setStoredLayout(visual, transition);
+            if (_editable && transition != transition.getSource().getInitial()) {
+                visual.setEditor(new TransitionEditor(transition, _document.getStateIds()));
+            }
+        }
+        model.addVisual(visual);
+        if (source instanceof StateVisual) {
+            model.addVisual(visual.getSourceConnector());
+        }
+        visual.getTargetConnectors().forEach(model::addVisual);
+        return visual;
+    }
+
+    private void setStoredLayout(TransitionVisual visual, TransitionNode transition) {
+        Point2D.Float sourcePosition = transition.getSourcePosition();
+        if (sourcePosition != null && visual.getSourceVisual() instanceof StateVisual) {
+            visual.getSourceConnector().setRelativePosition(sourcePosition.x, sourcePosition.y);
+        }
+        List<Point2D.Float> targetPositions = transition.getTargetPositions();
+        if (!targetPositions.isEmpty()) {
+            for (ConnectorVisual connector : visual.getTargetConnectors()) {
+                Point2D.Float position = targetPositions.get(visual.getTargetIndex(connector));
+                connector.setRelativePosition(position.x, position.y);
+            }
+        }
+        // With several targets, it is not defined to which one the points belong.
+        if (transition.getData().targets().size() == 1) {
+            SingleTargetEdgeVisual edge = visual.getEdges().getFirst();
+            for (Point2D.Float point : transition.getControlPoints()) {
+                PathControlVisual control = new PathControlVisual(_configuration, _styles.edge());
+                control.setAbsolutePosition(point, null);
+                edge.addControlPoint(control);
+            }
+        }
+    }
+
+    /**
+     * Draws a loop at the lower right corner. Without that, the transition would cross its own state.
+     */
+    private void setSelfTransitionPath(TransitionVisual visual, StateVisual state, int number) {
+        SingleTargetEdgeVisual edge = visual.getEdges().getFirst();
+        ConnectorVisual source = edge.getSourceConnector();
+        ConnectorVisual target = edge.getTargetConnectors().getFirst();
+        if (source.getRelativePosition() != null || target.getRelativePosition() != null
+                || !edge.getControlPoints().isEmpty()) {
+            return;
+        }
+        final float size = TransitionVisual.SELF_TRANSITION_SIZE;
+        final float width = state.getSize()._width;
+        final float height = state.getSize()._height;
+        final float inset = Math.min(size * number, Math.min(width, height) / 2);
+        source.setRelativePosition(width, height - inset);
+        target.setRelativePosition(width - inset, height);
+        edge.addPathPoint(getPointAt(state, width + size, height + size / 4));
+        edge.addPathPoint(getPointAt(state, width - inset, height + size * 1.25f));
+    }
+
+    private static PathControlPoint getPointAt(StateVisual state, float x, float y) {
+        return point -> {
+            state.getAbsolutePosition(point);
+            point.x += x;
+            point.y += y;
+        };
+    }
+
+    private void createStart(StateNode parent, VisualModel model) {
+        TransitionNode transition = parent.getInitial();
+        List<TransitionVisual.Target> targets;
+        if (transition != null) {
+            targets = getTargets(parent, transition.getData().targets());
+        } else if (!parent.getInitialIds().isEmpty()) {
+            targets = getTargets(parent, parent.getInitialIds());
+        } else {
+            targets = getDefaultStates(parent).stream()
+                    .map(state -> new TransitionVisual.Target(0, _stateVisuals.get(state), null)).toList();
+        }
+        if (!targets.isEmpty()) {
+            StartVisual start = new StartVisual(parent, _fh / 2, _fh, _fh / 2, _configuration, _styles.start());
+            model.addVisual(start);
+            createEdge(start, transition, targets, model);
+        }
+    }
+}

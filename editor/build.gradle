@@ -1,0 +1,35 @@
+/**
+ * Build Script for the graphical editor.
+ */
+
+plugins {
+    id 'java'
+    id 'application'
+}
+
+apply from: rootProject.file('java-version.gradle')
+
+repositories {
+    mavenCentral()
+}
+
+group = 'io.github.bweng20'
+version = '1.0-SNAPSHOT'
+
+dependencies {
+    implementation "com.formdev:flatlaf:3.6.1"
+
+    // The runtime has to understand the edited files.
+    testImplementation project(':javaFSM-minimal')
+    testImplementation "org.testng:testng:7.13.0"
+}
+
+tasks.named('test') {
+    useTestNG()
+    systemProperty 'java.awt.headless', 'true'
+}
+
+application {
+    mainClass = 'com.bw.fsm.editor.Main'
+    applicationName = 'fsm-editor'
+}

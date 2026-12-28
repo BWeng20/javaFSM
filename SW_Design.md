@@ -203,6 +203,24 @@ see no sessions. Both ways are described in the [README](README.md#trace-server)
 The messages are described in the [Trace Protocol](https://github.com/BWeng20/ruFSM/blob/main/doc/TraceProtocol.md) of rFSM. They are handled by
 [TraceConnection](server/src/main/java/com/bw/fsm/server/TraceConnection.java), which doesn't depend on the network.
 
+### Graphical Editor
+
+The subproject [javaFSM-editor](README.md#graphical-editor) doesn't use the runtime, because it also has to handle incomplete files and must 
+not lose content that the runtime ignores.
+
+| Package                      | Description                                                                                                                                     |
+|------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+| `com.bw.svg`                 | Writes SVG.                                                                                                                                     |
+| `com.bw.graph`               | Draws and edits graphs, knows nothing about FSMs. A `VisualModel` contains the visuals of one level, `GraphPane` shows it.                      |
+| `com.bw.fsm.editor.document` | The SCXML text and its changes, see [ScxmlDocument](editor/src/main/java/com/bw/fsm/editor/document/ScxmlDocument.java).                        |
+| `com.bw.fsm.editor.view`     | The visuals of states and transitions, the panel to edit them and the [SVG export](editor/src/main/java/com/bw/fsm/editor/view/SvgExport.java). |
+
++ **The text is the only truth:** each change replaces only the affected parts of the text. Then the text is parsed again and the diagram is 
+  created from the result. So everything else in the file stays as it was, and undo only has to restore the last text.
++ The visuals never change the document directly. They report an `EditAction` that is executed by the panel. If this fails, the diagram is
+  created again from the unchanged text.
++ The SVG export uses the same visuals, but its own colors, and needs no screen.
+
 ### Logging
 
 _TODO_

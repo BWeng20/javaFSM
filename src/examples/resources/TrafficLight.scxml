@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Example for a file with a stored layout. It can be opened in the graphical editor (project "editor"). -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" xmlns:md="http://berndwengenroth.de/GraphExtension/1.0" version="1.0" name="TrafficLight" datamodel="rfsm-expression"
+       initial="off" md:start-pos="12 60 4 52 16 16">
+
+    <state id="off" md:pos="50 20 50 20 70 80">
+        <transition event="switch.on" target="on" md:source-pos="70 20" md:target-pos="0 20"/>
+        <transition event="shutdown" target="end" md:source-pos="35 80" md:target-pos="30 0"/>
+    </state>
+
+    <state id="on" initial="red" md:pos="270 20 270 20 232 256" md:start-pos="12 60 4 52 16 16">
+        <transition event="switch.off error.*" target="off" md:source-pos="0 60" md:target-pos="70 60"/>
+
+        <state id="red" md:pos="50 20 50 20 60 80">
+            <transition event="next" target="yellow" md:source-pos="60 40" md:target-pos="0 40"/>
+        </state>
+        <state id="yellow" md:pos="190 20 190 20 60 80">
+            <!-- Stays yellow while the test is running. -->
+            <transition event="test" target="yellow"/>
+            <transition event="next" target="green" md:source-pos="60 40" md:target-pos="0 40"/>
+        </state>
+        <state id="green" md:pos="330 20 330 20 60 80">
+            <transition event="next" cond="In('green')" target="red" md:source-pos="30 80" md:target-pos="30 80"
+                        md:path-control-pos="220 180"/>
+        </state>
+    </state>
+
+    <final id="end" md:pos="55 196 55 196 60 80"/>
+
+</scxml>
