@@ -86,7 +86,7 @@ tasks.register('fatJar', Jar) {
     from sourceSets.main.output
     from mergeServices
     // Licenses that are not part of the libraries.
-    from('licenses') {
+    from(rootProject.file('licenses')) {
         into 'META-INF/licenses'
     }
     dependsOn configurations.runtimeClasspath
