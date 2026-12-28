@@ -15,13 +15,14 @@ import java.awt.Graphics2D;
  *
  * @param start        Start nodes.
  * @param stateOutline Outline of the states.
+ * @param parallel     Outline of parallel states.
  * @param stateInner   Inner drawings of the states.
  * @param stateFocus   The frame around selected states.
  * @param edge         Transitions.
  * @param background   Color of the background.
  */
-public record FsmStyles(DrawStyle start, DrawStyle stateOutline, DrawStyle stateInner, DrawStyle stateFocus,
-                        DrawStyle edge, Color background) {
+public record FsmStyles(DrawStyle start, DrawStyle stateOutline, DrawStyle parallel, DrawStyle stateInner,
+                        DrawStyle stateFocus, DrawStyle edge, Color background) {
 
     /**
      * Creates all styles for two colors.
@@ -29,10 +30,12 @@ public record FsmStyles(DrawStyle start, DrawStyle stateOutline, DrawStyle state
     public static FsmStyles create(Font font, Color foreground, Color background) {
         SimpleDrawStyle start = createStyle(font, foreground, foreground, background, new BasicStroke(1));
         SimpleDrawStyle outline = createStyle(font, foreground, background, background, new BasicStroke(2));
+        SimpleDrawStyle parallel = createStyle(font, foreground, background, background, new BasicStroke(2,
+                BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[]{7, 4}, 0));
         SimpleDrawStyle inner = createStyle(font, foreground, background, background, new BasicStroke(1));
         SimpleDrawStyle focus = createStyle(font, Color.GRAY, background, background, new BasicStroke(2.0f,
                 BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER, 10.0f, new float[]{5}, 0.0f));
-        return new FsmStyles(start, outline, inner, focus, inner, background);
+        return new FsmStyles(start, outline, parallel, inner, focus, inner, background);
     }
 
     private static SimpleDrawStyle createStyle(Font font, Color line, Color fill, Color background, BasicStroke stroke) {

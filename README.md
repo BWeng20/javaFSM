@@ -182,6 +182,9 @@ gradlew :javaFSM-editor:run --args="../src/examples/resources/TrafficLight.scxml
   changed manually.
 + A double-click on a transition changes type, events, condition and targets. 
 + The context menu adds and deletes states, transitions and control points and arranges the states.
++ The context menu of a state also changes its type (state, parallel, final, history) and sets the initial state. Only types that are 
+  possible at this place are offered. If the state has content that the new type can't have, e.g. transitions in a final state, nothing 
+  is changed. Parallel states have a dashed frame.
 + Ctrl + mouse wheel changes the zoom.
 
 All other content of the file, also formatting and comments, is kept.

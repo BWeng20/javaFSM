@@ -7,6 +7,7 @@ import static org.testng.Assert.assertTrue;
 
 import com.bw.fsm.editor.document.ScxmlDocument;
 import com.bw.fsm.editor.document.StateNode;
+import com.bw.fsm.editor.document.StateType;
 import com.bw.fsm.editor.document.TransitionNode;
 import com.bw.graph.editor.DialogHandler;
 import com.bw.graph.editor.GraphPane;
@@ -326,6 +327,24 @@ public class FsmGraphPanelTest {
         panel.deleteSelected();
         assertEquals(getRows().size(), 3);
         assertEquals(document.getState("a1").getTransitions().getFirst().getData().events(), List.of("leave"));
+    }
+
+    @Test
+    public void newStateDoesNotMoveOthers() throws Exception {
+        Rectangle2D.Float a = getBounds("a");
+        Rectangle2D.Float b = getBounds("b");
+        panel.addState(document.getRoot(), "c", StateType.FINAL, new Point2D.Float(500, 300));
+        panel.refresh();
+        assertEquals(getBounds("a"), a);
+        assertEquals(getBounds("b"), b);
+        assertEquals(document.getState("c").getPosition().position(), new Point2D.Float(500, 300));
+        assertEquals(document.getState("c").getType(), StateType.FINAL);
+        document.undo();
+        assertEquals(document.getText(), TEXT);
+
+        // A history is not possible at the top level, but inside of a state
+        panel.addState(document.getState("a"), "h", StateType.DEEP_HISTORY, new Point2D.Float(10, 10));
+        assertEquals(document.getState("h").getType(), StateType.DEEP_HISTORY);
     }
 
     @Test

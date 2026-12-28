@@ -1,9 +1,11 @@
 package com.bw.fsm.editor.view;
 
+import com.bw.fsm.editor.document.DiagramLayout;
 import com.bw.fsm.editor.document.DocumentException;
 import com.bw.fsm.editor.document.PosAndBounds;
 import com.bw.fsm.editor.document.ScxmlDocument;
 import com.bw.fsm.editor.document.StateNode;
+import com.bw.fsm.editor.document.StateType;
 import com.bw.fsm.editor.document.TransitionData;
 import com.bw.fsm.editor.document.TransitionNode;
 import com.bw.graph.editor.EditException;
@@ -18,10 +20,12 @@ import com.bw.graph.visual.Visual;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JScrollPane;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -312,6 +316,15 @@ public class FsmGraphPanel extends JPanel {
      * they would possibly get another place. The same applies to the calculated paths of the transitions.
      */
     private void storePositions(Visual moved) throws DocumentException {
+        document.setPositions(getLayout(moved));
+    }
+
+    /**
+     * Gets everything that has to be stored to keep the diagram as it is.
+     *
+     * @param moved The moved visual or null.
+     */
+    private DiagramLayout getLayout(Visual moved) {
         Map<StateNode, PosAndBounds> positions = new HashMap<>();
         Map<StateNode, PosAndBounds> startPositions = new HashMap<>();
         Map<TransitionNode, List<Point2D.Float>> paths = new HashMap<>();
@@ -327,7 +340,7 @@ public class FsmGraphPanel extends JPanel {
                 paths.put(transition.getTransition(), transition.getPathPoints());
             }
         }
-        document.setPositions(positions, startPositions, paths);
+        return new DiagramLayout(positions, startPositions, paths);
     }
 
     private void moveConnector(ConnectorVisual connector) throws EditException {
@@ -375,6 +388,11 @@ public class FsmGraphPanel extends JPanel {
             if (state.canHaveChildren()) {
                 addItem(menu, "New Inner State...", () -> addState(state, null));
             }
+            menu.add(createTypeMenu(state));
+            if (state.getParent().getKind() != StateNode.Kind.PARALLEL) {
+                addItem(menu, "Set as Initial State", () -> changeWithMessage(() -> document.setInitial(state)))
+                        .setEnabled(!state.isInitial());
+            }
             addItem(menu, "Delete State", this::deleteSelected);
         } else if (transition != null) {
             addItem(menu, "Edit Transition...", () -> pane.editVisual(transition));
@@ -393,43 +411,49 @@ public class FsmGraphPanel extends JPanel {
         return menu;
     }
 
-    private static void addItem(JPopupMenu menu, String text, Runnable action) {
+    private static JMenuItem addItem(JPopupMenu menu, String text, Runnable action) {
         JMenuItem item = new JMenuItem(text);
         item.addActionListener(e -> action.run());
-        menu.add(item);
+        return menu.add(item);
+    }
+
+    private JMenu createTypeMenu(StateNode state) {
+        JMenu menu = new JMenu("Type");
+        for (StateType type : StateType.getAllowedIn(state.getParent())) {
+            JMenuItem item = new JRadioButtonMenuItem(type.toString(), type == state.getType());
+            item.addActionListener(e -> changeWithMessage(() -> document.changeType(state, type)));
+            menu.add(item);
+        }
+        return menu;
     }
 
     /**
-     * Asks for the name and adds a state.
+     * Asks for name and type and adds a state.
      *
      * @param position The position or null.
      */
     private void addState(StateNode parent, Point2D.Float position) {
-        String name = "";
-        while (true) {
-            name = JOptionPane.showInputDialog(this, "Name of the new state", name);
-            if (name == null) {
-                return;
-            }
-            String id = name.trim();
-            if (changeWithMessage(() -> addState(find(parent), id, position))) {
+        StateForm form = new StateForm(StateType.getAllowedIn(parent));
+        while (form.showDialog(this)) {
+            if (changeWithMessage(() -> addState(find(parent), form.getStateName(), form.getType(), position))) {
                 return;
             }
         }
     }
 
-    void addState(StateNode parent, String id, Point2D.Float position) throws DocumentException {
+    void addState(StateNode parent, String id, StateType type, Point2D.Float position) throws DocumentException {
         PosAndBounds bounds = null;
         if (position != null) {
             // To get the same size as without a stored position.
-            ScxmlDocument template = new ScxmlDocument("<scxml/>");
-            template.addState(template.getRoot(), id, null);
+            ScxmlDocument template = new ScxmlDocument("<scxml><state/></scxml>");
+            template.addState(template.getRoot().getChildren().getFirst(), id, type, null, DiagramLayout.EMPTY);
             FsmStyles styles = FsmStyles.create(getFont(), getForeground(), getBackground());
-            StateNode state = template.getRoot().getChildren().getFirst();
+            StateNode state = template.getState(id);
             StateVisual visual = new StateVisual(state, null, position.x, position.y, configuration, styles, false);
             bounds = visual.getPosAndBounds();
         }
-        document.addState(parent, id, bounds);
+        // The others shall not move because of the new state.
+        document.addState(parent, id, type, bounds, position == null ? DiagramLayout.EMPTY : getLayout(null));
     }
 
     /**

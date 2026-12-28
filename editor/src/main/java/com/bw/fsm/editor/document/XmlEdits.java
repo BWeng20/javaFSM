@@ -56,6 +56,17 @@ final class XmlEdits {
     }
 
     /**
+     * Changes the name of an element.
+     */
+    void rename(XmlElement element, String name) {
+        replace(element.start + 1, element.nameEnd, name);
+        if (!element.hasNoEndTag()) {
+            int start = element.contentEnd + 2;
+            replace(start, start + element.name.length(), name);
+        }
+    }
+
+    /**
      * Removes an element. If nothing else is in the line, the line is removed too.
      */
     void remove(XmlElement element) {

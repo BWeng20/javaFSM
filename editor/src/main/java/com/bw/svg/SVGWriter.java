@@ -1,16 +1,19 @@
 package com.bw.svg;
 
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Paint;
 import java.awt.Shape;
+import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.PathIterator;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.io.Writer;
 import java.util.Collection;
+import java.util.StringJoiner;
 
 /**
  * Printer to build SVG.
@@ -72,6 +75,21 @@ public class SVGWriter extends XmlWriter {
     public void writeStrokeWidth(float strokeWidth) {
         if (strokeWidth > 0f) {
             writeAttribute(SVGAttribute.StrokeWidth, strokeWidth);
+        }
+    }
+
+    /**
+     * Writes the dashes of a stroke. Nothing is written for solid lines.
+     *
+     * @param stroke The stroke.
+     */
+    public void writeDashes(Stroke stroke) {
+        if (stroke instanceof BasicStroke basicStroke && basicStroke.getDashArray() != null) {
+            StringJoiner dashes = new StringJoiner(" ");
+            for (float dash : basicStroke.getDashArray()) {
+                dashes.add(floatToString(dash, _precisionFactor));
+            }
+            writeAttribute(SVGAttribute.StrokeDashArray, dashes.toString());
         }
     }
 

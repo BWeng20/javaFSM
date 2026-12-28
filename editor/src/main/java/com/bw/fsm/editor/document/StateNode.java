@@ -58,6 +58,33 @@ public final class StateNode {
     }
 
     /**
+     * Gets the type. Null for the document itself.
+     */
+    public StateType getType() {
+        return switch (kind) {
+            case SCXML -> null;
+            case STATE -> StateType.STATE;
+            case PARALLEL -> StateType.PARALLEL;
+            case FINAL -> StateType.FINAL;
+            case HISTORY -> isDeepHistory() ? StateType.DEEP_HISTORY : StateType.SHALLOW_HISTORY;
+        };
+    }
+
+    /**
+     * True if only this state is entered with the parent.
+     */
+    public boolean isInitial() {
+        if (parent == null || parent.kind == Kind.PARALLEL) {
+            return false;
+        }
+        List<String> ids = parent.initial == null ? parent.getInitialIds() : parent.initial.getData().targets();
+        if (ids.isEmpty()) {
+            return this == parent.children.stream().filter(child -> child.kind != Kind.HISTORY).findFirst().orElse(null);
+        }
+        return ids.equals(List.of(getId() == null ? "" : getId()));
+    }
+
+    /**
      * True for a history that restores all levels of inner states.
      */
     public boolean isDeepHistory() {

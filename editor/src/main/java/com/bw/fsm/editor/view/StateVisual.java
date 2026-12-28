@@ -114,7 +114,8 @@ public class StateVisual extends GenericPrimitiveVisual {
         final float fh = getTextHeight();
 
         _connectorFrame = new Rectangle(0, 0, _size._width, _size._height, _configuration._stateCornerArcSize,
-                _configuration, _styles.stateOutline(), VisualFlags.ALWAYS);
+                _configuration, _state.getKind() == StateNode.Kind.PARALLEL ? _styles.parallel() : _styles.stateOutline(),
+                VisualFlags.ALWAYS);
         _connectorFrame.setFill(true);
         addDrawingPrimitive(_connectorFrame);
 

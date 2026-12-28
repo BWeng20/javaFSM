@@ -76,6 +76,16 @@ public class SvgExportTest {
     }
 
     @Test
+    public void parallelStatesAreDashed() throws Exception {
+        for (String name : List.of("state", "parallel")) {
+            ScxmlDocument document = new ScxmlDocument("<scxml><" + name + " id='a'/></scxml>");
+            String svg = SvgExport.toSvg(document, document.getRoot());
+            parse(svg);
+            assertEquals(svg.contains("stroke-dasharray:7 4"), name.equals("parallel"), svg);
+        }
+    }
+
+    @Test
     public void specialCharactersAreEscaped() throws Exception {
         ScxmlDocument document = new ScxmlDocument(
                 "<scxml name='&lt;&amp;'><state id='a'><transition cond='1 &lt; 2 &amp;&amp; 3 > 2' target='a'/></state></scxml>");

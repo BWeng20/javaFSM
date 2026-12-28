@@ -26,6 +26,16 @@ public final class ScxmlDocument {
     private static final Pattern ID = Pattern.compile("[\\p{L}_][\\p{L}\\p{M}\\p{N}._-]*");
     private static final String DONE_STATE = "done.state.";
     private static final int MAX_UNDO = 200;
+    /**
+     * The elements that are possible inside of states.
+     */
+    private static final Map<StateNode.Kind, Set<String>> CONTENT = Map.of(
+            StateNode.Kind.STATE, Set.of("onentry", "onexit", "transition", "initial", "state", "parallel", "final",
+                    "history", "datamodel", "invoke"),
+            StateNode.Kind.PARALLEL, Set.of("onentry", "onexit", "transition", "state", "parallel", "history",
+                    "datamodel", "invoke"),
+            StateNode.Kind.FINAL, Set.of("onentry", "onexit", "donedata"),
+            StateNode.Kind.HISTORY, Set.of("transition"));
 
     private XmlDocument xml;
     private StateNode root;
@@ -195,6 +205,15 @@ public final class ScxmlDocument {
             }
         }
 
+        void setAll(DiagramLayout layout) {
+            layout.positions().forEach((state, position) ->
+                    set(state.element, GraphExtension.ATTR_POS, position.toXml()));
+            layout.startPositions().forEach((state, position) ->
+                    set(state.element, GraphExtension.ATTR_START_POS, position.toXml()));
+            layout.paths().forEach((transition, points) ->
+                    set(transition.element, GraphExtension.ATTR_PATH_CONTROL_POS, PosAndBounds.toXml(points)));
+        }
+
         private String getPrefix(XmlElement element) {
             String prefix = element.findPrefix(GraphExtension.NAMESPACE);
             if (prefix != null) {
@@ -213,21 +232,11 @@ public final class ScxmlDocument {
     }
 
     /**
-     * Stores the positions of states and start nodes.
-     *
-     * @param positions      The positions of the states.
-     * @param startPositions The positions of the start nodes, the key is the state that contains the start node.
-     * @param paths          The control points of transitions.
+     * Stores the positions of states, start nodes and control points.
      */
-    public void setPositions(Map<StateNode, PosAndBounds> positions, Map<StateNode, PosAndBounds> startPositions,
-                             Map<TransitionNode, List<Point2D.Float>> paths) throws DocumentException {
+    public void setPositions(DiagramLayout layout) throws DocumentException {
         XmlEdits edits = new XmlEdits(xml);
-        LayoutEdits layout = new LayoutEdits(edits);
-        positions.forEach((state, position) -> layout.set(state.element, GraphExtension.ATTR_POS, position.toXml()));
-        startPositions.forEach((state, position) ->
-                layout.set(state.element, GraphExtension.ATTR_START_POS, position.toXml()));
-        paths.forEach((transition, points) ->
-                layout.set(transition.element, GraphExtension.ATTR_PATH_CONTROL_POS, PosAndBounds.toXml(points)));
+        new LayoutEdits(edits).setAll(layout);
         apply(edits);
     }
 
@@ -400,19 +409,111 @@ public final class ScxmlDocument {
      * Adds a state.
      *
      * @param position The position or null.
+     * @param others   The positions of the other states that have to be stored too.
      */
-    public void addState(StateNode parent, String id, PosAndBounds position) throws DocumentException {
+    public void addState(StateNode parent, String id, StateType type, PosAndBounds position, DiagramLayout others)
+            throws DocumentException {
         checkNewId(id);
         if (!parent.canHaveChildren()) {
             throw new DocumentException("\"" + parent.getDisplayName() + "\" can't contain other states");
         }
+        checkParent(type, parent);
         XmlEdits edits = new XmlEdits(xml);
-        String layout = "";
+        LayoutEdits layout = new LayoutEdits(edits);
+        layout.setAll(others);
+        String attributes = " id=\"" + id + '"';
+        if (type == StateType.DEEP_HISTORY) {
+            attributes += " type=\"deep\"";
+        }
         if (position != null) {
-            layout = ' ' + new LayoutEdits(edits).getPrefix(parent.element) + ':' + GraphExtension.ATTR_POS + "=\""
+            attributes += ' ' + layout.getPrefix(parent.element) + ':' + GraphExtension.ATTR_POS + "=\""
                     + position.toXml() + '"';
         }
-        edits.append(parent.element, '<' + getName(parent.element, "state") + " id=\"" + id + '"' + layout + "/>");
+        edits.append(parent.element, '<' + getName(parent.element, type.getElementName()) + attributes + "/>");
+        apply(edits);
+    }
+
+    private static void checkParent(StateType type, StateNode parent) throws DocumentException {
+        if (!type.isAllowedIn(parent)) {
+            throw new DocumentException("The type \"" + type + "\" is not possible "
+                    + (parent.getKind() == StateNode.Kind.SCXML ? "at the top level" : "inside a parallel state"));
+        }
+    }
+
+    /**
+     * Changes the type of a state. Its content is kept, only the initial state is removed if the new type can't have one.
+     *
+     * @throws DocumentException If the new type is not possible at this place or can't have the content of the state.
+     */
+    public void changeType(StateNode state, StateType type) throws DocumentException {
+        if (state.getType() == type) {
+            return;
+        }
+        if (state.getParent() == null) {
+            throw new DocumentException("The type of the state machine itself can't be changed");
+        }
+        checkParent(type, state.getParent());
+        XmlEdits edits = new XmlEdits(xml);
+        List<XmlElement> content = new ArrayList<>(state.element.children);
+        if (type.getKind() != StateNode.Kind.STATE) {
+            edits.setAttribute(state.element, "initial", null);
+            for (XmlElement child : state.element.children) {
+                // Executable content must not get lost
+                if ("initial".equals(getScxmlName(child))
+                        && child.children.stream().allMatch(transition -> transition.children.isEmpty())) {
+                    edits.remove(child);
+                    content.remove(child);
+                }
+            }
+        }
+        String wrong = content.stream().map(ScxmlDocument::getScxmlName)
+                .filter(name -> !name.isEmpty() && !CONTENT.get(type.getKind()).contains(name))
+                .distinct().map(name -> '<' + name + '>').collect(Collectors.joining(", "));
+        if (!wrong.isEmpty()) {
+            throw new DocumentException("The type \"" + type + "\" can't contain " + wrong);
+        }
+        if (type.getKind() == StateNode.Kind.HISTORY) {
+            checkHistoryTransitions(state.transitions.stream().map(TransitionNode::getData).toList());
+        }
+        if (state.getKind() != type.getKind()) {
+            edits.rename(state.element, getName(state.element, type.getElementName()));
+        }
+        edits.setAttribute(state.element, "type", type == StateType.DEEP_HISTORY ? "deep" : null);
+        apply(edits);
+    }
+
+    private static void checkHistoryTransitions(List<TransitionData> transitions) throws DocumentException {
+        if (transitions.size() > 1) {
+            throw new DocumentException("A history can only have one transition");
+        }
+        for (TransitionData data : transitions) {
+            if (!data.events().isEmpty() || data.condition() != null || data.targets().isEmpty()) {
+                throw new DocumentException("The transition of a history needs a target and can't have events or a condition");
+            }
+        }
+    }
+
+    /**
+     * Sets the state that is entered with its parent.
+     */
+    public void setInitial(StateNode state) throws DocumentException {
+        StateNode parent = state.getParent();
+        if (parent == null || parent.getKind() == StateNode.Kind.PARALLEL) {
+            throw new DocumentException("Only one of several alternative states can be the initial one");
+        }
+        if (state.getId() == null) {
+            throw new DocumentException("The initial state needs a name");
+        }
+        if (state.isInitial()) {
+            return;
+        }
+        XmlEdits edits = new XmlEdits(xml);
+        if (parent.initial == null) {
+            edits.setAttribute(parent.element, "initial", state.getId());
+        } else {
+            edits.setAttribute(parent.initial.element, "target", state.getId());
+            removeTargetLayout(parent.initial, edits);
+        }
         apply(edits);
     }
 
@@ -457,10 +558,16 @@ public final class ScxmlDocument {
         if (source.getKind() == StateNode.Kind.SCXML || source.getKind() == StateNode.Kind.FINAL) {
             throw new DocumentException("\"" + source.getDisplayName() + "\" can't have transitions");
         }
+        if (source.getKind() == StateNode.Kind.HISTORY) {
+            checkHistoryTransitions(List.of(data));
+        }
     }
 
     public void addTransition(StateNode source, TransitionData data) throws DocumentException {
         checkTransition(source, data, List.of());
+        if (source.getKind() == StateNode.Kind.HISTORY && !source.transitions.isEmpty()) {
+            throw new DocumentException("A history can only have one transition");
+        }
         XmlEdits edits = new XmlEdits(xml);
         StringBuilder text = new StringBuilder("<").append(getName(source.element, "transition"));
         getAttributes(data).forEach(attribute -> {

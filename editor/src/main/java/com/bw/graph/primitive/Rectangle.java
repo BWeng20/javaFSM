@@ -56,6 +56,7 @@ public class Rectangle extends ShapePrimitiveBase {
         sw.writeAttribute(SVGAttribute.Fill, isFill() ? _style.getFillPaint() : null);
         sw.writeAttribute(SVGAttribute.Stroke, _style.getLinePaint());
         sw.writeStrokeWidth(_style.getStrokeWidth());
+        sw.writeDashes(_style.getLineStroke());
         sw.endElement();
     }
 
