@@ -178,11 +178,16 @@ gradlew :javaFSM-traceServer:run --args="-ws:port 5600 bernd=light.scxml anna=li
 
 Without `-ws:port`, FSMs can only send events and get answers. With `-ws:token <text>`, all programs need the same token.
 
+Programs on the same computer can also use a domain socket, which is faster: start the receiver with a path, e.g. 
+`-ws:port /run/user/1000/fsm.sock`, and send to `ws+unix:///run/user/1000/fsm.sock:/bernd`. This also works on Windows.
+
 To use it in your own program, add the subproject `javaFSM-webSocket` and start it before the first session:
 
 ```java
 WebSocketEndpoint.start(WebSocketOptions.local(5600, null), executor);
 ```
+
+`WebSocketOptions.local` also accepts the `Path` of a domain socket.
 
 The name of a session is the name of the package in the [FsmServer](src/main/java/com/bw/fsm/FsmServer.java) or the name of 
 the file without its extension. Use `FsmExecutor.set_session_name` to set your own one. 

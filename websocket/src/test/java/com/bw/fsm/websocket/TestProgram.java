@@ -8,7 +8,9 @@ import com.bw.fsm.datamodel.expression_engine.RFsmExpressionDatamodel;
 import com.bw.fsm.tracer.TraceMode;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.testng.Assert.*;
 
@@ -31,6 +33,8 @@ final class TestProgram implements AutoCloseable {
         RFsmExpressionDatamodel.register();
     }
 
+    private static final AtomicInteger COUNTER = new AtomicInteger();
+
     final FsmExecutor executor = new FsmExecutor(false);
     final WebSocketEndpoint endpoint;
 
@@ -46,6 +50,28 @@ final class TestProgram implements AutoCloseable {
     }
 
     /**
+     * Accepts connections by a domain socket.
+     */
+    static TestProgram local_server() throws IOException {
+        return new TestProgram(WebSocketOptions.local(create_path(), null));
+    }
+
+    /**
+     * A new path for a domain socket.
+     */
+    static Path create_path() {
+        return Path.of(System.getProperty("java.io.tmpdir"),
+                String.format("jfsm test %d %d.sock", ProcessHandle.current().pid(), COUNTER.incrementAndGet()));
+    }
+
+    /**
+     * Programs with all kinds of connections.
+     */
+    static List<TestProgram> servers() throws IOException {
+        return List.of(server(), local_server());
+    }
+
+    /**
      * Can only open connections.
      */
     static TestProgram client() throws IOException {
@@ -58,7 +84,9 @@ final class TestProgram implements AutoCloseable {
     }
 
     String address(String name) {
-        return "ws://127.0.0.1:" + endpoint.get_address().getPort() + "/" + name;
+        final String location = endpoint.get_location(1);
+        assertFalse(location.startsWith("ws:///"), location);
+        return location.substring(0, location.indexOf("_scxml/")) + name;
     }
 
     ScxmlSession start(String name, String content) throws IOException {

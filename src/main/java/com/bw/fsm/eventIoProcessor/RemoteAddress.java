@@ -12,14 +12,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Address of a session, e.g. "ws://127.0.0.1:5600/light".
+ * Address of a session, e.g. "ws://127.0.0.1:5600/light" or "ws+unix:///run/fsm.sock:/light".
  *
- * @param server Host and port. Null if the program accepts no connections, it can only be reached by a connection
+ * @param server Null if the program accepts no connections, it can only be reached by a connection
  *               that it has opened itself.
  */
-public record RemoteAddress(@Nullable String server, @NotNull RemoteTarget target) {
+public record RemoteAddress(@Nullable RemoteServer server, @NotNull RemoteTarget target) {
 
-    public static final String SCHEME = "ws://";
+    /**
+     * Separates the path of a domain socket from the path of the session.
+     */
+    private static final String UNIX_PATH_END = ":/";
 
     private static final int DEFAULT_PORT = 80;
 
@@ -28,28 +31,61 @@ public record RemoteAddress(@Nullable String server, @NotNull RemoteTarget targe
      */
     private static final Pattern SERVER_PATTERN = Pattern.compile("(\\[[^]]*]|[^:\\[]+)(?::(\\d{1,5}))?");
 
+    /**
+     * Start of an absolute path on Windows.
+     */
+    private static final Pattern DRIVE_PATTERN = Pattern.compile("/[A-Za-z]:/");
+
     public static boolean is_remote(String target) {
-        return target.regionMatches(true, 0, SCHEME, 0, SCHEME.length());
+        return has_scheme(target, RemoteServer.TCP_SCHEME) || has_scheme(target, RemoteServer.UNIX_SCHEME);
+    }
+
+    private static boolean has_scheme(String address, String scheme) {
+        return address.regionMatches(true, 0, scheme, 0, scheme.length());
+    }
+
+    /**
+     * The address as text.
+     */
+    @Override
+    public String toString() {
+        return (server == null ? RemoteServer.TCP_SCHEME : server) + "/" + target;
     }
 
     public static RemoteAddress parse(String address) throws IllegalArgumentException {
         try {
             if (!is_remote(address))
-                throw new IllegalArgumentException("'ws://' is expected");
-            final String rest = address.substring(SCHEME.length());
+                throw new IllegalArgumentException("'ws://' or 'ws+unix://' is expected");
+            final boolean is_unix = has_scheme(address, RemoteServer.UNIX_SCHEME);
+            final String rest = address.substring((is_unix ? RemoteServer.UNIX_SCHEME : RemoteServer.TCP_SCHEME).length());
             if (rest.chars().anyMatch(c -> "?#@".indexOf(c) >= 0 || is_space(c)))
                 throw new IllegalArgumentException("only host, port and path are supported");
+            if (is_unix)
+                return parse_unix(rest);
             final int end = rest.indexOf('/');
             final String server = end < 0 ? rest : rest.substring(0, end);
             final RemoteTarget target = RemoteTarget.parse(end < 0 ? "" : decode(rest.substring(end + 1)));
             if (!server.isEmpty())
-                return new RemoteAddress(normalize(server), target);
+                return new RemoteAddress(RemoteServer.tcp(normalize(server)), target);
             if (target.name() != null)
                 throw new IllegalArgumentException("the host is missing");
             return new RemoteAddress(null, target);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(String.format("Illegal address '%s': %s", address, e.getMessage()), e);
         }
+    }
+
+    private static RemoteAddress parse_unix(String rest) {
+        // The path can contain a drive, so it's the last one.
+        final int end = rest.lastIndexOf(UNIX_PATH_END);
+        if (end < 0)
+            throw new IllegalArgumentException("':/' is expected after the path of the socket");
+        final String path = decode(rest.substring(0, end));
+        if (path.length() < 2 || path.charAt(0) != '/')
+            throw new IllegalArgumentException("the path of the socket has to be absolute");
+        final RemoteTarget target = RemoteTarget.parse(decode(rest.substring(end + UNIX_PATH_END.length())));
+        return new RemoteAddress(new RemoteServer(true, DRIVE_PATTERN.matcher(path).lookingAt() ? path.substring(1) : path),
+                target);
     }
 
     public static boolean is_space(int c) {

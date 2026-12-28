@@ -48,6 +48,8 @@ public final class Main {
               -trace:token <text>     Clients have to log in with this token.
               -ws:port <n>            Port on 127.0.0.1 to receive events from FSMs of other programs, they can
                                       use the address ws://127.0.0.1:<n>/<name>. 0 means any free port.
+              -ws:port <path>         Uses a domain socket for programs on the same computer instead, with the
+                                      address ws+unix://<path>:/<name>.
               -ws:token <text>        Other programs need the same token to exchange events.
               -trace <mode>           What is printed: methods, states, events, arguments, results or all.
               -includePaths <paths>   Folders to search for files.

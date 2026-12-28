@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,9 @@ import java.util.Map;
 /**
  * @param address         Address to accept connections, port 0 means any free port. If it is null, other programs can
  *                        only answer.
+ * @param socket_path     Path of a domain socket to accept connections of programs on the same computer. This is faster.
+ *                        Can be combined with an address. The file is created and also removed. Only the same user can
+ *                        connect, on Windows the permissions of the folder are used.
  * @param host            Name or IP under which other programs reach this one. The IP of the address if null.
  * @param token           If set, programs that connect to this one have to know it. Also used to connect to others that
  *                        need a token. Mandatory if the address can be reached by other computers.
@@ -21,11 +25,12 @@ import java.util.Map;
  *                        to connect to local servers, so others are rejected.
  * @param timeout         Maximal time to connect to another program and to wait for a confirmation.
  */
-public record WebSocketOptions(@Nullable InetSocketAddress address, @Nullable String host, @Nullable String token,
-                               @NotNull List<String> allowed_origins, @NotNull Duration timeout) {
+public record WebSocketOptions(@Nullable InetSocketAddress address, @Nullable Path socket_path, @Nullable String host,
+                               @Nullable String token, @NotNull List<String> allowed_origins, @NotNull Duration timeout) {
 
     /**
      * Option for the port to receive events from other programs. 0 means any free port.<br>
+     * The path of a domain socket is also possible.<br>
      * Without a port, sessions can only send events and get answers.
      */
     public static final Arguments.Option PORT_ARGUMENT = new Arguments.Option("ws:port").withValue();
@@ -41,7 +46,7 @@ public record WebSocketOptions(@Nullable InetSocketAddress address, @Nullable St
      * Options for a program that accepts no connections.
      */
     public static WebSocketOptions without_port(@Nullable String token) {
-        return new WebSocketOptions(null, null, token, List.of(), DEFAULT_TIMEOUT);
+        return new WebSocketOptions(null, null, null, token, List.of(), DEFAULT_TIMEOUT);
     }
 
     /**
@@ -50,10 +55,18 @@ public record WebSocketOptions(@Nullable InetSocketAddress address, @Nullable St
     public static WebSocketOptions local(int port, @Nullable String token) {
         try {
             final InetAddress localhost = InetAddress.getByAddress(new byte[]{127, 0, 0, 1});
-            return new WebSocketOptions(new InetSocketAddress(localhost, port), null, token, List.of(), DEFAULT_TIMEOUT);
+            return new WebSocketOptions(new InetSocketAddress(localhost, port), null, null, token, List.of(),
+                    DEFAULT_TIMEOUT);
         } catch (UnknownHostException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /**
+     * Options to accept connections by a domain socket only.
+     */
+    public static WebSocketOptions local(Path socket_path, @Nullable String token) {
+        return new WebSocketOptions(null, socket_path, null, token, List.of(), DEFAULT_TIMEOUT);
     }
 
     /**
@@ -64,6 +77,8 @@ public record WebSocketOptions(@Nullable InetSocketAddress address, @Nullable St
         final String token = named_arguments.get(TOKEN_ARGUMENT.name);
         if (port == null)
             return without_port(token);
+        if (port.indexOf('/') >= 0 || port.indexOf('\\') >= 0)
+            return local(Path.of(port), token);
         try {
             final int number = Integer.parseInt(port.trim());
             if (number >= 0 && number <= 65535)
@@ -72,6 +87,6 @@ public record WebSocketOptions(@Nullable InetSocketAddress address, @Nullable St
             // Reported below
         }
         throw new IllegalArgumentException(String.format(
-                "Illegal value '%s' for option '%s', a port number is expected", port, PORT_ARGUMENT.name));
+                "Illegal value '%s' for option '%s', a port number or the path of a domain socket is expected", port, PORT_ARGUMENT.name));
     }
 }
