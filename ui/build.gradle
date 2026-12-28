@@ -20,7 +20,9 @@ dependencies {
     implementation "io.github.bweng20:jSVGIcon:1.6"
     implementation 'org.netbeans.api:org-netbeans-swing-outline:RELEASE270'
     implementation "com.fasterxml.jackson.core:jackson-databind:2.17.2"
-    implementation "io.github.bweng20:jStateLayout-swing:0.1.0-SNAPSHOT"
+    // Draws the state charts.
+    implementation project(':javaFSM-editor')
+    implementation "io.github.bweng20:jStateLayout:0.1.0-SNAPSHOT"
     // Only needed to accept connections of web pages.
     implementation "org.java-websocket:Java-WebSocket:1.6.1"
     runtimeOnly "org.slf4j:slf4j-nop:2.0.18"

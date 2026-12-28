@@ -1,5 +1,7 @@
 package com.bw.fsm.ui;
 
+import com.bw.fsm.ui.chart.ChartPane;
+import com.bw.fsm.ui.chart.StateChart;
 import com.bw.fsm.ui.client.BrowserConnection;
 import com.bw.fsm.ui.client.Connection;
 import com.bw.fsm.ui.client.PackageFiles;
@@ -11,11 +13,7 @@ import com.bw.fsm.ui.sessions.SessionStore;
 import com.bw.fsm.ui.sessions.SessionTree;
 import com.bw.fsm.ui.sessions.TraceSession;
 import com.bw.fsm.ui.sessions.TraceTableModel;
-import com.bw.jStateLayout.swing.ChartColors;
-import com.bw.jStateLayout.swing.ChartPanel;
-import com.bw.jStateLayout.swing.StateChart;
 import com.formdev.flatlaf.FlatDarkLaf;
-import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.fonts.roboto.FlatRobotoFont;
 import com.formdev.flatlaf.util.SystemInfo;
 
@@ -43,7 +41,7 @@ public class TraceServerUI extends JPanel {
     private final JButton startStop;
     private final JButton waitForBrowser;
     private final SessionTree sessionTree;
-    private final ChartPanel chartPanel;
+    private final ChartPane chartPane;
     private final JTable traceTable;
     private final TraceTableModel traceModel;
     private final ControlPanel controlPanel;
@@ -83,8 +81,7 @@ public class TraceServerUI extends JPanel {
         controls.add(waitForBrowser);
 
         sessionTree = new SessionTree(session -> showSelected());
-        chartPanel = new ChartPanel();
-        chartPanel.setColors(FlatLaf.isLafDark() ? ChartColors.DARK : ChartColors.LIGHT);
+        chartPane = new ChartPane();
         traceModel = new TraceTableModel();
         traceTable = new JTable(traceModel);
         traceTable.getColumnModel().getColumn(0).setMinWidth(100);
@@ -96,7 +93,7 @@ public class TraceServerUI extends JPanel {
         left.setPreferredSize(new Dimension(420, 600));
         controlPanel = new ControlPanel(new ControlListener());
         JPanel right = new JPanel(new BorderLayout());
-        right.add(BorderLayout.CENTER, chartPanel.createScrollPane());
+        right.add(BorderLayout.CENTER, createScrollPane(chartPane));
         right.add(BorderLayout.SOUTH, controlPanel);
         JSplitPane center = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
         center.setPreferredSize(new Dimension(1100, 700));
@@ -116,6 +113,13 @@ public class TraceServerUI extends JPanel {
         add(BorderLayout.CENTER, center);
         add(BorderLayout.SOUTH, status);
         setStatus(Color.RED, "Not connected");
+    }
+
+    private static JScrollPane createScrollPane(ChartPane pane) {
+        JScrollPane scrollPane = new JScrollPane(pane);
+        scrollPane.getVerticalScrollBar().setUnitIncrement(20);
+        scrollPane.getHorizontalScrollBar().setUnitIncrement(20);
+        return scrollPane;
     }
 
     private void toggle() {
@@ -210,10 +214,10 @@ public class TraceServerUI extends JPanel {
         StateChart chart = session == null ? null : session.getChart();
         if (chart != shownChart) {
             shownChart = chart;
-            chartPanel.setChart(chart);
+            chartPane.setChart(chart);
         }
         if (chart != null) {
-            chartPanel.setActive(session.getActiveStates(), session.getLastTransitions());
+            chartPane.setActive(session.getActiveStates(), session.getLastTransitions());
         }
 
         // Follow the traces, except if the user looks at older ones.

@@ -1,6 +1,6 @@
 package com.bw.fsm.ui.sessions;
 
-import com.bw.jStateLayout.swing.StateChart;
+import com.bw.fsm.ui.chart.StateChart;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;

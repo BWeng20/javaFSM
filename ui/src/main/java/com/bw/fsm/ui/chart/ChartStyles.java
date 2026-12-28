@@ -1,0 +1,83 @@
+package com.bw.fsm.ui.chart;
+
+import com.bw.graph.DrawStyle;
+import com.bw.graph.SimpleDrawStyle;
+import com.bw.graph.util.ImageUtil;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+
+/**
+ * The styles for states and transitions that are either all active or all not active.
+ *
+ * @param parent     States with children.
+ * @param state      States without children.
+ * @param parallel   Parallel states.
+ * @param transition Transitions.
+ */
+record ChartStyles(DrawStyle parent, DrawStyle state, DrawStyle parallel, DrawStyle transition) {
+
+    private static final Color ACTIVE_ON_DARK = new Color(0x5fd47e);
+    private static final Color ACTIVE_ON_LIGHT = new Color(0x1a7f37);
+
+    static ChartStyles createNormal(Font font, Color foreground, Color background) {
+        return create(font, foreground, foreground, background, background, 1.2f);
+    }
+
+    static ChartStyles createActive(Font font, Color foreground, Color background) {
+        boolean isDark = getBrightness(background) < getBrightness(foreground);
+        Color line = isDark ? ACTIVE_ON_DARK : ACTIVE_ON_LIGHT;
+        return create(font, foreground, line, background, mix(line, background), 2.5f);
+    }
+
+    private static int getBrightness(Color color) {
+        return color.getRed() + color.getGreen() + color.getBlue();
+    }
+
+    private static Color mix(Color color, Color background) {
+        return new Color((color.getRed() + 2 * background.getRed()) / 3,
+                (color.getGreen() + 2 * background.getGreen()) / 3,
+                (color.getBlue() + 2 * background.getBlue()) / 3);
+    }
+
+    private static ChartStyles create(Font font, Color text, Color line, Color background, Color fill, float width) {
+        BasicStroke stroke = new BasicStroke(width);
+        BasicStroke dashed = new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
+                new float[]{7, 4}, 0);
+        return new ChartStyles(createStyle(font, text, line, background, stroke),
+                createStyle(font, text, line, fill, stroke),
+                createStyle(font, text, line, background, dashed),
+                createStyle(font, text, line, background, stroke));
+    }
+
+    private static DrawStyle createStyle(Font font, Color text, Color line, Color fill, BasicStroke stroke) {
+        SimpleDrawStyle style = new SimpleDrawStyle();
+        style._font = font;
+        style._fontMetrics = getFontMetrics(font);
+        style._textPaint = text;
+        style._linePaint = line;
+        style._fillPaint = fill;
+        style._background = fill;
+        style._lineStroke = stroke;
+        return style;
+    }
+
+    static FontMetrics getFontMetrics(Font font) {
+        Graphics2D g2 = ImageUtil.createMeasureGraphics();
+        try {
+            return g2.getFontMetrics(font);
+        } finally {
+            g2.dispose();
+        }
+    }
+
+    DrawStyle getStyle(ChartState state) {
+        if (state.kind() == ChartState.Kind.PARALLEL) {
+            return parallel;
+        }
+        return state.children().isEmpty() ? state() : parent;
+    }
+}

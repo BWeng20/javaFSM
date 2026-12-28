@@ -1,8 +1,8 @@
 package com.bw.fsm.ui.sessions;
 
-import com.bw.jStateLayout.swing.ChartState;
-import com.bw.jStateLayout.swing.ChartTransition;
-import com.bw.jStateLayout.swing.StateChart;
+import com.bw.fsm.ui.chart.ChartState;
+import com.bw.fsm.ui.chart.ChartTransition;
+import com.bw.fsm.ui.chart.StateChart;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.ArrayDeque;
@@ -266,7 +266,7 @@ public final class SessionStore {
                     transitions.add(new ChartTransition(id, name, target));
                 }
             }
-            states.add(new ChartState(name, name, kind, toStates(node, transitions, events)));
+            states.add(new ChartState(name, kind, toStates(node, transitions, events)));
         }
         // The layout expects the initial state as first one.
         List<String> initial = toList(parent.path("initial"));

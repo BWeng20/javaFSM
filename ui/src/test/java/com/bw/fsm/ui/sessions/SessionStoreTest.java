@@ -3,8 +3,8 @@ package com.bw.fsm.ui.sessions;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNull;
 
-import com.bw.jStateLayout.swing.ChartState;
-import com.bw.jStateLayout.swing.ChartTransition;
+import com.bw.fsm.ui.chart.ChartState;
+import com.bw.fsm.ui.chart.ChartTransition;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -154,10 +154,10 @@ public class SessionStoreTest {
                      {'events':['e'],'internal':false},{'targets':['a','h'],'internal':false}],
                    'states':[{'name':'h','kind':'deepHistory'},{'name':'b2','kind':'state'}]}]}"""));
         var chart = store.getSession(1).getChart();
-        ChartState h = new ChartState("h", "h", ChartState.Kind.HISTORY, List.of());
-        ChartState b2 = new ChartState("b2", "b2", ChartState.Kind.STATE, List.of());
-        assertEquals(chart.states(), List.of(new ChartState("b", "b", ChartState.Kind.PARALLEL, List.of(h, b2)),
-                new ChartState("a", "a", ChartState.Kind.FINAL, List.of())));
+        ChartState h = new ChartState("h", ChartState.Kind.HISTORY, List.of());
+        ChartState b2 = new ChartState("b2", ChartState.Kind.STATE, List.of());
+        assertEquals(chart.states(), List.of(new ChartState("b", ChartState.Kind.PARALLEL, List.of(h, b2)),
+                new ChartState("a", ChartState.Kind.FINAL, List.of())));
         assertEquals(chart.transitions(), List.of(new ChartTransition("b[1]", "b", "a"),
                 new ChartTransition("b[1]", "b", "h")));
         assertEquals(calls, List.of("changed [#1 main]"));
