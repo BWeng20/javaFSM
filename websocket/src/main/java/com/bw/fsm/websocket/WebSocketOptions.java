@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * @param address         Address to accept connections, port 0 means any free port. If it is null, other programs can
@@ -21,12 +22,19 @@ import java.util.Map;
  * @param host            Name or IP under which other programs reach this one. The IP of the address if null.
  * @param token           If set, programs that connect to this one have to know it. Also used to connect to others that
  *                        need a token. Mandatory if the address can be reached by other computers.
- * @param allowed_origins Web pages that are allowed to connect, e.g. "http://localhost:8080". Browsers permit all pages
- *                        to connect to local servers, so others are rejected.
+ * @param allowed_origins Web pages that are allowed to connect, e.g. "https://example.com". Browsers permit all pages to
+ *                        connect to local servers, so others are rejected. Pages of a server on the same computer
+ *                        ("localhost" or "127.0.0.1") are always allowed, as local programs can connect too.
  * @param timeout         Maximal time to connect to another program and to wait for a confirmation.
  */
 public record WebSocketOptions(@Nullable InetSocketAddress address, @Nullable Path socket_path, @Nullable String host,
                                @Nullable String token, @NotNull List<String> allowed_origins, @NotNull Duration timeout) {
+
+    private static final Pattern LOCAL_ORIGIN = Pattern.compile("https?://(localhost|127\\.0\\.0\\.1|\\[::1])(:[0-9]+)?");
+
+    boolean is_allowed_origin(@NotNull String origin) {
+        return LOCAL_ORIGIN.matcher(origin).matches() || allowed_origins.contains(origin);
+    }
 
     /**
      * Option for the port to receive events from other programs. 0 means any free port.<br>

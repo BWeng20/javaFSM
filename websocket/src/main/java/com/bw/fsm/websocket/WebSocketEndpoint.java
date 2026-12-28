@@ -672,7 +672,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
                 throws InvalidDataException {
             // Only browsers send the origin.
             final String origin = request.getFieldValue("Origin");
-            if (request.hasFieldValue("Origin") && !options.allowed_origins().contains(origin)) {
+            if (request.hasFieldValue("Origin") && !options.is_allowed_origin(origin)) {
                 Log.warn("Rejected a connection for events with origin '%s'", origin);
                 throw new InvalidDataException(CloseFrame.POLICY_VALIDATION, "Origin is not allowed");
             }

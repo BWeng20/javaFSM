@@ -385,7 +385,14 @@ public class WebSocketEndpointTest {
             final ScxmlSession session = light.start("light", """
                     <state id='s'><transition event='next' target='pass'/>
                       <transition event='*' target='fail'/></state>""");
-            assertFalse(new RawClient(light.address(""), "http://bad").connect());
+            for (String origin : List.of("http://bad", "null", "http://localhost.bad", "http://localhost:80.bad", "ftp://localhost"))
+                assertFalse(new RawClient(light.address(""), origin).connect(), origin);
+            // Pages of local servers are always allowed.
+            for (String origin : List.of("http://localhost", "https://localhost:8080", "http://127.0.0.1:8080", "http://[::1]:80")) {
+                final RawClient local_page = new RawClient(light.address(""), origin);
+                assertTrue(local_page.connect(), origin);
+                local_page.closeBlocking();
+            }
             final RawClient page = new RawClient(light.address(""), "http://good");
             assertTrue(page.connect());
             page.closeBlocking();
