@@ -1,25 +1,106 @@
 # The Software Design
 
-SCXML is parsed via a SAX parser.
-The resulting model is then executed by a worker thread. The FSM waits for events and process transition until a final state is reached.<br>
-Multiple FSM can work in parallel and communicate via their external event-queues (using communication queues).
+This project executes state machines (FSMs) that are written in SCXML, the W3C format for Harel statecharts. It is a library that is
+embedded in an application. How to use it is described in the [README](README.md), this document explains how it is built.
 
-A Datamodel-instance is associated with each FSM-instance.
+The application uses it in three steps:
 
-All active FSM-sessions are managed by the FsmExecutor. 
+1. **Load:** a file with the FSM is read and converted to a model of states and transitions.
+2. **Start:** the FSM is started as a _session_. Each session has its own data and its own active states, so the same file can be started
+   several times. Sessions run in parallel and can start other ones by `<invoke>`.
+3. **Exchange events:** the session waits for events, from the application, from other sessions or from other programs. An event can trigger
+   transitions, and these can execute scripts, change data or send events. The session ends if it reaches a final state or is cancelled.
 
-The FsmServer keeps uploaded FSMs ("packages") in memory and starts them as "runs". A run consists of the started session and all 
-sessions that are invoked by it. Sessions of different runs can't send events to each other, except by other I/O processors.
+The FSM itself only implements the algorithm of the W3C. Everything else is connected by interfaces, so an application can also add
+its own implementations:
+
++ **[Datamodel](#datamodel):** keeps the data of a session and executes its scripts and conditions, e.g. in ECMAScript.
++ **Event I/O Processor:** transports events to other sessions or programs.
++ **[Tracer](#traces):** is informed about everything that happens in a session. Tools use it to monitor and control sessions.
++ **[Custom Actions](README.md#custom-actions):** functions of the application that can be called by scripts.
+
+Each session is executed by [its own thread](#sessions).
+
+## Structure of javaFSM
+
+The main classes and their relations. `TraceServer`, `TraceConnection` and `TraceHistory` are part of the subproject `javaFSM-traceServer`, the others
+of the core.
+
+```mermaid
+---
+title: Structure of javaFSM
+config:
+  layout: elk
+  look: handDrawn
+  theme: neutral
+---
+erDiagram
+    XML }o--|| Reader : "parsed by"
+    RFSM }o--|| Reader : "parsed by"
+    Reader ||--o{ Fsm : creates
+
+    FsmServer ||--|| FsmExecutor : "starts FSMs by"
+    FsmExecutor ||--o{ Fsm : manages
+    FsmExecutor ||..o{ EventIOProcessor : manages
+
+    Fsm ||..|| Datamodel : calls
+    Fsm }o..o{ EventIOProcessor : "sends events by"
+    Datamodel }o..o{ EventIOProcessor : references
+    Fsm ||..|| Tracer : "reports to"
+
+    Tracer }o--o| TraceHistory : "adds traces to"
+    TraceServer ||--o{ TraceConnection : "creates for each client"
+    TraceConnection }o--|| TraceHistory : "reads traces of"
+    TraceConnection }o--o| FsmServer : controls
+```
+
+| Part                 | Description                                                                                                                                                                                                  |
+|----------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `XML`, `RFSM`        | The files with the FSMs: SCXML or the binary format.                                                                                                                                                         |
+| `Reader`             | Creates the model of the FSM from a file. SCXML is parsed by a SAX parser, see [ScxmlReader](src/main/java/com/bw/fsm/ScxmlReader.java) and [FsmReader](src/main/java/com/bw/fsm/serializer/FsmReader.java). |
+| `Fsm`                | The model of one FSM and the algorithm that executes it, see [Fsm](src/main/java/com/bw/fsm/Fsm.java).                                                                                                       |
+| `Datamodel`          | The data of a session and the engine for its scripts, see [Datamodel](#datamodel).                                                                                                                           |
+| `FsmExecutor`        | Starts and manages all active sessions, see [FsmExecutor](src/main/java/com/bw/fsm/FsmExecutor.java).                                                                                                        |
+| `FsmServer`          | Optional. Keeps uploaded packages, starts, stops and restarts them, see [Packages and Runs](#packages-and-runs).                                                                                             |
+| `EventIOProcessor`   | Sends and receives events: between sessions (SCXML), with other programs by WebSocket or domain sockets.                                                                                                     |
+| `Tracer`, `Trace...` | Optional. Monitor and control the sessions, see [Traces](#traces).                                                                                                                                           |
 
 ## Details
 
-The Fsm implements the algorithm described in the W3C Recommendation. The main loop is executed in a work-thread. The application sends events via a "BlockingQueue".
-All scripts and conditional expressions are executed by the Datamodel. W3C defines that implementations may freely choose the script language to support. 
+The Fsm implements the algorithm described in the W3C Recommendation.
+
+Names from the W3C pseudo-code-algorithm are kept were feasible.
+
+### Datamodel 
+
+All scripts and conditional expressions are executed by the Datamodel. W3C defines that implementations may freely choose the script language to support.
+
+SCXML defines an API to _"storing, reading, and modifying a set of data that is internal to the state machine"_.
+See the abstract base class [Datamodel](src/main/java/com/bw/fsm/datamodel/Datamodel.java) for details.
+
+The projekt contains these Datamodel implementations:
++ [ECMAScript-Datamodel](src/main/java/com/bw/fsm/datamodel/ecma/ECMAScriptDatamodel.java)</br>
+  Uses EMCA as script language<br>It is implemented via GraalVM.js.
++ [Expression-Engine-Datamodel](src/main/java/com/bw/fsm/datamodel/expression_engine/RFsmExpressionDatamodel.java)<br>
+  A datamodel based on a fast expression like language. As this language is a java based re-implementation of our RUST version,
+  it is __not__ using JE (Java Expression Language).<br>
++ The _"Nulldatamodel"_</br>
+  The mandatory Null-Datamodel is a dummy implementation with no real functionality.
+  It's only here because W3C requires it and as fallback in case no datamodel is needed by the FSM.
+  <br>
+
+### Sessions
+
+Each session is executed by its own worker thread. Events are sent to the external event-queue of the session, a
+[BlockingQueue](src/main/java/com/bw/fsm/BlockingQueue.java). The thread waits there until an event arrives.
 
 Delayed events are managed by a timer of the session, its thread is only started with the first delayed event. Changes of the system clock
 don't affect the delays.
 
-Names from the W3C pseudo-code-algorithm are kept were feasible.
+### Packages and Runs
+
+The [FsmServer](src/main/java/com/bw/fsm/FsmServer.java) keeps uploaded FSMs ("packages") in memory and starts them as "runs". A run consists of the
+started session and all sessions that are invoked by it. Sessions of different runs can't send events to each other, except by other I/O processors.
 
 ### Traces
 
@@ -82,6 +163,25 @@ Trace #2 > Enter <green> #3
 To do something else with the traces, extend `Tracer` or `DefaultTracer` and call `Tracer.set_tracer_factory` before the FSMs are started. Each session
 gets its own Tracer.
 
+#### Structured Traces
+
+The `RecordTracer` adds the traces of all sessions to a common [TraceHistory](server/src/main/java/com/bw/fsm/server/TraceHistory.java), which keeps
+a fixed number of them. They are also printed as usual.
+
+**Activation:** the classes are part of `javaFSM-traceServer`. Your program has to create a history and set the factory that creates the Tracers:
+
+```java
+TraceHistory history = new TraceHistory(10_000);
+Tracer.set_tracer_factory(RecordTracer.create_factory(history));
+```
+
++ **Set the factory before the first session is started.** Each session gets its Tracer at its start and keeps it. Sessions that are already
+  running are not recorded and are not visible for clients.
++ The factory is used for all sessions of the program, also for invoked ones. If it is set again, only sessions that are started later use the new one.
++ The switches `trace`, `trace_state` and `trace_event` have to be active, as in the variant `javaFSM-trace`.
++ The trace mode has no influence. With `TraceMode.NONE`, everything is recorded, but nearly nothing is printed.
++ No server is needed to read the history.
+
 #### TraceServer
 
 The [TraceServer](server/src/main/java/com/bw/fsm/server/TraceServer.java) creates no traces. It makes the structured ones available for other
@@ -92,65 +192,16 @@ programs, e.g. the [Trace UI](README.md#trace-ui), and also works in the other d
 + **Control:** clients send requests to the server, e.g. to send an event to a session, to pause it or to start an uploaded FSM. The effect is
   visible in the traces.
 
-**Activation:** the tool `javaFSM-traceServer` starts the server if the option `-trace:port` is given. In your own programs, create a `TraceServer`.
-Both are described in the [README](README.md#trace-server).
+**Activation:** the tool `javaFSM-traceServer` starts the server if the option `-trace:port` is given. In your own programs, activate the
+[structured traces](#structured-traces) first and create a `TraceServer` with the same history. Without the factory, the server runs, but its clients
+see no sessions. Both ways are described in the [README](README.md#trace-server).
+
++ The server runs until `close` is called.
++ The server itself can also be started later. Its clients can also get the older traces that are still kept.
++ `TraceServerOptions.local` only accepts connections from the same computer. For other addresses, a token is mandatory.
 
 The messages are described in the [Trace Protocol](https://github.com/BWeng20/ruFSM/blob/main/doc/TraceProtocol.md) of rFSM. They are handled by
 [TraceConnection](server/src/main/java/com/bw/fsm/server/TraceConnection.java), which doesn't depend on the network.
-
-## Structure
-
-```mermaid
----
-title: Basic Structure
-config:
-  layout: elk
-  look: handDrawn
-  theme: neutral
----
-erDiagram
-    XML }o--|| Reader : "parsed by"
-    RFSM }o--|| Reader : "parsed by"
-    Reader ||--o{ Fsm : creates
-
-    FsmServer ||--|| FsmExecutor : "starts FSMs by"
-    FsmExecutor ||--o{ Fsm : manages
-    FsmExecutor ||..o{ EventIOProcessor : manages
-
-    Fsm ||..|| Datamodel : calls
-    Fsm }o..o{ EventIOProcessor : "sends events by"
-    Datamodel }o..o{ EventIOProcessor : references
-    Fsm ||..|| Tracer : "reports to"
-
-    Tracer }o--o| TraceHistory : "adds traces to"
-    TraceServer ||--o{ TraceConnection : "creates for each client"
-    TraceConnection }o--|| TraceHistory : "reads traces of"
-    TraceConnection }o--o| FsmServer : controls
-```
-
-| Part                 | Description                                                                                                                                                                 |
-|----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `XML`, `RFSM`        | The files with the FSMs: SCXML or the binary format.                                                                                                                        |
-| `Reader`             | Creates the model of the FSM from a file, see [ScxmlReader](src/main/java/com/bw/fsm/ScxmlReader.java) and [FsmReader](src/main/java/com/bw/fsm/serializer/FsmReader.java). |
-| `FsmServer`          | Optional. Keeps uploaded packages, starts, stops and restarts them, see [FsmServer](src/main/java/com/bw/fsm/FsmServer.java).                                               |
-| `EventIOProcessor`   | Sends and receives events: between sessions (SCXML), with other programs by WebSocket or domain sockets.                                                                    |
-| `Tracer`, `Trace...` | Optional. Monitor and control the sessions, see [Traces](#traces).                                                                                                          |
-
-### Datamodel 
-
-SCXML defines an API to _"storing, reading, and modifying a set of data that is internal to the state machine"_.
-See the abstract base class [Datamodel](src/main/java/com/bw/fsm/datamodel/Datamodel.java) for details.
-
-The projekt contains these Datamodel implementations:
-+ [ECMAScript-Datamodel](src/main/java/com/bw/fsm/datamodel/ecma/ECMAScriptDatamodel.java)</br>
-  Uses EMCA as script language<br>It is implemented via GraalVM.js.
-+ [Expression-Engine-Datamodel](src/main/java/com/bw/fsm/datamodel/expression_engine/RFsmExpressionDatamodel.java)<br>
-  A datamodel based on a fast expression like language. As this language is a java based re-implementation of our RUST version,
-  it is __not__ using JE (Java Expression Language).<br>
-+ The _"Nulldatamodel"_</br>
-  The mandatory Null-Datamodel is a dummy implementation with no real functionality.
-  It's only here because W3C requires it and as fallback in case no datamodel is needed by the FSM.
-  <br>
 
 ### Logging
 
