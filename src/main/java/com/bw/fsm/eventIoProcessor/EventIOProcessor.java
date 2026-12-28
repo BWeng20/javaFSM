@@ -18,12 +18,12 @@ public abstract class EventIOProcessor {
     /**
      * Returns the location of this session and processor.
      */
-    public abstract String get_location(Integer id);
+    public abstract @NotNull String get_location(@NotNull Integer id);
 
     /**
      * Returns the type names of this processor.
      */
-    public abstract List<String> get_types();
+    public abstract @NotNull List<String> get_types();
 
     public abstract boolean send(@NotNull GlobalData global, @NotNull String target, @NotNull Event event);
 

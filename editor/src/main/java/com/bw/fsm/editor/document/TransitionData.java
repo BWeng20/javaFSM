@@ -1,5 +1,8 @@
 package com.bw.fsm.editor.document;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 
 /**
@@ -10,5 +13,6 @@ import java.util.List;
  * @param condition The condition or null.
  * @param targets   The ids of the targets, possibly empty.
  */
-public record TransitionData(boolean internal, List<String> events, String condition, List<String> targets) {
+public record TransitionData(boolean internal, @NotNull List<String> events, @Nullable String condition,
+                             @NotNull List<String> targets) {
 }

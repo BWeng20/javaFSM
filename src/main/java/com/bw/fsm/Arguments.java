@@ -2,6 +2,8 @@ package com.bw.fsm;
 
 import com.bw.fsm.tracer.TraceMode;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.nio.file.Path;
 import java.util.*;
 
@@ -12,16 +14,16 @@ public class Arguments {
         public boolean with_value = false;
         public boolean required = false;
 
-        public Option(String name) {
+        public Option(@NotNull String name) {
             this.name = name;
         }
 
-        public Option asRequired() {
+        public @NotNull Option asRequired() {
             this.required = true;
             return this;
         }
 
-        public Option withValue() {
+        public @NotNull Option withValue() {
             this.with_value = true;
             return this;
         }
@@ -33,7 +35,7 @@ public class Arguments {
     /**
      * Parse program arguments.
      */
-    public Arguments(String[] appArgs, Option[] arguments) throws IllegalArgumentException {
+    public Arguments(String @NotNull [] appArgs, Option @NotNull [] arguments) throws IllegalArgumentException {
 
         final_args = new ArrayList<>();
         var args = Arrays.asList(appArgs);
@@ -75,14 +77,14 @@ public class Arguments {
 
     public static final Option TRACE_ARGUMENT_OPTION = new Option("trace").withValue();
 
-    public TraceMode getTraceMode() {
+    public @NotNull TraceMode getTraceMode() {
         return TraceMode.fromString(options.get(TRACE_ARGUMENT_OPTION.name));
     }
 
     public static final Option INCLUDE_PATH_ARGUMENT_OPTION = new Option("includePaths").withValue();
 
 
-    public java.util.List<Path> getIncludePaths() {
+    public @NotNull java.util.List<Path> getIncludePaths() {
         java.util.List<Path> p;
         String includePathsOption = options.get(INCLUDE_PATH_ARGUMENT_OPTION.name);
         if (includePathsOption != null) {

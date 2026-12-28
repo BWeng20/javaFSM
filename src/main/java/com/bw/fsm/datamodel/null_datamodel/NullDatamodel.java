@@ -56,56 +56,56 @@ public class NullDatamodel extends Datamodel {
 
     public GlobalData global;
 
-    public NullDatamodel(GlobalData global) {
+    public NullDatamodel(@NotNull GlobalData global) {
         this.global = global;
     }
 
     @Override
-    public GlobalData global() {
+    public @NotNull GlobalData global() {
         return global;
     }
 
     @Override
-    public String get_name() {
+    public @NotNull String get_name() {
         return NULL_DATAMODEL;
     }
 
     private final Set<String> state_names = new HashSet<>();
 
     @Override
-    public void add_functions(Fsm fsm) {
+    public void add_functions(@NotNull Fsm fsm) {
         state_names.addAll(fsm.statesNames.keySet());
     }
 
     /**
      * Logs the use of something that this datamodel doesn't support and returns the message.
      */
-    private static String unsupported(String what, Object source) {
+    private static @NotNull String unsupported(@NotNull String what, @NotNull Object source) {
         String message = String.format("Not supported by the null datamodel: %s '%s'", what, source);
         Log.error("%s", message);
         return message;
     }
 
     @Override
-    public void set_by_location(String location, Data data) throws ExpressionException {
+    public void set_by_location(@NotNull String location, @NotNull Data data) throws ExpressionException {
         throw new ExpressionException(unsupported("location", location));
     }
 
     @Override
-    public boolean assign(Data left_expr, Data right_expr) {
+    public boolean assign(@NotNull Data left_expr, @NotNull Data right_expr) {
         unsupported("<assign> to", left_expr);
         this.internal_error_execution();
         return false;
     }
 
     @Override
-    public @NotNull Data get_by_location(String location) {
+    public @NotNull Data get_by_location(@NotNull String location) {
         this.internal_error_execution();
         return new Data.Error(unsupported("location", location));
     }
 
     @Override
-    public @NotNull Data execute(Data script) {
+    public @NotNull Data execute(@NotNull Data script) {
         return new Data.Error(unsupported("script or expression", script));
     }
 
@@ -115,12 +115,13 @@ public class NullDatamodel extends Datamodel {
      * As there are no expressions, the text is logged as it is.
      */
     @Override
-    public @NotNull Data execute_log_expression(Data expression) {
+    public @NotNull Data execute_log_expression(@NotNull Data expression) {
         return expression;
     }
 
     @Override
-    public boolean execute_for_each(Data array_expression, String item, String index, Supplier<Boolean> execute_body) {
+    public boolean execute_for_each(@NotNull Data array_expression, @NotNull String item, @Nullable String index,
+                                    @NotNull Supplier<Boolean> execute_body) {
         unsupported("<foreach> over", array_expression);
         this.internal_error_execution();
         return false;
@@ -133,7 +134,7 @@ public class NullDatamodel extends Datamodel {
      * The predicate must return 'true' if and only if that state is in the current state configuration.
      */
     @Override
-    public boolean execute_condition(Data script) throws ExpressionException {
+    public boolean execute_condition(@NotNull Data script) throws ExpressionException {
         final String name = get_state_name(script.toString());
         if (name == null)
             throw new ExpressionException(unsupported("condition", script));
@@ -152,7 +153,7 @@ public class NullDatamodel extends Datamodel {
     /**
      * Get the name from "In('name')" or "In(name)". Returns null for all other expressions.
      */
-    private static @Nullable String get_state_name(String condition) {
+    private static @Nullable String get_state_name(@NotNull String condition) {
         try {
             var lexer = new ExpressionLexer(condition);
             if (lexer.next_token() instanceof Token.Identifier identifier && identifier.value.equals("In")

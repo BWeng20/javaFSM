@@ -9,6 +9,9 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -32,7 +35,7 @@ public final class Json {
      * @param max_integer Integers with a larger absolute value are converted to a Double.
      * @throws IllegalArgumentException If the text is no legal JSON.
      */
-    public static Data parse(String text, long max_integer) throws IllegalArgumentException {
+    public static @NotNull Data parse(@NotNull String text, long max_integer) throws IllegalArgumentException {
         try {
             final JsonNode node = MAPPER.readTree(text);
             if (node == null || node.isMissingNode())
@@ -51,7 +54,7 @@ public final class Json {
      * <li>Undefined elements of arrays and numbers that don't exist in JSON are replaced by null.</li>
      * </ul>
      */
-    public static JsonNode from_data(Data data) {
+    public static @NotNull JsonNode from_data(@Nullable Data data) {
         final JsonNodeFactory factory = MAPPER.getNodeFactory();
         if (data instanceof Data.Integer integer)
             return factory.numberNode(integer.value);
@@ -87,7 +90,7 @@ public final class Json {
      *
      * @param max_integer Integers with a larger absolute value are converted to a Double.
      */
-    public static Data to_data(JsonNode node, long max_integer) {
+    public static @NotNull Data to_data(@NotNull JsonNode node, long max_integer) {
         if (node.isArray()) {
             List<Data> values = new ArrayList<>(node.size());
             for (JsonNode item : node)

@@ -5,18 +5,20 @@ import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.expressionEngine.Expression;
 import com.bw.fsm.expressionEngine.ExpressionException;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
  * Unary minus.
  */
 public class Negate implements Expression {
     public final Expression right;
 
-    public Negate(Expression right) {
+    public Negate(@NotNull Expression right) {
         this.right = right;
     }
 
     @Override
-    public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
+    public @NotNull Data execute(@NotNull GlobalData context, boolean allow_undefined) throws ExpressionException {
         Data r = Expression.execute_part(right, context, allow_undefined);
         if (r instanceof Data.Integer integer) {
             try {

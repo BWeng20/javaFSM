@@ -1,5 +1,8 @@
 package com.bw.fsm.editor.document;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -12,7 +15,7 @@ final class XmlEdits {
 
     private static final String DEFAULT_INDENT = "    ";
 
-    private record Edit(int start, int end, String replacement) {
+    private record Edit(int start, int end, @NotNull String replacement) {
     }
 
     private final XmlDocument document;
@@ -20,7 +23,7 @@ final class XmlEdits {
     private final String lineBreak;
     private final List<Edit> edits = new ArrayList<>();
 
-    XmlEdits(XmlDocument document) {
+    XmlEdits(@NotNull XmlDocument document) {
         this.document = document;
         this.text = document.text;
         this.lineBreak = text.contains("\r\n") ? "\r\n" : "\n";
@@ -29,7 +32,7 @@ final class XmlEdits {
     /**
      * The offsets of elements from included files would damage the text.
      */
-    private void checkOwner(XmlElement element) {
+    private void checkOwner(@NotNull XmlElement element) {
         XmlElement root = element;
         while (root.parent != null) {
             root = root.parent;
@@ -39,7 +42,7 @@ final class XmlEdits {
         }
     }
 
-    void replace(int start, int end, String replacement) {
+    void replace(int start, int end, @NotNull String replacement) {
         edits.add(new Edit(start, end, replacement));
     }
 
@@ -48,7 +51,7 @@ final class XmlEdits {
      *
      * @param value The new value or null to remove the attribute.
      */
-    void setAttribute(XmlElement element, String name, String value) {
+    void setAttribute(@NotNull XmlElement element, @NotNull String name, @Nullable String value) {
         checkOwner(element);
         XmlAttribute old = element.getAttribute(name);
         if (value == null) {
@@ -73,7 +76,7 @@ final class XmlEdits {
     /**
      * Changes the name of an element.
      */
-    void rename(XmlElement element, String name) {
+    void rename(@NotNull XmlElement element, @NotNull String name) {
         checkOwner(element);
         replace(element.start + 1, element.nameEnd, name);
         if (!element.hasNoEndTag()) {
@@ -85,7 +88,7 @@ final class XmlEdits {
     /**
      * Removes an element. If nothing else is in the line, the line is removed too.
      */
-    void remove(XmlElement element) {
+    void remove(@NotNull XmlElement element) {
         checkOwner(element);
         removeLines(element.start, element.end);
     }
@@ -122,7 +125,7 @@ final class XmlEdits {
         return start == 0 || text.charAt(start - 1) == '\n' || text.charAt(start - 1) == '\r' ? start : -1;
     }
 
-    String getIndent(XmlElement element) {
+    @NotNull String getIndent(@NotNull XmlElement element) {
         int start = getLineStart(element.start);
         return start < 0 ? "" : text.substring(start, element.start);
     }
@@ -130,18 +133,18 @@ final class XmlEdits {
     /**
      * Adapts the line breaks and adds the indentation to all lines except the first one.
      */
-    String format(String xml, String indent) {
+    @NotNull String format(@NotNull String xml, @NotNull String indent) {
         return xml.lines().map(line -> line.isBlank() ? "" : indent + line)
                 .collect(Collectors.joining(lineBreak)).substring(xml.isEmpty() ? 0 : indent.length());
     }
 
-    void insertBefore(XmlElement element, String xml) {
+    void insertBefore(@NotNull XmlElement element, @NotNull String xml) {
         checkOwner(element);
         String indent = getIndent(element);
         replace(element.start, element.start, format(xml, indent) + lineBreak + indent);
     }
 
-    void insertBehind(XmlElement element, String xml) {
+    void insertBehind(@NotNull XmlElement element, @NotNull String xml) {
         checkOwner(element);
         String indent = getIndent(element);
         replace(element.end, element.end, lineBreak + indent + format(xml, indent));
@@ -150,7 +153,7 @@ final class XmlEdits {
     /**
      * Adds an element at the end of the content.
      */
-    void append(XmlElement parent, String xml) {
+    void append(@NotNull XmlElement parent, @NotNull String xml) {
         checkOwner(parent);
         if (!parent.children.isEmpty()) {
             insertBehind(parent.children.getLast(), xml);
@@ -175,11 +178,11 @@ final class XmlEdits {
     /**
      * Replaces everything between start and end tag.
      */
-    void setContent(XmlElement parent, String xml) {
+    void setContent(@NotNull XmlElement parent, @NotNull String xml) {
         replace(parent.contentStart, parent.contentEnd, getFormattedContent(parent, xml));
     }
 
-    private String getFormattedContent(XmlElement parent, String xml) {
+    private @NotNull String getFormattedContent(@NotNull XmlElement parent, @NotNull String xml) {
         String indent = getIndent(parent);
         String innerIndent = indent + getIndentStep();
         return lineBreak + innerIndent + format(xml, innerIndent) + lineBreak + indent;
@@ -188,7 +191,7 @@ final class XmlEdits {
     /**
      * Replaces an element by some of its children.
      */
-    void replaceByChildren(XmlElement element, List<XmlElement> kept) {
+    void replaceByChildren(@NotNull XmlElement element, @NotNull List<XmlElement> kept) {
         checkOwner(element);
         kept.forEach(this::checkOwner);
         if (kept.isEmpty()) {
@@ -204,7 +207,7 @@ final class XmlEdits {
         replace(start, element.end, "");
     }
 
-    String getIndentStep() {
+    @NotNull String getIndentStep() {
         for (XmlElement child : document.root.children) {
             String indent = getIndent(child);
             if (!indent.isEmpty()) {
@@ -217,7 +220,7 @@ final class XmlEdits {
     /**
      * Executes all changes. Changes inside of removed parts are ignored.
      */
-    String apply() {
+    @NotNull String apply() {
         List<Edit> sorted = new ArrayList<>(edits);
         sorted.sort(Comparator.comparingInt(Edit::start));
         StringBuilder result = new StringBuilder(text.length() + 200);

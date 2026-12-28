@@ -4,15 +4,17 @@ import com.bw.fsm.Data;
 import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.expressionEngine.Expression;
 
+import org.jetbrains.annotations.NotNull;
+
 public class Constant implements Expression {
     public final Data data;
 
-    public Constant(Data data) {
+    public Constant(@NotNull Data data) {
         this.data = data;
     }
 
     @Override
-    public Data execute(GlobalData context, boolean allow_undefined) {
+    public @NotNull Data execute(@NotNull GlobalData context, boolean allow_undefined) {
         return data.getCopy();
     }
 

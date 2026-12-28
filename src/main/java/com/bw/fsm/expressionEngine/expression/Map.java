@@ -6,6 +6,8 @@ import com.bw.fsm.expressionEngine.Expression;
 import com.bw.fsm.expressionEngine.ExpressionException;
 import com.bw.fsm.expressionEngine.Pair;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -26,13 +28,13 @@ public class Map implements Expression {
     /**
      * Creates an instance from the list.
      */
-    public Map(List<Pair> data) {
+    public Map(@NotNull List<Pair> data) {
         map = data;
     }
 
 
     @Override
-    public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
+    public @NotNull Data execute(@NotNull GlobalData context, boolean allow_undefined) throws ExpressionException {
 
         java.util.Map<String, Data> v = new HashMap<>(map.size());
         for (Pair item : map) {

@@ -1,5 +1,7 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.Objects;
 
 public class CommonContent {
@@ -7,14 +9,14 @@ public class CommonContent {
     /**
      * content inside &lt;content> child
      */
-    public final Data content;
+    public final @Nullable Data content;
 
     /**
      * expr-attribute of &lt;content> child
      */
-    public final String content_expr;
+    public final @Nullable String content_expr;
 
-    public CommonContent(Data content, String content_expr) {
+    public CommonContent(@Nullable Data content, @Nullable String content_expr) {
         this.content = content;
         this.content_expr = content_expr;
 

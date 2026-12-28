@@ -1,5 +1,8 @@
 package com.bw.fsm.editor.document;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.awt.geom.Point2D;
 import java.nio.file.Path;
 import java.util.AbstractMap.SimpleEntry;
@@ -62,7 +65,7 @@ public final class ScxmlDocument {
     /**
      * Null if the document is not stored.
      */
-    private Path file;
+    private @Nullable Path file;
     private IncludeReader includeReader = new IncludeReader();
     private final List<Problem> includeProblems = new ArrayList<>();
 
@@ -75,7 +78,7 @@ public final class ScxmlDocument {
      * @param text The SCXML text, without byte order mark.
      * @throws DocumentException If the text is no SCXML.
      */
-    public ScxmlDocument(String text) throws DocumentException {
+    public ScxmlDocument(@NotNull String text) throws DocumentException {
         this(text, null);
     }
 
@@ -86,13 +89,13 @@ public final class ScxmlDocument {
      * @param file The file of the document or null.
      * @throws DocumentException If the text is no SCXML.
      */
-    public ScxmlDocument(String text, Path file) throws DocumentException {
+    public ScxmlDocument(@NotNull String text, @Nullable Path file) throws DocumentException {
         this.file = file == null ? null : file.toAbsolutePath().normalize();
         setXml(new XmlDocument(text));
         savedText = text;
     }
 
-    private void setXml(XmlDocument newXml) throws DocumentException {
+    private void setXml(@NotNull XmlDocument newXml) throws DocumentException {
         if (!"scxml".equals(getScxmlName(newXml.root))) {
             throw new DocumentException("The root element is no <scxml>");
         }
@@ -107,12 +110,13 @@ public final class ScxmlDocument {
      *
      * @return The name without prefix or an empty string for elements of other namespaces.
      */
-    private static String getScxmlName(XmlElement element) {
+    private static @NotNull String getScxmlName(@NotNull XmlElement element) {
         String prefix = element.getPrefix();
         return prefix.isEmpty() || NS_SCXML.equals(element.getNamespace(prefix)) ? element.getLocalName() : "";
     }
 
-    private StateNode readState(XmlElement element, StateNode.Kind kind, StateNode parent, Source source) {
+    private @NotNull StateNode readState(@NotNull XmlElement element, @NotNull StateNode.Kind kind,
+                                         @Nullable StateNode parent, @NotNull Source source) {
         StateNode state = new StateNode(element, kind, parent, source.include());
         if (state.getId() != null) {
             states.putIfAbsent(state.getId(), state);
@@ -126,7 +130,7 @@ public final class ScxmlDocument {
      *
      * @param container The state itself or the content of an included file.
      */
-    private void readContent(StateNode state, XmlElement container, Source source) {
+    private void readContent(@NotNull StateNode state, @NotNull XmlElement container, @NotNull Source source) {
         for (XmlElement child : container.children) {
             if (isInclude(child)) {
                 readInclude(state, child, source);
@@ -152,7 +156,7 @@ public final class ScxmlDocument {
         }
     }
 
-    private void readInclude(StateNode state, XmlElement include, Source source) {
+    private void readInclude(@NotNull StateNode state, @NotNull XmlElement include, @NotNull Source source) {
         try {
             IncludeReader.IncludedFile included = includeReader.read(include, source.files().getLast());
             if (source.files().contains(included.path())) {
@@ -172,7 +176,7 @@ public final class ScxmlDocument {
      * @param include The include element in the document or null if the element is part of the document itself.
      * @param files   The document, all files that include each other and the file with the element.
      */
-    private record Source(XmlElement include, List<Path> files) {
+    private record Source(@Nullable XmlElement include, @NotNull List<@Nullable Path> files) {
     }
 
     /**
@@ -185,7 +189,7 @@ public final class ScxmlDocument {
     /**
      * Gets the included files that can't be read.
      */
-    List<Problem> getIncludeProblems() {
+    @NotNull List<Problem> getIncludeProblems() {
         return includeProblems;
     }
 
@@ -194,7 +198,7 @@ public final class ScxmlDocument {
      *
      * @param newFile The file or null if the document is not stored.
      */
-    public void setFile(Path newFile) {
+    public void setFile(@Nullable Path newFile) {
         file = newFile == null ? null : newFile.toAbsolutePath().normalize();
         includeReader = new IncludeReader();
         try {
@@ -204,44 +208,44 @@ public final class ScxmlDocument {
         }
     }
 
-    private static void checkOwn(StateNode state) throws DocumentException {
+    private static void checkOwn(@NotNull StateNode state) throws DocumentException {
         if (state.isIncluded()) {
             throw new DocumentException("\"" + state.getDisplayName() + "\" is part of the included file \""
                     + state.include.getValue("href") + "\" and can only be changed there");
         }
     }
 
-    private static void checkOwn(TransitionNode transition) throws DocumentException {
+    private static void checkOwn(@NotNull TransitionNode transition) throws DocumentException {
         if (transition.isIncluded()) {
             throw new DocumentException("The transition is part of the included file \""
                     + transition.include.getValue("href") + "\" and can only be changed there");
         }
     }
 
-    private static boolean isInclude(XmlElement element) {
+    private static boolean isInclude(@NotNull XmlElement element) {
         return element.getLocalName().equals(INCLUDE) && (element.getPrefix().isEmpty()
                 || NS_XINCLUDE.equals(element.getNamespace(element.getPrefix())));
     }
 
-    static List<String> split(String list) {
+    static @NotNull List<String> split(@Nullable String list) {
         return list == null || list.isBlank() ? List.of() : List.of(list.trim().split("\\s+"));
     }
 
-    public String getText() {
+    public @NotNull String getText() {
         return xml.text;
     }
 
     /**
      * Gets the node of the document itself, it contains all others.
      */
-    public StateNode getRoot() {
+    public @NotNull StateNode getRoot() {
         return root;
     }
 
     /**
      * Gets the ids of all states, in no specific order.
      */
-    public Set<String> getStateIds() {
+    public @NotNull Set<String> getStateIds() {
         return Collections.unmodifiableSet(states.keySet());
     }
 
@@ -250,7 +254,7 @@ public final class ScxmlDocument {
      *
      * @return null if there is no such state.
      */
-    public StateNode getState(String id) {
+    public @Nullable StateNode getState(@NotNull String id) {
         return states.get(id);
     }
 
@@ -281,7 +285,7 @@ public final class ScxmlDocument {
         restore(redoStack, undoStack);
     }
 
-    private void restore(Deque<XmlDocument> from, Deque<XmlDocument> to) {
+    private void restore(@NotNull Deque<XmlDocument> from, @NotNull Deque<XmlDocument> to) {
         XmlDocument current = xml;
         try {
             setXml(from.pop());
@@ -291,7 +295,7 @@ public final class ScxmlDocument {
         to.push(current);
     }
 
-    private void apply(XmlEdits edits) throws DocumentException {
+    private void apply(@NotNull XmlEdits edits) throws DocumentException {
         String text = edits.apply();
         if (text.equals(xml.text)) {
             return;
@@ -302,7 +306,7 @@ public final class ScxmlDocument {
         redoStack.clear();
     }
 
-    private void pushUndo(XmlDocument old) {
+    private void pushUndo(@NotNull XmlDocument old) {
         undoStack.push(old);
         if (undoStack.size() > MAX_UNDO) {
             undoStack.removeLast();
@@ -315,13 +319,13 @@ public final class ScxmlDocument {
     private final class LayoutEdits {
 
         private final XmlEdits edits;
-        private String declaredPrefix;
+        private @Nullable String declaredPrefix;
 
-        LayoutEdits(XmlEdits edits) {
+        LayoutEdits(@NotNull XmlEdits edits) {
             this.edits = edits;
         }
 
-        private void set(XmlElement element, String attribute, String value) {
+        private void set(@NotNull XmlElement element, @NotNull String attribute, @Nullable String value) {
             XmlAttribute old = element.getAttribute(GraphExtension.NAMESPACE, attribute);
             if (old != null) {
                 edits.setAttribute(element, old.name(), value);
@@ -330,7 +334,7 @@ public final class ScxmlDocument {
             }
         }
 
-        void setAll(DiagramLayout layout) {
+        void setAll(@NotNull DiagramLayout layout) {
             layout.positions().forEach((state, position) -> set(state, GraphExtension.ATTR_POS, position.toXml()));
             layout.positions().keySet().stream().map(StateNode::getParent).distinct()
                     .forEach(parent -> scaleConnectors(parent, layout.positions()));
@@ -343,13 +347,13 @@ public final class ScxmlDocument {
         /**
          * The layout of included files is not changed.
          */
-        void set(StateNode state, String attribute, String value) {
+        void set(@NotNull StateNode state, @NotNull String attribute, @Nullable String value) {
             if (!state.isIncluded()) {
                 set(state.element, attribute, value);
             }
         }
 
-        void set(TransitionNode transition, String attribute, String value) {
+        void set(@NotNull TransitionNode transition, @NotNull String attribute, @Nullable String value) {
             if (!transition.isIncluded()) {
                 set(transition.element, attribute, value);
             }
@@ -358,7 +362,7 @@ public final class ScxmlDocument {
         /**
          * The connectors are relative to their states. If the size of a state is changed, they have to stay at the border.
          */
-        private void scaleConnectors(StateNode parent, Map<StateNode, PosAndBounds> newPositions) {
+        private void scaleConnectors(@NotNull StateNode parent, @NotNull Map<StateNode, PosAndBounds> newPositions) {
             if (parent.initial != null) {
                 scaleTargets(parent, parent.initial, newPositions);
             }
@@ -374,7 +378,8 @@ public final class ScxmlDocument {
             }
         }
 
-        private void scaleTargets(StateNode parent, TransitionNode transition, Map<StateNode, PosAndBounds> newPositions) {
+        private void scaleTargets(@NotNull StateNode parent, @NotNull TransitionNode transition,
+                                  @NotNull Map<StateNode, PosAndBounds> newPositions) {
             List<Point2D.Float> positions = transition.getTargetPositions();
             if (!positions.isEmpty()) {
                 List<String> ids = transition.getData().targets();
@@ -386,13 +391,14 @@ public final class ScxmlDocument {
             }
         }
 
-        private static Point2D.Float scale(Point2D.Float point, StateNode state, Map<StateNode, PosAndBounds> newPositions) {
+        private static @NotNull Point2D.Float scale(@NotNull Point2D.Float point, @Nullable StateNode state,
+                                                    @NotNull Map<StateNode, PosAndBounds> newPositions) {
             PosAndBounds newPosition = state == null ? null : newPositions.get(state);
             PosAndBounds old = state == null ? null : state.getPosition();
             return newPosition == null || old == null ? point : old.scaleTo(newPosition.bounds(), point);
         }
 
-        private String getPrefix(XmlElement element) {
+        private @NotNull String getPrefix(@NotNull XmlElement element) {
             String prefix = element.findPrefix(GraphExtension.NAMESPACE);
             if (prefix != null) {
                 return prefix;
@@ -412,7 +418,7 @@ public final class ScxmlDocument {
     /**
      * Stores the positions of states, start nodes and control points.
      */
-    public void setPositions(DiagramLayout layout) throws DocumentException {
+    public void setPositions(@NotNull DiagramLayout layout) throws DocumentException {
         XmlEdits edits = new XmlEdits(xml);
         new LayoutEdits(edits).setAll(layout);
         apply(edits);
@@ -423,7 +429,7 @@ public final class ScxmlDocument {
      *
      * @param parent The state whose inner states are shown by the diagram.
      */
-    public void removeLayout(StateNode parent) throws DocumentException {
+    public void removeLayout(@NotNull StateNode parent) throws DocumentException {
         XmlEdits edits = new XmlEdits(xml);
         LayoutEdits layout = new LayoutEdits(edits);
         layout.set(parent, GraphExtension.ATTR_START_POS, null);
@@ -446,14 +452,16 @@ public final class ScxmlDocument {
     /**
      * Stores the position of the source connector.
      */
-    public void setSourcePosition(TransitionNode transition, Point2D.Float position) throws DocumentException {
+    public void setSourcePosition(@NotNull TransitionNode transition, @NotNull Point2D.Float position)
+            throws DocumentException {
         setTransitionLayout(transition, GraphExtension.ATTR_SOURCE_POS, List.of(position));
     }
 
     /**
      * Stores the positions of all target connectors.
      */
-    public void setTargetPositions(TransitionNode transition, List<Point2D.Float> positions) throws DocumentException {
+    public void setTargetPositions(@NotNull TransitionNode transition, @NotNull List<Point2D.Float> positions)
+            throws DocumentException {
         setTransitionLayout(transition, GraphExtension.ATTR_TARGET_POS, positions);
     }
 
@@ -462,11 +470,13 @@ public final class ScxmlDocument {
      *
      * @param points The points. Empty to use the default form.
      */
-    public void setControlPoints(TransitionNode transition, List<Point2D.Float> points) throws DocumentException {
+    public void setControlPoints(@NotNull TransitionNode transition, @NotNull List<Point2D.Float> points)
+            throws DocumentException {
         setTransitionLayout(transition, GraphExtension.ATTR_PATH_CONTROL_POS, points);
     }
 
-    private void setTransitionLayout(TransitionNode transition, String attribute, List<Point2D.Float> points)
+    private void setTransitionLayout(@NotNull TransitionNode transition, @NotNull String attribute,
+                                     @NotNull List<Point2D.Float> points)
             throws DocumentException {
         checkOwn(transition);
         XmlEdits edits = new XmlEdits(xml);
@@ -474,7 +484,7 @@ public final class ScxmlDocument {
         apply(edits);
     }
 
-    private void checkNewId(String id) throws DocumentException {
+    private void checkNewId(@NotNull String id) throws DocumentException {
         if (!ID.matcher(id).matches()) {
             throw new DocumentException("\"" + id + "\" is no valid name for a state");
         }
@@ -489,7 +499,8 @@ public final class ScxmlDocument {
      * @param position The new position or null to keep it.
      * @see #isUsedInExpressions(String)
      */
-    public void renameState(StateNode state, String newId, PosAndBounds position) throws DocumentException {
+    public void renameState(@NotNull StateNode state, @NotNull String newId, @Nullable PosAndBounds position)
+            throws DocumentException {
         checkOwn(state);
         checkNewId(newId);
         XmlEdits edits = new XmlEdits(xml);
@@ -510,7 +521,8 @@ public final class ScxmlDocument {
      *
      * @param change Returns the new id or null to remove it.
      */
-    private static void changeReferences(StateNode state, XmlEdits edits, Function<String, String> change) {
+    private static void changeReferences(@NotNull StateNode state, @NotNull XmlEdits edits,
+                                         @NotNull Function<String, @Nullable String> change) {
         List<String> initialIds = state.getInitialIds();
         List<String> newInitialIds = changeIds(initialIds, change);
         if (!initialIds.equals(newInitialIds) && !state.isIncluded()) {
@@ -527,12 +539,12 @@ public final class ScxmlDocument {
         }
     }
 
-    private static List<TransitionNode> getOwnTransitions(StateNode state) {
+    private static @NotNull List<TransitionNode> getOwnTransitions(@NotNull StateNode state) {
         return state.transitions.stream().filter(transition -> !transition.isIncluded()).toList();
     }
 
-    private static void changeTargets(TransitionNode transition, XmlElement removedElement, XmlEdits edits,
-                                      Function<String, String> change) {
+    private static void changeTargets(@NotNull TransitionNode transition, @NotNull XmlElement removedElement,
+                                      @NotNull XmlEdits edits, @NotNull Function<String, @Nullable String> change) {
         List<String> targets = transition.getData().targets();
         List<String> newTargets = changeIds(targets, change);
         if (targets.equals(newTargets)) {
@@ -548,7 +560,7 @@ public final class ScxmlDocument {
         }
     }
 
-    private static void removeTargetLayout(TransitionNode transition, XmlEdits edits) {
+    private static void removeTargetLayout(@NotNull TransitionNode transition, @NotNull XmlEdits edits) {
         for (String attribute : List.of(GraphExtension.ATTR_TARGET_POS, GraphExtension.ATTR_PATH_CONTROL_POS)) {
             XmlAttribute old = transition.element.getAttribute(GraphExtension.NAMESPACE, attribute);
             if (old != null) {
@@ -557,14 +569,16 @@ public final class ScxmlDocument {
         }
     }
 
-    private static List<String> changeIds(List<String> ids, Function<String, String> change) {
+    private static @NotNull List<String> changeIds(@NotNull List<String> ids,
+                                                   @NotNull Function<String, @Nullable String> change) {
         return ids.stream().map(change).filter(Objects::nonNull).toList();
     }
 
     /**
      * The runtime creates an event with the id if a state is done.
      */
-    private static void changeDoneEvents(StateNode state, XmlEdits edits, String oldId, String newId) {
+    private static void changeDoneEvents(@NotNull StateNode state, @NotNull XmlEdits edits, @NotNull String oldId,
+                                         @NotNull String newId) {
         String oldEvent = DONE_STATE + oldId;
         for (TransitionNode transition : getOwnTransitions(state)) {
             List<String> events = transition.getData().events();
@@ -584,7 +598,7 @@ public final class ScxmlDocument {
     /**
      * Checks if an id is used by the function "In" somewhere. These references are not changed automatically.
      */
-    public boolean isUsedInExpressions(String id) {
+    public boolean isUsedInExpressions(@NotNull String id) {
         return Pattern.compile("\\bIn\\s*\\(\\s*(['\"]|&apos;|&quot;)" + Pattern.quote(id) + "(['\"]|&apos;|&quot;)")
                 .matcher(xml.text).find();
     }
@@ -595,7 +609,8 @@ public final class ScxmlDocument {
      * @param position The position or null.
      * @param others   The positions of the other states that have to be stored too.
      */
-    public void addState(StateNode parent, String id, StateType type, PosAndBounds position, DiagramLayout others)
+    public void addState(@NotNull StateNode parent, @NotNull String id, @NotNull StateType type,
+                         @Nullable PosAndBounds position, @NotNull DiagramLayout others)
             throws DocumentException {
         checkOwn(parent);
         checkNewId(id);
@@ -618,7 +633,7 @@ public final class ScxmlDocument {
         apply(edits);
     }
 
-    private static void checkParent(StateType type, StateNode parent) throws DocumentException {
+    private static void checkParent(@NotNull StateType type, @NotNull StateNode parent) throws DocumentException {
         if (!type.isAllowedIn(parent)) {
             throw new DocumentException("The type \"" + type + "\" is not possible "
                     + (parent.getKind() == StateNode.Kind.SCXML ? "at the top level" : "inside a parallel state"));
@@ -630,7 +645,7 @@ public final class ScxmlDocument {
      *
      * @throws DocumentException If the new type is not possible at this place or can't have the content of the state.
      */
-    public void changeType(StateNode state, StateType type) throws DocumentException {
+    public void changeType(@NotNull StateNode state, @NotNull StateType type) throws DocumentException {
         if (state.getType() == type) {
             return;
         }
@@ -668,7 +683,7 @@ public final class ScxmlDocument {
         apply(edits);
     }
 
-    private static void checkHistoryTransitions(List<TransitionData> transitions) throws DocumentException {
+    private static void checkHistoryTransitions(@NotNull List<TransitionData> transitions) throws DocumentException {
         if (transitions.size() > 1) {
             throw new DocumentException("A history can only have one transition");
         }
@@ -682,7 +697,7 @@ public final class ScxmlDocument {
     /**
      * Sets the state that is entered with its parent.
      */
-    public void setInitial(StateNode state) throws DocumentException {
+    public void setInitial(@NotNull StateNode state) throws DocumentException {
         StateNode parent = state.getParent();
         if (parent == null || parent.getKind() == StateNode.Kind.PARALLEL) {
             throw new DocumentException("Only one of several alternative states can be the initial one");
@@ -707,14 +722,14 @@ public final class ScxmlDocument {
         apply(edits);
     }
 
-    private static String getName(XmlElement sibling, String localName) {
+    private static @NotNull String getName(@NotNull XmlElement sibling, @NotNull String localName) {
         return sibling.getPrefix().isEmpty() ? localName : sibling.getPrefix() + ':' + localName;
     }
 
     /**
      * Removes a state with its transitions and all references to it. The inner states are moved to the parent.
      */
-    public void removeState(StateNode state) throws DocumentException {
+    public void removeState(@NotNull StateNode state) throws DocumentException {
         if (state.getParent() == null) {
             throw new DocumentException("The state machine itself can't be deleted");
         }
@@ -738,7 +753,7 @@ public final class ScxmlDocument {
     /**
      * Removes several states, see {@link #removeState(StateNode)}. This is one step for {@link #undo()}.
      */
-    public void removeStates(Collection<StateNode> removed) throws DocumentException {
+    public void removeStates(@NotNull Collection<StateNode> removed) throws DocumentException {
         // From the end to the start, so the paths of the remaining ones stay valid.
         List<List<Integer>> paths = removed.stream()
                 .sorted(Comparator.comparingInt((StateNode state) -> state.element.start).reversed())
@@ -771,7 +786,8 @@ public final class ScxmlDocument {
      * @param positions The positions for the copies, also for states without a stored position.
      * @return The text of the document, see {@link #paste}.
      */
-    public String copy(Collection<StateNode> copied, Map<StateNode, PosAndBounds> positions) throws DocumentException {
+    public @NotNull String copy(@NotNull Collection<StateNode> copied, @NotNull Map<StateNode, PosAndBounds> positions)
+            throws DocumentException {
         if (copied.isEmpty()) {
             throw new DocumentException("No states are selected");
         }
@@ -807,7 +823,8 @@ public final class ScxmlDocument {
      * @param position The position for the upper left corner or null for a place beside the original ones.
      * @param others   The positions of the existing states that have to be stored too.
      */
-    public PasteResult paste(StateNode parent, String text, Point2D.Float position, DiagramLayout others)
+    public @NotNull PasteResult paste(@NotNull StateNode parent, @NotNull String text, @Nullable Point2D.Float position,
+                                      @NotNull DiagramLayout others)
             throws DocumentException {
         checkOwn(parent);
         ScxmlDocument source;
@@ -842,7 +859,7 @@ public final class ScxmlDocument {
         return new PasteResult(elements.size(), newNames);
     }
 
-    private String findNewId(String id, ScxmlDocument source) {
+    private @NotNull String findNewId(@NotNull String id, @NotNull ScxmlDocument source) {
         String base = id.replaceFirst("_\\d+$", "");
         int number = 2;
         while (states.containsKey(base + '_' + number) || source.states.containsKey(base + '_' + number)) {
@@ -851,8 +868,8 @@ public final class ScxmlDocument {
         return base + '_' + number;
     }
 
-    private static Point2D.Float getPasteOffset(StateNode source, StateNode parent, Point2D.Float position,
-                                                DiagramLayout others) {
+    private static @NotNull Point2D.Float getPasteOffset(@NotNull StateNode source, @NotNull StateNode parent,
+                                                         @Nullable Point2D.Float position, @NotNull DiagramLayout others) {
         List<Point2D.Float> positions = source.children.stream().map(StateNode::getPosition).filter(Objects::nonNull)
                 .map(PosAndBounds::position).toList();
         if (positions.isEmpty()) {
@@ -878,7 +895,7 @@ public final class ScxmlDocument {
     /**
      * Moves everything in the main diagram.
      */
-    private void moveBy(Point2D.Float offset) throws DocumentException {
+    private void moveBy(@NotNull Point2D.Float offset) throws DocumentException {
         Map<StateNode, PosAndBounds> positions = new HashMap<>();
         Map<TransitionNode, List<Point2D.Float>> paths = new HashMap<>();
         for (StateNode state : root.children) {
@@ -899,7 +916,7 @@ public final class ScxmlDocument {
     /**
      * Declares all namespaces at the states that are unknown or different at the new place.
      */
-    private void addNamespaces(XmlElement target, LayoutEdits targetLayout) throws DocumentException {
+    private void addNamespaces(@NotNull XmlElement target, @NotNull LayoutEdits targetLayout) throws DocumentException {
         XmlEdits edits = new XmlEdits(xml);
         for (Map.Entry<String, String> namespace : xml.root.getNamespaces().entrySet()) {
             String prefix = namespace.getKey();
@@ -922,7 +939,8 @@ public final class ScxmlDocument {
         apply(edits);
     }
 
-    private void checkTransition(StateNode source, TransitionData data, List<String> oldTargets) throws DocumentException {
+    private void checkTransition(@NotNull StateNode source, @NotNull TransitionData data,
+                                 @NotNull List<String> oldTargets) throws DocumentException {
         if (data.events().isEmpty() && data.condition() == null && data.targets().isEmpty()) {
             throw new DocumentException("A transition needs an event, a condition or a target");
         }
@@ -946,13 +964,13 @@ public final class ScxmlDocument {
      *
      * @return Empty if the state can't have such content.
      */
-    public static Set<String> getContentElements(StateNode state) {
+    public static @NotNull Set<String> getContentElements(@NotNull StateNode state) {
         Set<String> names = new TreeSet<>(CONTENT.get(state.getKind()));
         names.removeAll(DIAGRAM_ELEMENTS);
         return names;
     }
 
-    private ElementContent getElementContent(StateNode state) {
+    private @NotNull ElementContent getElementContent(@NotNull StateNode state) {
         // The included states are part of the diagram. Their order is important, so they must not be moved with the text.
         Set<XmlElement> includes = Stream.concat(state.children.stream().map(child -> child.include),
                 state.transitions.stream().map(transition -> transition.include))
@@ -961,21 +979,21 @@ public final class ScxmlDocument {
                 child -> !DIAGRAM_ELEMENTS.contains(getScxmlName(child)) && !includes.contains(child));
     }
 
-    private ElementContent getElementContent(TransitionNode transition) {
+    private @NotNull ElementContent getElementContent(@NotNull TransitionNode transition) {
         return new ElementContent(xml, transition.element, child -> true);
     }
 
     /**
      * Gets the XML text of all elements in a state that are not shown by the diagram, e.g. "onentry" or "datamodel".
      */
-    public String getContent(StateNode state) {
+    public @NotNull String getContent(@NotNull StateNode state) {
         return getElementContent(state).getText();
     }
 
     /**
      * Gets the XML text of the executable content.
      */
-    public String getContent(TransitionNode transition) {
+    public @NotNull String getContent(@NotNull TransitionNode transition) {
         return getElementContent(transition).getText();
     }
 
@@ -984,7 +1002,7 @@ public final class ScxmlDocument {
      *
      * @throws DocumentException If the text is not correct or contains elements that are not possible.
      */
-    public void setContent(StateNode state, String content) throws DocumentException {
+    public void setContent(@NotNull StateNode state, @NotNull String content) throws DocumentException {
         checkOwn(state);
         checkContent(state.element, content, getContentElements(state));
         XmlEdits edits = new XmlEdits(xml);
@@ -992,7 +1010,8 @@ public final class ScxmlDocument {
         apply(edits);
     }
 
-    private static void checkContent(XmlElement parent, String content, Set<String> allowed) throws DocumentException {
+    private static void checkContent(@NotNull XmlElement parent, @NotNull String content, @NotNull Set<String> allowed)
+            throws DocumentException {
         String wrong = XmlDocument.parseContent(content, parent.getNamespaces()).root.children.stream()
                 .map(ScxmlDocument::getScxmlName)
                 .filter(name -> !name.isEmpty() && !name.equals(INCLUDE) && !allowed.contains(name))
@@ -1003,7 +1022,7 @@ public final class ScxmlDocument {
         }
     }
 
-    public void addTransition(StateNode source, TransitionData data) throws DocumentException {
+    public void addTransition(@NotNull StateNode source, @NotNull TransitionData data) throws DocumentException {
         addTransition(source, data, "");
     }
 
@@ -1012,7 +1031,8 @@ public final class ScxmlDocument {
      *
      * @param content The XML text of the executable content, possibly empty.
      */
-    public void addTransition(StateNode source, TransitionData data, String content) throws DocumentException {
+    public void addTransition(@NotNull StateNode source, @NotNull TransitionData data, @NotNull String content)
+            throws DocumentException {
         checkOwn(source);
         checkTransition(source, data, List.of());
         checkContent(source.element, content, EXECUTABLE_CONTENT);
@@ -1047,7 +1067,7 @@ public final class ScxmlDocument {
     /**
      * Gets all attributes, also the ones that are not set.
      */
-    private static List<Map.Entry<String, String>> getAttributes(TransitionData data) {
+    private static @NotNull List<Map.Entry<String, String>> getAttributes(@NotNull TransitionData data) {
         List<Map.Entry<String, String>> attributes = new ArrayList<>();
         attributes.add(new SimpleEntry<>("event", join(data.events())));
         attributes.add(new SimpleEntry<>("cond", data.condition()));
@@ -1056,14 +1076,15 @@ public final class ScxmlDocument {
         return attributes;
     }
 
-    private static String join(List<String> values) {
+    private static @Nullable String join(@NotNull List<String> values) {
         return values.isEmpty() ? null : String.join(" ", values);
     }
 
     /**
      * Changes a transition. The executable content is kept.
      */
-    public void changeTransition(TransitionNode transition, TransitionData data) throws DocumentException {
+    public void changeTransition(@NotNull TransitionNode transition, @NotNull TransitionData data)
+            throws DocumentException {
         checkOwn(transition);
         changeTransition(transition, data, getContent(transition));
     }
@@ -1073,7 +1094,8 @@ public final class ScxmlDocument {
      *
      * @param content The XML text of the executable content, possibly empty.
      */
-    public void changeTransition(TransitionNode transition, TransitionData data, String content) throws DocumentException {
+    public void changeTransition(@NotNull TransitionNode transition, @NotNull TransitionData data,
+                                 @NotNull String content) throws DocumentException {
         checkOwn(transition);
         TransitionData old = transition.getData();
         boolean isSameContent = content.equals(getContent(transition));
@@ -1101,7 +1123,7 @@ public final class ScxmlDocument {
         apply(edits);
     }
 
-    public void removeTransition(TransitionNode transition) throws DocumentException {
+    public void removeTransition(@NotNull TransitionNode transition) throws DocumentException {
         if (transition == transition.getSource().initial) {
             throw new DocumentException("Initial transitions can't be deleted");
         }

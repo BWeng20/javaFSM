@@ -6,6 +6,9 @@ import com.bw.graph.VisualModel;
 import com.bw.graph.editor.Editor;
 import com.bw.graph.editor.action.EditAction;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.UnknownNullability;
+
 import javax.swing.JComponent;
 import java.awt.Graphics2D;
 
@@ -16,9 +19,9 @@ class TransitionEditor implements Editor<JComponent> {
 
     private final TransitionNode transition;
     private final ScxmlDocument document;
-    private TransitionForm form;
+    private @UnknownNullability TransitionForm form;
 
-    TransitionEditor(TransitionNode transition, ScxmlDocument document) {
+    TransitionEditor(@NotNull TransitionNode transition, @NotNull ScxmlDocument document) {
         this.transition = transition;
         this.document = document;
     }
@@ -29,13 +32,13 @@ class TransitionEditor implements Editor<JComponent> {
     }
 
     @Override
-    public JComponent getEditor() {
+    public @NotNull JComponent getEditor() {
         form = new TransitionForm(transition.getData(), document.getContent(transition), document.getStateIds());
         return form;
     }
 
     @Override
-    public EditAction endEdit(VisualModel model, Graphics2D g2) {
+    public @NotNull EditAction endEdit(@NotNull VisualModel model, @NotNull Graphics2D g2) {
         return new ChangeTransitionAction(transition, form.getData(), form.getContent());
     }
 

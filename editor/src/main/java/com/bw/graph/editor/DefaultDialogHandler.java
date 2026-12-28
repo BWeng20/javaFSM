@@ -1,5 +1,8 @@
 package com.bw.graph.editor;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -23,10 +26,11 @@ public class DefaultDialogHandler implements DialogHandler {
 
     }
 
-    private JDialog _dialog;
+    private @Nullable JDialog _dialog;
 
     @Override
-    public void openEditor(GraphPane graph, JComponent editor, Runnable endEdit, Runnable cancelEdit) {
+    public void openEditor(@NotNull GraphPane graph, @NotNull JComponent editor, @NotNull Runnable endEdit,
+                           @NotNull Runnable cancelEdit) {
         if (_dialog != null)
             closeEditor();
 

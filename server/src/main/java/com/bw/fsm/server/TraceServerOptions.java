@@ -20,7 +20,7 @@ public record TraceServerOptions(@NotNull InetSocketAddress address, @Nullable S
     /**
      * Options for a server that can be used by local programs only.
      */
-    public static TraceServerOptions local(int port, @Nullable String token) {
+    public static @NotNull TraceServerOptions local(int port, @Nullable String token) {
         try {
             final InetAddress localhost = InetAddress.getByAddress(new byte[]{127, 0, 0, 1});
             return new TraceServerOptions(new InetSocketAddress(localhost, port), token, List.of());

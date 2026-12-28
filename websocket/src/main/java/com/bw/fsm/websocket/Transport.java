@@ -1,5 +1,7 @@
 package com.bw.fsm.websocket;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
  * Sends messages to another program. No method waits for the other program.
  */
@@ -8,7 +10,7 @@ interface Transport {
     /**
      * Adds a message to the queue. Has no effect if there is no connection.
      */
-    void send(String message);
+    void send(@NotNull String message);
 
     boolean is_open();
 
@@ -23,5 +25,5 @@ interface Transport {
      * @param code   Code of a WebSocket close frame.
      * @param reason Short reason for the other program.
      */
-    void close(int code, String reason);
+    void close(int code, @NotNull String reason);
 }

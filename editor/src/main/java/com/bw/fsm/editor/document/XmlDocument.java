@@ -1,5 +1,8 @@
 package com.bw.fsm.editor.document;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
@@ -22,7 +25,7 @@ final class XmlDocument {
      *
      * @throws DocumentException If the text is no well-formed XML.
      */
-    XmlDocument(String text) throws DocumentException {
+    XmlDocument(@NotNull String text) throws DocumentException {
         checkWellFormed(text);
         this.text = text;
         this.root = readElements();
@@ -35,7 +38,8 @@ final class XmlDocument {
      * @return The document, its root contains the elements.
      * @throws DocumentException If the text is not well-formed or contains text outside of elements.
      */
-    static XmlDocument parseContent(String content, Map<String, String> namespaces) throws DocumentException {
+    static @NotNull XmlDocument parseContent(@NotNull String content, @NotNull Map<String, String> namespaces)
+            throws DocumentException {
         StringBuilder start = new StringBuilder("<content");
         namespaces.forEach((prefix, namespace) -> start.append(" xmlns").append(prefix.isEmpty() ? "" : ":")
                 .append(prefix).append("=\"").append(encode(namespace)).append('"'));
@@ -68,7 +72,7 @@ final class XmlDocument {
         return new XmlDocument(all);
     }
 
-    private static XMLStreamReader createReader(String text) throws XMLStreamException {
+    private static @NotNull XMLStreamReader createReader(@NotNull String text) throws XMLStreamException {
         XMLInputFactory factory = XMLInputFactory.newInstance();
         factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
         factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
@@ -78,7 +82,7 @@ final class XmlDocument {
     /**
      * Also finds all errors, so {@link #readElements()} can rely on a correct syntax.
      */
-    private static void checkWellFormed(String text) throws DocumentException {
+    private static void checkWellFormed(@NotNull String text) throws DocumentException {
         try {
             XMLStreamReader reader = createReader(text);
             while (reader.hasNext()) {
@@ -89,7 +93,7 @@ final class XmlDocument {
         }
     }
 
-    private XmlElement readElements() {
+    private @NotNull XmlElement readElements() {
         XmlElement first = null;
         XmlElement current = null;
         while ((position = text.indexOf('<', position)) >= 0) {
@@ -123,7 +127,7 @@ final class XmlDocument {
         return first;
     }
 
-    private void skipBehind(String end) {
+    private void skipBehind(@NotNull String end) {
         position = text.indexOf(end, position) + end.length();
     }
 
@@ -150,7 +154,7 @@ final class XmlDocument {
         }
     }
 
-    private XmlElement readStartTag(XmlElement parent) {
+    private @NotNull XmlElement readStartTag(@Nullable XmlElement parent) {
         int start = position++;
         String name = readName();
         XmlElement element = new XmlElement(name, parent, start, position);
@@ -174,7 +178,7 @@ final class XmlDocument {
         }
     }
 
-    private String readName() {
+    private @NotNull String readName() {
         int start = position;
         while ("=/>".indexOf(text.charAt(position)) < 0 && !isSpace(text.charAt(position))) {
             ++position;
@@ -192,7 +196,7 @@ final class XmlDocument {
         return c == ' ' || c == '\t' || c == '\n' || c == '\r';
     }
 
-    private static String decode(String value) {
+    private static @NotNull String decode(@NotNull String value) {
         // Line breaks in attributes are spaces.
         String normalized = value.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ').replace('\t', ' ');
         if (normalized.indexOf('&') < 0) {
@@ -231,7 +235,7 @@ final class XmlDocument {
         return result.toString();
     }
 
-    static String encode(String value) {
+    static @NotNull String encode(@NotNull String value) {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")
                 .replace("\r\n", "&#10;").replace("\n", "&#10;").replace("\t", "&#9;");
     }

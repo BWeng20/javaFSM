@@ -1,5 +1,8 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 
 public class Transition {
@@ -14,7 +17,7 @@ public class Transition {
     public State source;
     public final java.util.List<State> target = new ArrayList<>(1);
     public TransitionType transition_type = TransitionType.External;
-    public ExecutableContentBlock content;
+    public @Nullable ExecutableContentBlock content;
 
     @Override
     public String toString() {
@@ -42,7 +45,7 @@ public class Transition {
      * Implementation Note:<br>
      * Terminating "." and ".*" are already stripped by the parser.
      */
-    public boolean nameMatch(String name) {
+    public boolean nameMatch(@NotNull String name) {
         if (this.wildcard) {
             return true;
         } else {

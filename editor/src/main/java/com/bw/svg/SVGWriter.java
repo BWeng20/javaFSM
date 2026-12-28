@@ -1,6 +1,9 @@
 package com.bw.svg;
 
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
@@ -27,7 +30,7 @@ public class SVGWriter extends XmlWriter {
      *
      * @param out The output writer
      */
-    public SVGWriter(Writer out) {
+    public SVGWriter(@NotNull Writer out) {
         super(out);
     }
 
@@ -37,7 +40,7 @@ public class SVGWriter extends XmlWriter {
      *
      * @param paint The paint to append.
      */
-    public void write(Paint paint) {
+    public void write(@Nullable Paint paint) {
         if (paint instanceof Color) {
             write('#');
             int rgb = ((Color) paint).getRGB();
@@ -58,7 +61,7 @@ public class SVGWriter extends XmlWriter {
      *
      * @param font The font.
      */
-    public void writeFontFamily(Font font) {
+    public void writeFontFamily(@NotNull Font font) {
         writeAttribute(SVGAttribute.FontFamily, switch (font.getFamily()) {
             case Font.DIALOG, Font.DIALOG_INPUT, Font.SANS_SERIF -> "Arial,Helvetica,sans-serif";
             case Font.SERIF -> "Times New Roman,Times,serif";
@@ -83,7 +86,7 @@ public class SVGWriter extends XmlWriter {
      *
      * @param stroke The stroke.
      */
-    public void writeDashes(Stroke stroke) {
+    public void writeDashes(@NotNull Stroke stroke) {
         if (stroke instanceof BasicStroke basicStroke && basicStroke.getDashArray() != null) {
             StringJoiner dashes = new StringJoiner(" ");
             for (float dash : basicStroke.getDashArray()) {
@@ -138,7 +141,7 @@ public class SVGWriter extends XmlWriter {
      *
      * @param viewport The viewport coordinates of the document.
      */
-    public void startSVG(Rectangle2D.Float viewport) {
+    public void startSVG(@NotNull Rectangle2D.Float viewport) {
         startElement(SVGElement.svg);
         writeAttribute("xmlns", "http://www.w3.org/2000/svg");
         writeAttribute("version", "1.1");
@@ -150,7 +153,7 @@ public class SVGWriter extends XmlWriter {
      *
      * @param element A element.
      */
-    public void startElement(SVGElement element) {
+    public void startElement(@NotNull SVGElement element) {
         super.startElement(element.name());
     }
 
@@ -160,7 +163,7 @@ public class SVGWriter extends XmlWriter {
      * @param attribute The attribute.
      * @param value     The value.
      */
-    public void writeAttribute(SVGAttribute attribute, String value) {
+    public void writeAttribute(@NotNull SVGAttribute attribute, @NotNull String value) {
         super.writeAttribute(attribute.xmlName(), value);
     }
 
@@ -202,7 +205,7 @@ public class SVGWriter extends XmlWriter {
      * @param attribute The attribute.
      * @param value     The value.
      */
-    public void writeAttribute(SVGAttribute attribute, float value) {
+    public void writeAttribute(@NotNull SVGAttribute attribute, float value) {
         writeAttribute(attribute.xmlName(), value);
     }
 
@@ -212,7 +215,7 @@ public class SVGWriter extends XmlWriter {
      * @param attribute The name of the attribute (without '=').
      * @param paint     The paint.
      */
-    public void writeAttribute(SVGAttribute attribute, Paint paint) {
+    public void writeAttribute(@NotNull SVGAttribute attribute, @Nullable Paint paint) {
         writeAttributeProlog();
         write(attribute.xmlName());
         writeAssign();
@@ -253,7 +256,8 @@ public class SVGWriter extends XmlWriter {
      * @param stroke      Stroke paint or null for none.
      * @param strokeWidth Stroke width.
      */
-    public void writeShape(Shape shape, float flatness, Paint fill, Paint stroke, float strokeWidth) {
+    public void writeShape(@NotNull Shape shape, float flatness, @Nullable Paint fill, @Nullable Paint stroke,
+                           float strokeWidth) {
         startElement(SVGElement.path);
         writeAttribute(SVGAttribute.Fill, fill);
         writeAttribute(SVGAttribute.Stroke, stroke);
@@ -298,7 +302,7 @@ public class SVGWriter extends XmlWriter {
      * @param box The rectangle.
      * @return The box string
      */
-    public String toBox(Rectangle2D.Float box) {
+    public @NotNull String toBox(@NotNull Rectangle2D.Float box) {
         return toBox(box, _precisionFactor);
     }
 
@@ -310,7 +314,7 @@ public class SVGWriter extends XmlWriter {
      * @return The box string
      * @see #floatToString(float, float)
      */
-    public static String toBox(Rectangle2D.Float box, float precisionFactor) {
+    public static @NotNull String toBox(@NotNull Rectangle2D.Float box, float precisionFactor) {
         return floatToString(box.x, precisionFactor) + " " +
                 floatToString(box.y, precisionFactor) + " " +
                 floatToString(box.width, precisionFactor) + " " +
@@ -325,7 +329,7 @@ public class SVGWriter extends XmlWriter {
      * @return The point string
      * @see #floatToString(float, float)
      */
-    public static String toPoint(Point2D.Float pt, float precisionFactor) {
+    public static @NotNull String toPoint(@NotNull Point2D.Float pt, float precisionFactor) {
         return floatToString(pt.x, precisionFactor) + " " +
                 floatToString(pt.y, precisionFactor);
     }
@@ -338,7 +342,7 @@ public class SVGWriter extends XmlWriter {
      * @return The point string
      * @see #floatToString(float, float)
      */
-    public static String toPointList(Collection<Point2D.Float> pts, float precisionFactor) {
+    public static @NotNull String toPointList(@NotNull Collection<Point2D.Float> pts, float precisionFactor) {
         StringBuilder sb = new StringBuilder(pts.size() * 8);
         for (Point2D.Float pt : pts) {
             if (!sb.isEmpty())

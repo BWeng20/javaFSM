@@ -1,5 +1,7 @@
 package com.bw.fsm.editor.document;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -17,27 +19,27 @@ public enum StateType {
     private final String label;
     private final StateNode.Kind kind;
 
-    StateType(String label, StateNode.Kind kind) {
+    StateType(@NotNull String label, @NotNull StateNode.Kind kind) {
         this.label = label;
         this.kind = kind;
     }
 
-    public StateNode.Kind getKind() {
+    public @NotNull StateNode.Kind getKind() {
         return kind;
     }
 
-    String getElementName() {
+    @NotNull String getElementName() {
         return kind.name().toLowerCase(Locale.ROOT);
     }
 
     /**
      * Gets the types that are possible inside a state.
      */
-    public static List<StateType> getAllowedIn(StateNode parent) {
+    public static @NotNull List<StateType> getAllowedIn(@NotNull StateNode parent) {
         return Arrays.stream(values()).filter(type -> type.isAllowedIn(parent)).toList();
     }
 
-    boolean isAllowedIn(StateNode parent) {
+    boolean isAllowedIn(@NotNull StateNode parent) {
         return switch (parent.getKind()) {
             case SCXML -> kind != StateNode.Kind.HISTORY;
             case STATE -> true;

@@ -1,5 +1,7 @@
 package com.bw.layout;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -24,7 +26,7 @@ final class EdgeRouter {
         final LayoutEdge edge;
         double x;
 
-        Port(LayoutNode node, LayoutEdge edge, double x) {
+        Port(@NotNull LayoutNode node, @NotNull LayoutEdge edge, double x) {
             this.node = node;
             this.edge = edge;
             this.x = x;
@@ -37,18 +39,18 @@ final class EdgeRouter {
     private static final class Side {
         final Map<LayoutNode, List<Port>> ports = new LinkedHashMap<>();
 
-        Port add(LayoutNode node, LayoutEdge edge, double x) {
+        @NotNull Port add(@NotNull LayoutNode node, @NotNull LayoutEdge edge, double x) {
             Port port = new Port(node, edge, x);
             ports.computeIfAbsent(node, key -> new ArrayList<>()).add(port);
             return port;
         }
     }
 
-    EdgeRouter(LayoutOptions options) {
+    EdgeRouter(@NotNull LayoutOptions options) {
         this.options = options;
     }
 
-    void route(List<Level> levels, List<LayoutEdge> loops, List<LayoutEdge> innerEdges) {
+    void route(@NotNull List<Level> levels, @NotNull List<LayoutEdge> loops, @NotNull List<LayoutEdge> innerEdges) {
         Side bottoms = new Side();
         Side tops = new Side();
         List<Runnable> lines = new ArrayList<>();
@@ -81,14 +83,14 @@ final class EdgeRouter {
         routeInnerEdges(innerEdges);
     }
 
-    private static double getCenter(LayoutNode node) {
+    private static double getCenter(@NotNull LayoutNode node) {
         return node.x + node.width / 2.0;
     }
 
     /**
      * Ensures that the ends are on the border of the node and have some distance.
      */
-    private void spreadPorts(Side side) {
+    private void spreadPorts(@NotNull Side side) {
         for (Map.Entry<LayoutNode, List<Port>> entry : side.ports.entrySet()) {
             LayoutNode node = entry.getKey();
             List<Port> ports = entry.getValue();
@@ -115,7 +117,7 @@ final class EdgeRouter {
         }
     }
 
-    private void createLine(Level level, Level.Link link, Port start, Port end) {
+    private void createLine(@NotNull Level level, @NotNull Level.Link link, @NotNull Port start, @NotNull Port end) {
         List<LayoutPoint> points = new ArrayList<>();
         int startX = (int) Math.round(start.x);
         int endX = (int) Math.round(end.x);
@@ -141,7 +143,7 @@ final class EdgeRouter {
     /**
      * Adds a point. Ignores duplicates and removes points in the middle of a vertical line.
      */
-    private static void addPoint(List<LayoutPoint> points, int x, int y) {
+    private static void addPoint(@NotNull List<LayoutPoint> points, int x, int y) {
         LayoutPoint point = new LayoutPoint(x, y);
         int size = points.size();
         if (size > 0 && points.get(size - 1).equals(point)) {
@@ -156,7 +158,7 @@ final class EdgeRouter {
     /**
      * Draws the loops as small rectangles at the right side of the nodes.
      */
-    private void routeLoops(List<LayoutEdge> loops) {
+    private void routeLoops(@NotNull List<LayoutEdge> loops) {
         Map<LayoutNode, List<LayoutEdge>> loopsOfNodes = new LinkedHashMap<>();
         for (LayoutEdge edge : loops) {
             loopsOfNodes.computeIfAbsent(edge.getFrom(), key -> new ArrayList<>()).add(edge);
@@ -179,7 +181,7 @@ final class EdgeRouter {
     /**
      * Draws the edges between a node and a node inside of it as horizontal lines from the left border.
      */
-    private void routeInnerEdges(List<LayoutEdge> innerEdges) {
+    private void routeInnerEdges(@NotNull List<LayoutEdge> innerEdges) {
         Map<LayoutNode, List<LayoutEdge>> edgesOfNodes = new LinkedHashMap<>();
         for (LayoutEdge edge : innerEdges) {
             LayoutNode inner = edge.getFrom().contains(edge.getTo()) ? edge.getTo() : edge.getFrom();

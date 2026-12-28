@@ -25,14 +25,14 @@ public class BinaryOperator implements Expression {
     public Expression left;
     public Expression right;
 
-    public BinaryOperator(Operator op, Expression left, Expression right) {
+    public BinaryOperator(@NotNull Operator op, @NotNull Expression left, @NotNull Expression right) {
         this.operator = op;
         this.left = left;
         this.right = right;
     }
 
     @Override
-    public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
+    public @NotNull Data execute(@NotNull GlobalData context, boolean allow_undefined) throws ExpressionException {
         final Data left_result = take_data(Expression.execute_part(left, context, allow_undefined));
         // Skip the right side if the left side already defines the result.
         if (left_result instanceof Data.Boolean left_boolean
@@ -51,7 +51,7 @@ public class BinaryOperator implements Expression {
     /**
      * Read-only data is copied completely, as the elements can become part of a writable result.
      */
-    private static Data take_data(Data data) {
+    private static @NotNull Data take_data(@NotNull Data data) {
         return data.is_readonly() ? data.getCopy() : data;
     }
 
@@ -62,7 +62,8 @@ public class BinaryOperator implements Expression {
                 ')';
     }
 
-    public static Data operation(Data left, Operator op, Data right) throws ExpressionException {
+    public static @NotNull Data operation(@NotNull Data left, @NotNull Operator op, @NotNull Data right)
+            throws ExpressionException {
         return switch (op) {
             case Multiply -> operation_multiply(left, right);
             case Divide -> operation_divide(left, right);
@@ -84,14 +85,14 @@ public class BinaryOperator implements Expression {
         };
     }
 
-    private static ExpressionException wrong_types(String operator) {
+    private static @NotNull ExpressionException wrong_types(@NotNull String operator) {
         return new ExpressionException(String.format("Wrong argument types for '%s'", operator));
     }
 
     /**
      * Message for integer operations with a result that is out of range.
      */
-    public static String integer_overflow(String operator) {
+    public static @NotNull String integer_overflow(@NotNull String operator) {
         return String.format("Integer overflow in '%s'", operator);
     }
 
@@ -106,8 +107,9 @@ public class BinaryOperator implements Expression {
     /**
      * Executes an operation on two numbers. The result is only an integer if both sides are integers.
      */
-    private static Data numeric_operation(@NotNull Data left, @NotNull Data right, String operator,
-                                          LongOperator long_operator, DoubleOperator double_operator) throws ExpressionException {
+    private static @NotNull Data numeric_operation(@NotNull Data left, @NotNull Data right, @NotNull String operator,
+                                                   @NotNull LongOperator long_operator,
+                                                   @NotNull DoubleOperator double_operator) throws ExpressionException {
         if (!left.is_numeric() || !right.is_numeric())
             throw wrong_types(operator);
         if (left instanceof Data.Integer left_integer && right instanceof Data.Integer right_integer) {
@@ -121,7 +123,7 @@ public class BinaryOperator implements Expression {
     }
 
     /// Implements a "+" operation on Data items.
-    public static Data operation_plus(@NotNull Data left, @NotNull Data right) throws ExpressionException {
+    public static @NotNull Data operation_plus(@NotNull Data left, @NotNull Data right) throws ExpressionException {
         if (left.is_numeric() && right.is_numeric()) {
             return numeric_operation(left, right, "+", Math::addExact, Double::sum);
         } else if (left.type == DataType.String) {
@@ -151,31 +153,31 @@ public class BinaryOperator implements Expression {
     }
 
     /// Implements a "&" operation on Data items.
-    public static Data operation_and(@NotNull Data left, @NotNull Data right) throws ExpressionException {
+    public static @NotNull Data operation_and(@NotNull Data left, @NotNull Data right) throws ExpressionException {
         if (left instanceof Data.Boolean l && right instanceof Data.Boolean r)
             return Data.Boolean.fromBoolean(l.value && r.value);
         throw wrong_types("&");
     }
 
     /// Implements a "|" operation on Data items.
-    public static Data operation_or(@NotNull Data left, @NotNull Data right) throws ExpressionException {
+    public static @NotNull Data operation_or(@NotNull Data left, @NotNull Data right) throws ExpressionException {
         if (left instanceof Data.Boolean l && right instanceof Data.Boolean r)
             return Data.Boolean.fromBoolean(l.value || r.value);
         throw wrong_types("|");
     }
 
     /// Implements a "-" operation on Data items.
-    public static Data operation_minus(@NotNull Data left, @NotNull Data right) throws ExpressionException {
+    public static @NotNull Data operation_minus(@NotNull Data left, @NotNull Data right) throws ExpressionException {
         return numeric_operation(left, right, "-", Math::subtractExact, (l, r) -> l - r);
     }
 
     /// Implements a "*" operation on Data items.
-    public static Data operation_multiply(@NotNull Data left, @NotNull Data right) throws ExpressionException {
+    public static @NotNull Data operation_multiply(@NotNull Data left, @NotNull Data right) throws ExpressionException {
         return numeric_operation(left, right, "*", Math::multiplyExact, (l, r) -> l * r);
     }
 
     /// Implements a ":" operation on Data items. The result is always a Double.
-    public static Data operation_divide(@NotNull Data left, @NotNull Data right) throws ExpressionException {
+    public static @NotNull Data operation_divide(@NotNull Data left, @NotNull Data right) throws ExpressionException {
         if (!left.is_numeric() || !right.is_numeric())
             throw wrong_types("/");
         final double divisor = right.as_number().doubleValue();
@@ -188,7 +190,7 @@ public class BinaryOperator implements Expression {
     }
 
     /// Implements a "%" modulus (remainder) operation on Data items.
-    public static Data operation_modulus(@NotNull Data left, @NotNull Data right) throws ExpressionException {
+    public static @NotNull Data operation_modulus(@NotNull Data left, @NotNull Data right) throws ExpressionException {
         final boolean is_integer_zero = left instanceof Data.Integer && right instanceof Data.Integer i && i.value == 0;
         if (!is_integer_zero) {
             final Data r = numeric_operation(left, right, "%", (a, b) -> a % b, (a, b) -> a % b);
@@ -200,7 +202,8 @@ public class BinaryOperator implements Expression {
     }
 
     /// Implements the comparison of Data items. Only two numbers or two strings can be compared.
-    private static Data compare(@NotNull Data left, @NotNull Data right, String operator, IntPredicate is_match) throws ExpressionException {
+    private static @NotNull Data compare(@NotNull Data left, @NotNull Data right, @NotNull String operator,
+                                         @NotNull IntPredicate is_match) throws ExpressionException {
         final int ordering;
         if (left.is_numeric() && right.is_numeric()) {
             final double l = left.as_number().doubleValue();
@@ -219,32 +222,34 @@ public class BinaryOperator implements Expression {
     }
 
     /// Implements a "<" (less) operation on Data items.
-    public static Data operation_less(@NotNull Data left, @NotNull Data right) throws ExpressionException {
+    public static @NotNull Data operation_less(@NotNull Data left, @NotNull Data right) throws ExpressionException {
         return compare(left, right, "<", ordering -> ordering < 0);
     }
 
     /// Implements a "<=" (less or equal) operation on Data items.
-    public static Data operation_less_equal(@NotNull Data left, @NotNull Data right) throws ExpressionException {
+    public static @NotNull Data operation_less_equal(@NotNull Data left, @NotNull Data right)
+            throws ExpressionException {
         return compare(left, right, "<=", ordering -> ordering <= 0);
     }
 
     /// Implements a ">" (greater) operation on Data items.
-    public static Data operation_greater(@NotNull Data left, @NotNull Data right) throws ExpressionException {
+    public static @NotNull Data operation_greater(@NotNull Data left, @NotNull Data right) throws ExpressionException {
         return compare(left, right, ">", ordering -> ordering > 0);
     }
 
     /// Implements a ">=" (greater or equal) operation on Data items.
-    public static Data operation_greater_equal(@NotNull Data left, @NotNull Data right) throws ExpressionException {
+    public static @NotNull Data operation_greater_equal(@NotNull Data left, @NotNull Data right)
+            throws ExpressionException {
         return compare(left, right, ">=", ordering -> ordering >= 0);
     }
 
     /// Implements a "==" (equal) operation on Data items.
-    public static Data operation_equal(@NotNull Data left, Data right) {
+    public static @NotNull Data operation_equal(@NotNull Data left, @NotNull Data right) {
         return Data.Boolean.fromBoolean(left.equals(right));
     }
 
     /// Implements a "!=" (not equal) operation on Data items.
-    public static Data operation_not_equal(@NotNull Data left, Data right) {
+    public static @NotNull Data operation_not_equal(@NotNull Data left, @NotNull Data right) {
         return Data.Boolean.fromBoolean(!left.equals(right));
     }
 

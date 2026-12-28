@@ -4,6 +4,7 @@ import com.bw.fsm.Data;
 import com.bw.fsm.Log;
 import com.bw.fsm.StaticOptions;
 import com.bw.fsm.datamodel.SourceCode;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -22,11 +23,11 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
     protected final byte[] buffer = new byte[4096];
     protected boolean throwOnError = false;
 
-    public DefaultProtocolReader(InputStream reader) {
+    public DefaultProtocolReader(@NotNull InputStream reader) {
         this.reader = reader;
     }
 
-    protected void error(String err, Object... arguments) {
+    protected void error(@NotNull String err, @Nullable Object... arguments) {
         if (ok) {
             if (throwOnError)
                 throw new RuntimeException(String.format(err, arguments));
@@ -106,7 +107,7 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
         }
     }
 
-    protected Data read_data_value_payload(int what) throws IOException {
+    protected @NotNull Data read_data_value_payload(int what) throws IOException {
         return switch (what) {
             case 0 -> Data.Null.NULL;
             case 1 -> {
@@ -266,7 +267,7 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
         }
     }
 
-    public String read_option_string() throws IOException {
+    public @Nullable String read_option_string() throws IOException {
         if (this.ok) {
             this.read_type_and_size();
             return switch (this.type_and_value.type_id) {
@@ -284,13 +285,13 @@ public class DefaultProtocolReader implements ProtocolReader, DefaultProtocolDef
     }
 
     @Override
-    public Data read_data() throws IOException {
+    public @NotNull Data read_data() throws IOException {
         int what = (int) this.read_long();
         return this.read_data_value_payload(what);
     }
 
     @Override
-    public String read_string() throws IOException {
+    public @NotNull String read_string() throws IOException {
         this.read_type_and_size();
         if (StaticOptions.debug_serializer)
             Log.debug("Read String %s", this.type_and_value.string);

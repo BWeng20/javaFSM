@@ -12,6 +12,8 @@ import com.bw.graph.visual.VisualFlags;
 import com.bw.svg.SVGAttribute;
 import com.bw.svg.SVGElement;
 import com.bw.svg.SVGWriter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
@@ -46,10 +48,10 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
      * @param visual The state to connect.
      * @param inner  The real target if it is inside the connected state, otherwise null.
      */
-    record Target(int index, StateVisual visual, StateVisual inner) {
+    record Target(int index, @NotNull StateVisual visual, @Nullable StateVisual inner) {
     }
 
-    private final TransitionNode _transition;
+    private final @Nullable TransitionNode _transition;
     private final List<Integer> _targetIndices = new ArrayList<>();
     /**
      * The calculated paths, by the target connectors.
@@ -68,8 +70,8 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
      * @param targets     The list of targets.
      * @param text        The lines of text to show at the source.
      */
-    TransitionVisual(Visual sourceState, TransitionNode transition, List<Target> targets, List<String> text,
-                     GraphConfiguration configuration, DrawStyle style) {
+    TransitionVisual(@NotNull Visual sourceState, @Nullable TransitionNode transition, @NotNull List<Target> targets,
+                     @NotNull List<String> text, @NotNull GraphConfiguration configuration, @NotNull DrawStyle style) {
         super(null, configuration, style);
         _transition = transition;
         _source = new ConnectorVisual(sourceState, configuration, style, VisualFlags.ALWAYS);
@@ -88,7 +90,7 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
     /**
      * Gets the lines of text to show at a transition.
      */
-    static List<String> getText(TransitionNode transition) {
+    static @NotNull List<String> getText(@NotNull TransitionNode transition) {
         List<String> text = new ArrayList<>();
         TransitionData data = transition.getData();
         if (!data.events().isEmpty())
@@ -103,7 +105,7 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
      *
      * @return null for start nodes without explicit transition.
      */
-    public TransitionNode getTransition() {
+    public @Nullable TransitionNode getTransition() {
         return _transition;
     }
 
@@ -113,7 +115,7 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
      * @param connector The connector of the target.
      * @return -1 if the connector is not at a target of this transition.
      */
-    public int getTargetIndex(ConnectorVisual connector) {
+    public int getTargetIndex(@NotNull ConnectorVisual connector) {
         int index = getTargetConnectors().indexOf(connector);
         return index < 0 ? -1 : _targetIndices.get(index);
     }
@@ -123,7 +125,7 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
      *
      * @param points The points between source and target, possibly empty.
      */
-    void setRoute(ConnectorVisual target, List<Point2D.Float> points) {
+    void setRoute(@NotNull ConnectorVisual target, @NotNull List<Point2D.Float> points) {
         if (!points.isEmpty()) {
             _routes.put(target, points);
             points.forEach(point -> target.getEdgeVisual().addPathPoint(position -> position.setLocation(point)));
@@ -135,7 +137,7 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
      *
      * @return Empty for transitions with several targets.
      */
-    List<Point2D.Float> getPathPoints() {
+    @NotNull List<Point2D.Float> getPathPoints() {
         if (!getControlPoints().isEmpty()) {
             return getControlPoints().stream().map(Visual::getAbsolutePosition).toList();
         }
@@ -148,7 +150,7 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
      *
      * @return null if there is no such path.
      */
-    Point2D.Float getRoutePointAt(ConnectorVisual connector) {
+    @Nullable Point2D.Float getRoutePointAt(@NotNull ConnectorVisual connector) {
         if (connector != _source) {
             List<Point2D.Float> route = _routes.get(connector);
             return route == null ? null : route.getLast();
@@ -166,7 +168,7 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
     /**
      * Gets the position of the first line of text. The text is placed outside the source, beside the edge.
      */
-    private Point2D.Float getTextPosition() {
+    private @NotNull Point2D.Float getTextPosition() {
         final FontMetrics fm = _style.getFontMetrics();
         final float linesHeight = (_text.size() - 1) * fm.getHeight();
         final Point2D.Float source = new Point2D.Float();
@@ -209,7 +211,7 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
      * @param g2 The graphics context
      */
     @Override
-    public void draw(Graphics2D g2) {
+    public void draw(@NotNull Graphics2D g2) {
         super.draw(g2);
         if (!_text.isEmpty()) {
             Point2D.Float position = getTextPosition();
@@ -223,7 +225,7 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
     }
 
     @Override
-    public void toSVG(SVGWriter sw, Graphics2D g2) {
+    public void toSVG(@NotNull SVGWriter sw, @NotNull Graphics2D g2) {
         super.toSVG(sw, g2);
         if (!_text.isEmpty()) {
             Point2D.Float position = getTextPosition();
@@ -245,7 +247,7 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
     }
 
     @Override
-    protected void updateBounds(Graphics2D graphics) {
+    protected void updateBounds(@Nullable Graphics2D graphics) {
         super.updateBounds(graphics);
         if (!_text.isEmpty()) {
             FontMetrics fm = _style.getFontMetrics();

@@ -1,5 +1,7 @@
 package com.bw.layout;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.List;
 
 /**
@@ -16,7 +18,7 @@ public record LayoutQuality(int overlappingNodes, int passedNodes, int crossings
     /**
      * Measures a graph after the layout.
      */
-    public static LayoutQuality measure(LayoutGraph graph) {
+    public static @NotNull LayoutQuality measure(@NotNull LayoutGraph graph) {
         int overlapping = countOverlapping(graph.getRoot());
         for (LayoutNode node : graph.getNodes()) {
             overlapping += countOverlapping(node);
@@ -33,7 +35,7 @@ public record LayoutQuality(int overlappingNodes, int passedNodes, int crossings
         return new LayoutQuality(overlapping, passed, crossings);
     }
 
-    private static int countOverlapping(LayoutNode parent) {
+    private static int countOverlapping(@NotNull LayoutNode parent) {
         int count = 0;
         List<LayoutNode> children = parent.getChildren();
         for (int i = 0; i < children.size(); i++) {
@@ -52,7 +54,7 @@ public record LayoutQuality(int overlappingNodes, int passedNodes, int crossings
         return count;
     }
 
-    private static int countPassed(LayoutEdge edge, LayoutNode parent) {
+    private static int countPassed(@NotNull LayoutEdge edge, @NotNull LayoutNode parent) {
         int count = 0;
         for (LayoutNode node : parent.getChildren()) {
             if (isPassed(edge.getPoints(), node)) {
@@ -67,7 +69,7 @@ public record LayoutQuality(int overlappingNodes, int passedNodes, int crossings
         return count;
     }
 
-    private static boolean isPassed(List<LayoutPoint> points, LayoutNode node) {
+    private static boolean isPassed(@NotNull List<LayoutPoint> points, @NotNull LayoutNode node) {
         for (int i = 1; i < points.size(); i++) {
             if (isPassed(points.get(i - 1), points.get(i), node)) {
                 return true;
@@ -79,13 +81,13 @@ public record LayoutQuality(int overlappingNodes, int passedNodes, int crossings
     /**
      * Checks if a part of the line is inside the node. The border doesn't count.
      */
-    private static boolean isPassed(LayoutPoint a, LayoutPoint b, LayoutNode node) {
+    private static boolean isPassed(@NotNull LayoutPoint a, @NotNull LayoutPoint b, @NotNull LayoutNode node) {
         double[] range = {0, 1};
         return clip(a.x(), b.x(), node.x, node.x + node.width, range)
                 && clip(a.y(), b.y(), node.y, node.y + node.height, range);
     }
 
-    private static boolean clip(int a, int b, int min, int max, double[] range) {
+    private static boolean clip(int a, int b, int min, int max, double @NotNull [] range) {
         if (a == b) {
             return a > min && a < max;
         }
@@ -96,7 +98,7 @@ public record LayoutQuality(int overlappingNodes, int passedNodes, int crossings
         return range[1] - range[0] > 1e-9;
     }
 
-    private static int countCrossings(List<LayoutPoint> first, List<LayoutPoint> second) {
+    private static int countCrossings(@NotNull List<LayoutPoint> first, @NotNull List<LayoutPoint> second) {
         int count = 0;
         for (int i = 1; i < first.size(); i++) {
             for (int k = 1; k < second.size(); k++) {
@@ -115,7 +117,7 @@ public record LayoutQuality(int overlappingNodes, int passedNodes, int crossings
     /**
      * Gets on which side of the line from a to b the point is.
      */
-    private static int getSide(LayoutPoint a, LayoutPoint b, LayoutPoint point) {
+    private static int getSide(@NotNull LayoutPoint a, @NotNull LayoutPoint b, @NotNull LayoutPoint point) {
         long side = (long) (b.x() - a.x()) * (point.y() - a.y()) - (long) (b.y() - a.y()) * (point.x() - a.x());
         return Long.signum(side);
     }

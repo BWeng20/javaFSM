@@ -2,6 +2,8 @@ package com.bw.graph.editor;
 
 import com.bw.graph.VisualModel;
 import com.bw.graph.editor.action.EditAction;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Graphics2D;
 
@@ -22,7 +24,7 @@ public interface Editor<C> {
      *
      * @return The editor component, with preset data.
      */
-    C getEditor();
+    @NotNull C getEditor();
 
     /**
      * Ends and commits edit.
@@ -32,7 +34,7 @@ public interface Editor<C> {
      * @param g2    Graphics context for calculations.
      * @return The edit action of the edit.
      */
-    EditAction endEdit(VisualModel model, Graphics2D g2);
+    @Nullable EditAction endEdit(@NotNull VisualModel model, @NotNull Graphics2D g2);
 
     /**
      * Aborts edit.

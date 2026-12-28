@@ -1,5 +1,7 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.Nullable;
+
 import org.jetbrains.annotations.NotNull;
 
 import java.io.BufferedOutputStream;
@@ -53,7 +55,7 @@ public class Log {
      * @param logFile The log file or null to reset to System.out.
      * @param append  If true, append to the file otherwise truncate.
      */
-    public static LogPrintStream setLogFile(Path logFile, boolean append) {
+    public static @Nullable LogPrintStream setLogFile(@Nullable Path logFile, boolean append) {
         try {
             releaseStream();
             if (logFile != null) {
@@ -68,7 +70,7 @@ public class Log {
         return null;
     }
 
-    public static void setLogStream(PrintStream logStream) {
+    public static void setLogStream(@NotNull PrintStream logStream) {
         if (logStream instanceof LogPrintStream lp)
             lp.lock();
         releaseStream();
@@ -93,7 +95,8 @@ public class Log {
      * @param message   The message-format-string to print
      * @param arguments Format arguments.
      */
-    private static void logInternal(PrintStream ps, String context, String message, Object[] arguments) {
+    private static void logInternal(@NotNull PrintStream ps, @NotNull String context, @NotNull String message,
+                                    Object @Nullable [] arguments) {
         try {
             String msg = String.format(message, arguments);
             String output = String.format("[%5s] [%8s] [+%7d] %s\n", context,
@@ -135,7 +138,7 @@ public class Log {
      * @param message   The message-format-string to print
      * @param arguments Format arguments.
      */
-    public static void debug(String message, Object... arguments) {
+    public static void debug(@NotNull String message, @Nullable Object... arguments) {
         if (StaticOptions.debug) {
             logInternal(System.out, "debug", message, arguments);
         }
@@ -147,7 +150,7 @@ public class Log {
      * @param message   The message-format-string to print
      * @param arguments Format arguments.
      */
-    public static void panic(String message, Object... arguments) {
+    public static void panic(@NotNull String message, @Nullable Object... arguments) {
         logInternal(System.err, "panic", message, arguments);
         throw new InternalError(String.format(message, arguments));
     }
@@ -158,7 +161,7 @@ public class Log {
      * @param message   The message-format-string to print
      * @param arguments Format arguments.
      */
-    public static void info(String message, Object... arguments) {
+    public static void info(@NotNull String message, @Nullable Object... arguments) {
         logInternal(System.out, "info", message, arguments);
     }
 
@@ -168,7 +171,7 @@ public class Log {
      * @param message   The message-format-string to print
      * @param arguments Format arguments.
      */
-    public static void warn(String message, Object... arguments) {
+    public static void warn(@NotNull String message, @Nullable Object... arguments) {
         logInternal(System.out, "warn", message, arguments);
     }
 
@@ -178,7 +181,7 @@ public class Log {
      * @param message   The message-format-string to print
      * @param arguments Format arguments.
      */
-    public static void error(String message, Object... arguments) {
+    public static void error(@NotNull String message, @Nullable Object... arguments) {
         if (thread_writer.get() == null) {
             System.out.flush();
             logInternal(System.err, "error", message, arguments);
@@ -194,7 +197,7 @@ public class Log {
      * @param message The message to print
      * @param t       The throwable.
      */
-    public static void exception(String message, Throwable t) {
+    public static void exception(@NotNull String message, @NotNull Throwable t) {
         PrintStream writer = thread_writer.get();
         if (writer == null) {
             System.out.flush();
@@ -211,7 +214,7 @@ public class Log {
     /**
      * Gets the current log stream (System.out if none was set).
      */
-    public static PrintStream getPrintStream() {
+    public static @NotNull PrintStream getPrintStream() {
         PrintStream ps = thread_writer.get();
         return ps == null ? System.out : ps;
     }

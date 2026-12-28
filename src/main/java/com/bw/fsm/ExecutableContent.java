@@ -4,20 +4,23 @@ import com.bw.fsm.datamodel.Datamodel;
 import com.bw.fsm.expressionEngine.ExpressionException;
 import com.bw.fsm.expressionEngine.ExpressionLexer;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.Map;
 
 /**
  * Describes one executable content element. E.g. "if", "log" etc.
  */
 public interface ExecutableContent {
-    boolean execute(Datamodel datamodel, Fsm fsm);
+    boolean execute(@NotNull Datamodel datamodel, @NotNull Fsm fsm);
 
     /**
      * Returns the matching "TYPE_XXX".
      */
     int get_type();
 
-    Map<String, Object> get_trace();
+    @NotNull Map<String, Object> get_trace();
 
     String TARGET_SCXML_EVENT_PROCESSOR = "http://www.w3.org/TR/scxml/#SCXMLEventProcessor";
 
@@ -46,7 +49,7 @@ public interface ExecutableContent {
             "assign"
     };
 
-    static long parse_duration_to_milliseconds(String ms) {
+    static long parse_duration_to_milliseconds(@Nullable String ms) {
         if (ms == null || ms.isEmpty()) {
             return 0;
         } else {
@@ -80,24 +83,28 @@ public interface ExecutableContent {
         }
     }
 
-    static Map<String, Object> toMap(String k, Object o) {
+    static @NotNull Map<String, Object> toMap(@NotNull String k, @Nullable Object o) {
         return Map.of(k, o == null ? "null" : o);
     }
 
-    static Map<String, Object> toMap(String k1, Object o1, String k2, Object o2) {
+    static @NotNull Map<String, Object> toMap(@NotNull String k1, @Nullable Object o1, @NotNull String k2,
+                                              @Nullable Object o2) {
         return Map.of(k1, o1 == null ? "null" : o1,
                 k2, o2 == null ? "null" : o2
         );
     }
 
-    static Map<String, Object> toMap(String k1, Object o1, String k2, Object o2, String k3, Object o3) {
+    static @NotNull Map<String, Object> toMap(@NotNull String k1, @Nullable Object o1, @NotNull String k2,
+                                              @Nullable Object o2, @NotNull String k3, @Nullable Object o3) {
         return Map.of(k1, o1 == null ? "null" : o1,
                 k2, o2 == null ? "null" : o2,
                 k3, o3 == null ? "null" : o3
         );
     }
 
-    static Map<String, Object> toMap(String k1, Object o1, String k2, Object o2, String k3, Object o3, String k4, Object o4) {
+    static @NotNull Map<String, Object> toMap(@NotNull String k1, @Nullable Object o1, @NotNull String k2,
+                                              @Nullable Object o2, @NotNull String k3, @Nullable Object o3,
+                                              @NotNull String k4, @Nullable Object o4) {
         return Map.of(k1, o1 == null ? "null" : o1,
                 k2, o2 == null ? "null" : o2,
                 k3, o3 == null ? "null" : o3,

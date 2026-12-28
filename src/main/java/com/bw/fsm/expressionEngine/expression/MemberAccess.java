@@ -19,14 +19,14 @@ public class MemberAccess implements Expression {
         this.member_name = member_name;
     }
 
-    private Data.Map get_map(GlobalData context, boolean allow_undefined) throws ExpressionException {
+    private @NotNull Data.Map get_map(@NotNull GlobalData context, boolean allow_undefined) throws ExpressionException {
         Data left_result = Expression.execute_part(left, context, allow_undefined);
         if (left_result instanceof Data.Map map)
             return map;
         throw new ExpressionException(String.format("Value '%s' has no members", left_result));
     }
 
-    private void verify_creation(Data.Map map, boolean allow_undefined) throws ExpressionException {
+    private void verify_creation(@NotNull Data.Map map, boolean allow_undefined) throws ExpressionException {
         if (map.is_readonly())
             throw new ExpressionException(String.format("Member %s not found in read-only data", member_name));
         if (!allow_undefined)
@@ -34,7 +34,7 @@ public class MemberAccess implements Expression {
     }
 
     @Override
-    public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
+    public @NotNull Data execute(@NotNull GlobalData context, boolean allow_undefined) throws ExpressionException {
         Data.Map map = get_map(context, allow_undefined);
         Data member = map.values.get(member_name);
         if (member == null) {
@@ -51,7 +51,8 @@ public class MemberAccess implements Expression {
     }
 
     @Override
-    public void assign(GlobalData context, Data data, boolean allow_undefined) throws ExpressionException {
+    public void assign(@NotNull GlobalData context, @NotNull Data data, boolean allow_undefined)
+            throws ExpressionException {
         Data.Map map = get_map(context, allow_undefined);
         Data member = map.values.get(member_name);
         if (member == null)

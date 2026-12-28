@@ -1,5 +1,7 @@
 package com.bw.graph;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.awt.BasicStroke;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -28,47 +30,47 @@ public interface DrawStyle {
      *
      * @return The Paint.
      */
-    Paint getLinePaint();
+    @NotNull Paint getLinePaint();
 
     /**
      * Paint for fill
      *
      * @return The paint.
      */
-    Paint getFillPaint();
+    @NotNull Paint getFillPaint();
 
     /**
      * Paint for background
      *
      * @return The Paint.
      */
-    Paint getBackground();
+    @NotNull Paint getBackground();
 
     /**
      * Paint for text
      *
      * @return The Paint.
      */
-    Paint getTextPaint();
+    @NotNull Paint getTextPaint();
 
     /**
      * Stroke for lines
      *
      * @return The Stroke.
      */
-    Stroke getLineStroke();
+    @NotNull Stroke getLineStroke();
 
     /**
      * The Font for text.
      *
      * @return The font or null.
      */
-    Font getFont();
+    @NotNull Font getFont();
 
     /**
      * Font Metrics of the font.
      *
      * @return The font or null.
      */
-    FontMetrics getFontMetrics();
+    @NotNull FontMetrics getFontMetrics();
 }

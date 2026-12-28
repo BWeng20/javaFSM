@@ -13,6 +13,8 @@ import com.bw.layout.LayoutEdge;
 import com.bw.layout.LayoutGraph;
 import com.bw.layout.LayoutNode;
 import com.bw.layout.StateLayouter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -41,7 +43,7 @@ class ChartGraph {
     /**
      * @throws IllegalArgumentException If names are not unique or if a transition uses an unknown state.
      */
-    ChartGraph(StateChart chart, Font font) {
+    ChartGraph(@NotNull StateChart chart, @NotNull Font font) {
         addStates(chart.states(), null, ChartStyles.getFontMetrics(font));
         for (ChartTransition transition : chart.transitions()) {
             transitions.put(layout.addEdge(layout.getNode(transition.source()), layout.getNode(transition.target())),
@@ -50,7 +52,7 @@ class ChartGraph {
         new StateLayouter().layout(layout);
     }
 
-    private void addStates(List<ChartState> children, LayoutNode parent, FontMetrics metrics) {
+    private void addStates(@NotNull List<ChartState> children, @Nullable LayoutNode parent, @NotNull FontMetrics metrics) {
         for (ChartState state : children) {
             int width = Math.max(MIN_WIDTH, metrics.stringWidth(getLabel(state)) + 2 * TEXT_GAP);
             int height = metrics.getHeight() + (state.children().isEmpty() ? 2 * TEXT_GAP : TEXT_GAP);
@@ -60,7 +62,7 @@ class ChartGraph {
         }
     }
 
-    private static String getLabel(ChartState state) {
+    private static @NotNull String getLabel(@NotNull ChartState state) {
         return state.kind() == ChartState.Kind.HISTORY ? "H " + state.name() : state.name();
     }
 
@@ -70,8 +72,9 @@ class ChartGraph {
      * @param activeStates      Names of the highlighted states.
      * @param activeTransitions Ids of the highlighted transitions.
      */
-    VisualModel createModel(GraphConfiguration configuration, ChartStyles normal, ChartStyles active,
-                            Set<String> activeStates, Set<String> activeTransitions) {
+    @NotNull VisualModel createModel(@NotNull GraphConfiguration configuration, @NotNull ChartStyles normal,
+                                     @NotNull ChartStyles active, @NotNull Set<String> activeStates,
+                                     @NotNull Set<String> activeTransitions) {
         VisualModel model = new VisualModel(null);
         states.forEach((node, state) -> model.addVisual(createState(node, state, configuration,
                 (activeStates.contains(state.name()) ? active : normal).getStyle(state))));
@@ -87,8 +90,8 @@ class ChartGraph {
         return model;
     }
 
-    private static Visual createState(LayoutNode node, ChartState state, GraphConfiguration configuration,
-                                      DrawStyle style) {
+    private static @NotNull Visual createState(@NotNull LayoutNode node, @NotNull ChartState state,
+                                               @NotNull GraphConfiguration configuration, @NotNull DrawStyle style) {
         GenericPrimitiveVisual visual = new GenericPrimitiveVisual(state, configuration, style);
         visual.setAbsolutePosition(node.getX(), node.getY(), null);
         visual.setPreferredDimension(node.getWidth(), node.getHeight());

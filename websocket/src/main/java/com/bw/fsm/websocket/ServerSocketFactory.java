@@ -1,5 +1,7 @@
 package com.bw.fsm.websocket;
 
+import org.jetbrains.annotations.NotNull;
+
 import org.java_websocket.WebSocketAdapter;
 import org.java_websocket.WebSocketImpl;
 import org.java_websocket.WebSocketListener;
@@ -40,7 +42,7 @@ public class ServerSocketFactory extends DefaultWebSocketServerFactory {
         private final WebSocketListener listener;
         private final AtomicBoolean check_is_planned = new AtomicBoolean();
 
-        CheckedSocket(WebSocketListener listener, List<Draft> drafts) {
+        CheckedSocket(@NotNull WebSocketListener listener, @NotNull List<Draft> drafts) {
             super(listener, drafts);
             this.listener = listener;
         }

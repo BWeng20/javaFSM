@@ -1,5 +1,8 @@
 package com.bw.fsm.editor.document;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 /**
  * Something in a document that is probably wrong. Only valid until the document is changed.
  *
@@ -7,7 +10,7 @@ package com.bw.fsm.editor.document;
  * @param transition The transition with the problem or null.
  * @param message    The description.
  */
-public record Problem(StateNode state, TransitionNode transition, String message) {
+public record Problem(@NotNull StateNode state, @Nullable TransitionNode transition, @NotNull String message) {
 
     @Override
     public String toString() {

@@ -1,5 +1,7 @@
 package com.bw.layout;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
  * Places neighbours close to their wanted positions.
  */
@@ -14,7 +16,7 @@ final class Spacing {
      * @param positions The wanted positions, replaced by the result.
      * @param distances The minimal distance of each position to the previous one. The first is not used.
      */
-    static void spread(double[] positions, double[] distances) {
+    static void spread(double @NotNull [] positions, double @NotNull [] distances) {
         int n = positions.length;
         double[] right = positions.clone();
         double[] left = positions.clone();

@@ -21,11 +21,11 @@ public record RemoteServer(boolean is_unix, @NotNull String name) {
      */
     static final String UNIX_SCHEME = "ws+unix://";
 
-    public static RemoteServer tcp(String server) {
+    public static @NotNull RemoteServer tcp(@NotNull String server) {
         return new RemoteServer(false, server);
     }
 
-    public static RemoteServer unix(Path path) {
+    public static @NotNull RemoteServer unix(@NotNull Path path) {
         final String text = path.toAbsolutePath().toString();
         return new RemoteServer(true, File.separatorChar == '\\' ? text.replace('\\', '/') : text);
     }

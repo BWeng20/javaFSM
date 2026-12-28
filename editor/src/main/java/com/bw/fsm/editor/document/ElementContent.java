@@ -1,5 +1,7 @@
 package com.bw.fsm.editor.document;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -22,7 +24,7 @@ final class ElementContent {
     /**
      * @param isContent Selects the inner elements.
      */
-    ElementContent(XmlDocument document, XmlElement parent, Predicate<XmlElement> isContent) {
+    ElementContent(@NotNull XmlDocument document, @NotNull XmlElement parent, @NotNull Predicate<XmlElement> isContent) {
         this.text = document.text;
         this.parent = parent;
         boolean isContinued = false;
@@ -42,7 +44,7 @@ final class ElementContent {
      *
      * @return Empty if there is none. Then the lines are not changed.
      */
-    private String getIndent(Block block) {
+    private @NotNull String getIndent(@NotNull Block block) {
         int lineStart = block.start();
         while (lineStart > 0 && (text.charAt(lineStart - 1) == ' ' || text.charAt(lineStart - 1) == '\t')) {
             --lineStart;
@@ -58,7 +60,7 @@ final class ElementContent {
     /**
      * Gets the text, without the common indentation and with simple line breaks.
      */
-    String getText() {
+    @NotNull String getText() {
         List<String> parts = new ArrayList<>();
         for (Block block : blocks) {
             int indent = getIndent(block).length();
@@ -74,7 +76,7 @@ final class ElementContent {
     /**
      * Replaces the text. If there are several blocks, the new text gets the place of the first one.
      */
-    void replace(XmlEdits edits, String newText) {
+    void replace(@NotNull XmlEdits edits, @NotNull String newText) {
         String content = String.join("\n", newText.strip().lines().toList());
         if (newText.equals(getText()) || content.equals(getText())) {
             return;

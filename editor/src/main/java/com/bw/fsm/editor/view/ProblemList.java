@@ -2,6 +2,8 @@ package com.bw.fsm.editor.view;
 
 import com.bw.fsm.editor.document.Problem;
 
+import org.jetbrains.annotations.NotNull;
+
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -26,7 +28,7 @@ public class ProblemList extends JPanel {
     /**
      * @param listener Called if the user selects a problem.
      */
-    public ProblemList(Consumer<Problem> listener) {
+    public ProblemList(@NotNull Consumer<Problem> listener) {
         super(new BorderLayout());
         title.setLabelFor(list);
         title.setBorder(BorderFactory.createEmptyBorder(2, 5, 2, 5));
@@ -54,7 +56,7 @@ public class ProblemList extends JPanel {
     /**
      * Shows other problems.
      */
-    public void setProblems(List<Problem> problems) {
+    public void setProblems(@NotNull List<Problem> problems) {
         title.setText("Problems (" + problems.size() + ")");
         list.setListData(problems.toArray(Problem[]::new));
         updateVisibility();
@@ -72,7 +74,7 @@ public class ProblemList extends JPanel {
         setVisible(isActive && list.getModel().getSize() > 0);
     }
 
-    JList<Problem> getList() {
+    @NotNull JList<Problem> getList() {
         return list;
     }
 }

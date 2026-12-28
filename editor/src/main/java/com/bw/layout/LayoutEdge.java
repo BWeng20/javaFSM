@@ -1,5 +1,7 @@
 package com.bw.layout;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -19,7 +21,7 @@ public final class LayoutEdge {
     List<LayoutPoint> points = Collections.emptyList();
     List<LayoutPoint> waypoints = Collections.emptyList();
 
-    LayoutEdge(LayoutNode from, LayoutNode to, int index) {
+    LayoutEdge(@NotNull LayoutNode from, @NotNull LayoutNode to, int index) {
         this.from = from;
         this.to = to;
         this.index = index;
@@ -28,21 +30,21 @@ public final class LayoutEdge {
     /**
      * Gets the node where the edge starts.
      */
-    public LayoutNode getFrom() {
+    public @NotNull LayoutNode getFrom() {
         return from;
     }
 
     /**
      * Gets the node where the edge ends.
      */
-    public LayoutNode getTo() {
+    public @NotNull LayoutNode getTo() {
         return to;
     }
 
     /**
      * Gets the points of the line, from the border of the first node to the border of the second one.
      */
-    public List<LayoutPoint> getPoints() {
+    public @NotNull List<LayoutPoint> getPoints() {
         return Collections.unmodifiableList(points);
     }
 
@@ -53,7 +55,7 @@ public final class LayoutEdge {
      * @return The points in the direction of the edge. Empty if there is no row in between, also for edges that don't
      * connect children of the same node.
      */
-    public List<LayoutPoint> getWaypoints() {
+    public @NotNull List<LayoutPoint> getWaypoints() {
         return Collections.unmodifiableList(waypoints);
     }
 

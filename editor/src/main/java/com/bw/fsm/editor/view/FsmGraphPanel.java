@@ -22,6 +22,9 @@ import com.bw.graph.visual.ConnectorVisual;
 import com.bw.graph.visual.EdgeVisual;
 import com.bw.graph.visual.PathControlVisual;
 import com.bw.graph.visual.Visual;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnknownNullability;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -73,7 +76,7 @@ public class FsmGraphPanel extends JPanel {
         /**
          * Something else to tell the user.
          */
-        void message(String message);
+        void message(@NotNull String message);
     }
 
     /**
@@ -96,16 +99,16 @@ public class FsmGraphPanel extends JPanel {
     /**
      * The used clipboard, null until it is needed.
      */
-    private transient Clipboard clipboard;
+    private transient @Nullable Clipboard clipboard;
 
-    private transient ScxmlDocument document;
-    private transient FsmGraphBuilder graph;
+    private transient @UnknownNullability ScxmlDocument document;
+    private transient @UnknownNullability FsmGraphBuilder graph;
     /**
      * The state whose inner states are shown.
      */
-    private transient StateNode level;
+    private transient @UnknownNullability StateNode level;
 
-    public FsmGraphPanel(Listener listener) {
+    public FsmGraphPanel(@NotNull Listener listener) {
         super(new BorderLayout());
         this.listener = listener;
         JScrollPane scrollPane = new JScrollPane(pane);
@@ -119,7 +122,7 @@ public class FsmGraphPanel extends JPanel {
         pane.setMultiSelectFilter(visual -> visual instanceof StateVisual || visual instanceof StartVisual);
         pane.setConnectHandler(new ConnectHandler() {
             @Override
-            public boolean isSource(Visual visual) {
+            public boolean isSource(@NotNull Visual visual) {
                 if (level.isIncluded() || visual instanceof StateVisual state && state.getState().isIncluded()) {
                     return false;
                 }
@@ -130,12 +133,12 @@ public class FsmGraphPanel extends JPanel {
             }
 
             @Override
-            public boolean isTarget(Visual visual) {
+            public boolean isTarget(@NotNull Visual visual) {
                 return visual instanceof StateVisual;
             }
 
             @Override
-            public void connect(Visual source, Visual target) {
+            public void connect(@NotNull Visual source, @NotNull Visual target) {
                 FsmGraphPanel.this.connect(source, getState(target));
             }
         });
@@ -163,7 +166,7 @@ public class FsmGraphPanel extends JPanel {
     /**
      * Gets the configuration. Call "repaint" after changes.
      */
-    public FsmGraphConfiguration getGraphConfiguration() {
+    public @NotNull FsmGraphConfiguration getGraphConfiguration() {
         return configuration;
     }
 
@@ -190,14 +193,14 @@ public class FsmGraphPanel extends JPanel {
         pane.fitToWindow();
     }
 
-    GraphPane getGraphPane() {
+    @NotNull GraphPane getGraphPane() {
         return pane;
     }
 
     /**
      * Shows another document.
      */
-    public void setDocument(ScxmlDocument newDocument) {
+    public void setDocument(@NotNull ScxmlDocument newDocument) {
         document = newDocument;
         show(document.getRoot());
     }
@@ -205,7 +208,7 @@ public class FsmGraphPanel extends JPanel {
     /**
      * Gets the state whose inner states are shown.
      */
-    public StateNode getLevel() {
+    public @NotNull StateNode getLevel() {
         return level;
     }
 
@@ -224,13 +227,13 @@ public class FsmGraphPanel extends JPanel {
                 .filter(state -> state != null && state.getParent() == level).toList());
     }
 
-    private void selectStates(List<StateNode> states) {
+    private void selectStates(@NotNull List<StateNode> states) {
         if (!states.isEmpty()) {
             pane.setSelectedVisuals(states.stream().map(graph::getVisual).toList());
         }
     }
 
-    private List<StateNode> getSelectedStates() {
+    private @NotNull List<StateNode> getSelectedStates() {
         return pane.getSelectedVisuals().stream().map(FsmGraphPanel::getState).filter(Objects::nonNull).toList();
     }
 
@@ -244,7 +247,7 @@ public class FsmGraphPanel extends JPanel {
     /**
      * The nodes are replaced by each change, so the same state has to be searched.
      */
-    private StateNode find(StateNode old) {
+    private @NotNull StateNode find(@NotNull StateNode old) {
         StateNode state = old.getId() == null ? null : document.getState(old.getId());
         if (state == null) {
             state = document.getRoot().find(old.getPath());
@@ -252,7 +255,7 @@ public class FsmGraphPanel extends JPanel {
         return state == null ? document.getRoot() : state;
     }
 
-    private void show(StateNode newLevel) {
+    private void show(@NotNull StateNode newLevel) {
         FsmStyles styles = FsmStyles.create(getFont(), getForeground(), getBackground());
         configuration._graphBackground = getBackground();
         graph = new FsmGraphBuilder(document, configuration, styles, true);
@@ -271,7 +274,7 @@ public class FsmGraphPanel extends JPanel {
     /**
      * Shows and selects the state or transition with a problem.
      */
-    public void show(Problem problem) {
+    public void show(@NotNull Problem problem) {
         StateNode state = problem.state();
         show(state.getParent() == null ? state : state.getParent());
         Visual visual = problem.transition() == null ? graph.getVisual(state)
@@ -303,7 +306,7 @@ public class FsmGraphPanel extends JPanel {
         breadcrumbs.repaint();
     }
 
-    private static StateNode getState(Visual visual) {
+    private static @Nullable StateNode getState(@Nullable Visual visual) {
         return visual instanceof StateVisual stateVisual ? stateVisual.getState() : null;
     }
 
@@ -312,7 +315,7 @@ public class FsmGraphPanel extends JPanel {
      *
      * @return null if no transition is selected.
      */
-    private Visual getSelectedTransition() {
+    private @Nullable Visual getSelectedTransition() {
         Visual selected = pane.getSelectedVisual();
         if (selected instanceof ConnectorVisual connector) {
             selected = connector.getEdgeVisual().getParentEdge();
@@ -322,14 +325,14 @@ public class FsmGraphPanel extends JPanel {
         return getTransition(selected) == null ? null : selected;
     }
 
-    private static TransitionNode getTransition(Visual visual) {
+    private static @Nullable TransitionNode getTransition(@Nullable Visual visual) {
         if (visual instanceof TransitionRowVisual row) {
             return row.getTransition();
         }
         return visual instanceof TransitionVisual transition ? transition.getTransition() : null;
     }
 
-    private void change(Change change) throws EditException {
+    private void change(@NotNull Change change) throws EditException {
         try {
             change.execute();
         } catch (DocumentException e) {
@@ -343,7 +346,7 @@ public class FsmGraphPanel extends JPanel {
     /**
      * Same as {@link #change(Change)} for actions that are not started by the pane.
      */
-    private boolean changeWithMessage(Change change) {
+    private boolean changeWithMessage(@NotNull Change change) {
         try {
             change(change);
             return true;
@@ -353,14 +356,14 @@ public class FsmGraphPanel extends JPanel {
         }
     }
 
-    private void showError(String message) {
+    private void showError(@NotNull String message) {
         JOptionPane.showMessageDialog(this, message, "Error", JOptionPane.ERROR_MESSAGE);
     }
 
     /**
      * Executes a change that was done directly in the diagram.
      */
-    private void execute(EditAction action) throws EditException {
+    private void execute(@NotNull EditAction action) throws EditException {
         String include = getMovedInclude(action);
         if (include != null) {
             // Restore the old position
@@ -388,7 +391,7 @@ public class FsmGraphPanel extends JPanel {
         }
     }
 
-    private void move(MoveAction move) throws EditException {
+    private void move(@NotNull MoveAction move) throws EditException {
         if (move._what instanceof ConnectorVisual connector) {
             moveConnector(connector);
         } else if (move._what instanceof PathControlVisual control) {
@@ -404,7 +407,7 @@ public class FsmGraphPanel extends JPanel {
      *
      * @return The name of the included file or null if the visuals are part of the document.
      */
-    private String getMovedInclude(EditAction action) {
+    private @Nullable String getMovedInclude(@NotNull EditAction action) {
         return switch (action) {
             case MultiAction multi -> multi.actions().stream().map(this::getMovedInclude).filter(Objects::nonNull)
                     .findFirst().orElse(null);
@@ -423,7 +426,7 @@ public class FsmGraphPanel extends JPanel {
     /**
      * Same as {@link #change(Change)}, but a wrong input doesn't remove the open dialog.
      */
-    private void changeByDialog(Change change) throws EditException {
+    private void changeByDialog(@NotNull Change change) throws EditException {
         try {
             change.execute();
         } catch (DocumentException e) {
@@ -433,7 +436,7 @@ public class FsmGraphPanel extends JPanel {
         listener.documentChanged();
     }
 
-    private void rename(StateNode state, String newName) throws EditException {
+    private void rename(@NotNull StateNode state, @NotNull String newName) throws EditException {
         String oldName = state.getId();
         PosAndBounds position = state.getPosition() == null ? null : graph.getVisual(state).getPosAndBoundsFor(newName);
         change(() -> document.renameState(state, newName, position));
@@ -445,7 +448,7 @@ public class FsmGraphPanel extends JPanel {
     /**
      * Gets the layout after several visuals were moved together. Transitions between them keep their form.
      */
-    private DiagramLayout getMovedLayout(List<MoveAction> moves) {
+    private @NotNull DiagramLayout getMovedLayout(@NotNull List<MoveAction> moves) {
         List<Visual> moved = moves.stream().map(move -> move._what).toList();
         Set<Visual> movedSet = new HashSet<>(moved);
         DiagramLayout layout = getLayout(moved);
@@ -468,7 +471,7 @@ public class FsmGraphPanel extends JPanel {
      *
      * @param moved The moved visuals.
      */
-    private DiagramLayout getLayout(List<Visual> moved) {
+    private @NotNull DiagramLayout getLayout(@NotNull List<Visual> moved) {
         Map<StateNode, PosAndBounds> positions = new HashMap<>();
         Map<StateNode, PosAndBounds> startPositions = new HashMap<>();
         Map<TransitionNode, List<Point2D.Float>> paths = new HashMap<>();
@@ -487,7 +490,7 @@ public class FsmGraphPanel extends JPanel {
         return new DiagramLayout(positions, startPositions, paths);
     }
 
-    private void moveConnector(ConnectorVisual connector) throws EditException {
+    private void moveConnector(@NotNull ConnectorVisual connector) throws EditException {
         TransitionVisual visual = (TransitionVisual) connector.getEdgeVisual().getParentEdge();
         TransitionNode transition = visual.getTransition();
         int targetIndex = visual.getTargetIndex(connector);
@@ -520,7 +523,7 @@ public class FsmGraphPanel extends JPanel {
         change(() -> document.setTargetPositions(transition, positions));
     }
 
-    private static Point2D.Float getStoredPosition(ConnectorVisual connector) {
+    private static @NotNull Point2D.Float getStoredPosition(@NotNull ConnectorVisual connector) {
         return ((StateVisual) connector.getParentVisual()).toStored(connector.getRelativePosition());
     }
 
@@ -529,7 +532,7 @@ public class FsmGraphPanel extends JPanel {
      *
      * @return null if the connector is still at its own state or if there is no state.
      */
-    private StateNode getOtherStateAt(ConnectorVisual connector) {
+    private @Nullable StateNode getOtherStateAt(@NotNull ConnectorVisual connector) {
         Point2D.Float position = new Point2D.Float();
         connector.getControlPosition(position);
         Rectangle2D.Float own = ((StateVisual) connector.getParentVisual()).getPosAndBounds().bounds();
@@ -543,7 +546,8 @@ public class FsmGraphPanel extends JPanel {
                 .map(FsmGraphPanel::getState).findFirst().orElse(null);
     }
 
-    private void setTarget(TransitionNode transition, int index, StateNode target) throws DocumentException {
+    private void setTarget(@NotNull TransitionNode transition, int index, @NotNull StateNode target)
+            throws DocumentException {
         checkHasName(target);
         TransitionData data = transition.getData();
         List<String> targets = new ArrayList<>(data.targets());
@@ -552,7 +556,7 @@ public class FsmGraphPanel extends JPanel {
                 targets.stream().distinct().toList()));
     }
 
-    private static void checkHasName(StateNode target) throws DocumentException {
+    private static void checkHasName(@NotNull StateNode target) throws DocumentException {
         if (target.getId() == null) {
             throw new DocumentException("The target needs a name");
         }
@@ -561,7 +565,7 @@ public class FsmGraphPanel extends JPanel {
     /**
      * Executes a line drawn by the user.
      */
-    private void connect(Visual source, StateNode target) {
+    private void connect(@NotNull Visual source, @NotNull StateNode target) {
         if (source instanceof StartVisual) {
             changeWithMessage(() -> document.setInitial(target));
             return;
@@ -582,11 +586,11 @@ public class FsmGraphPanel extends JPanel {
         }
     }
 
-    private static List<Point2D.Float> getControlPoints(TransitionVisual visual) {
+    private static @NotNull List<Point2D.Float> getControlPoints(@NotNull TransitionVisual visual) {
         return new ArrayList<>(visual.getPathPoints());
     }
 
-    private void showPopup(MouseEvent e) {
+    private void showPopup(@NotNull MouseEvent e) {
         if (!e.isPopupTrigger() || document == null) {
             return;
         }
@@ -594,7 +598,7 @@ public class FsmGraphPanel extends JPanel {
         createPopup(position).show(pane, e.getX(), e.getY());
     }
 
-    private JPopupMenu createPopup(Point2D.Float position) {
+    private @NotNull JPopupMenu createPopup(@NotNull Point2D.Float position) {
         JPopupMenu menu = new JPopupMenu();
         List<StateNode> selected = getSelectedStates();
         if (selected.size() > 1) {
@@ -649,13 +653,13 @@ public class FsmGraphPanel extends JPanel {
         return menu;
     }
 
-    private static JMenuItem addItem(JPopupMenu menu, String text, Runnable action) {
+    private static @NotNull JMenuItem addItem(@NotNull JPopupMenu menu, @NotNull String text, @NotNull Runnable action) {
         JMenuItem item = new JMenuItem(text);
         item.addActionListener(e -> action.run());
         return menu.add(item);
     }
 
-    private JMenu createTypeMenu(StateNode state) {
+    private @NotNull JMenu createTypeMenu(@NotNull StateNode state) {
         JMenu menu = new JMenu("Type");
         for (StateType type : StateType.getAllowedIn(state.getParent())) {
             JMenuItem item = new JRadioButtonMenuItem(type.toString(), type == state.getType());
@@ -670,7 +674,7 @@ public class FsmGraphPanel extends JPanel {
      *
      * @param position The position or null.
      */
-    private void addState(StateNode parent, Point2D.Float position) {
+    private void addState(@NotNull StateNode parent, @Nullable Point2D.Float position) {
         StateForm form = new StateForm(StateType.getAllowedIn(parent));
         while (form.showDialog(this)) {
             if (changeWithMessage(() -> addState(find(parent), form.getStateName(), form.getType(), position))) {
@@ -679,7 +683,8 @@ public class FsmGraphPanel extends JPanel {
         }
     }
 
-    void addState(StateNode parent, String id, StateType type, Point2D.Float position) throws DocumentException {
+    void addState(@NotNull StateNode parent, @NotNull String id, @NotNull StateType type,
+                  @Nullable Point2D.Float position) throws DocumentException {
         PosAndBounds bounds = null;
         DiagramLayout others = DiagramLayout.EMPTY;
         if (parent.getParent() == level && parent.getChildren().isEmpty() && parent.getPosition() != null) {
@@ -703,7 +708,7 @@ public class FsmGraphPanel extends JPanel {
      * Gets the layout after a state got its first inner state. If it would cover others, everything at the right of it and
      * below it is moved.
      */
-    private DiagramLayout getEnlargedLayout(StateVisual enlarged) {
+    private @NotNull DiagramLayout getEnlargedLayout(@NotNull StateVisual enlarged) {
         Rectangle2D.Float old = enlarged.getPosAndBounds().bounds();
         PosAndBounds newPosition = enlarged.getPosAndBoundsWithChildren();
         Map<StateNode, PosAndBounds> positions = new HashMap<>();
@@ -775,7 +780,7 @@ public class FsmGraphPanel extends JPanel {
      *
      * @param initialData The values to start with.
      */
-    void addTransition(StateNode source, TransitionData initialData) {
+    void addTransition(@NotNull StateNode source, @NotNull TransitionData initialData) {
         TransitionForm form = new TransitionForm(initialData, "", document.getStateIds());
         while (true) {
             if (JOptionPane.showConfirmDialog(this, form, "New Transition", JOptionPane.OK_CANCEL_OPTION,
@@ -788,7 +793,7 @@ public class FsmGraphPanel extends JPanel {
         }
     }
 
-    private void addControlPoint(TransitionVisual visual, Point2D.Float position) {
+    private void addControlPoint(@NotNull TransitionVisual visual, @NotNull Point2D.Float position) {
         List<Point2D.Float> points = getControlPoints(visual);
         List<Point2D.Float> path = new ArrayList<>(points);
         Point2D.Float source = new Point2D.Float();
@@ -813,14 +818,14 @@ public class FsmGraphPanel extends JPanel {
         changeWithMessage(() -> document.setControlPoints(visual.getTransition(), points));
     }
 
-    private Clipboard getClipboard() {
+    private @NotNull Clipboard getClipboard() {
         if (clipboard == null) {
             clipboard = getToolkit().getSystemClipboard();
         }
         return clipboard;
     }
 
-    void setClipboard(Clipboard newClipboard) {
+    void setClipboard(@NotNull Clipboard newClipboard) {
         clipboard = newClipboard;
     }
 
@@ -853,7 +858,7 @@ public class FsmGraphPanel extends JPanel {
     /**
      * @param position The position for the upper left corner or null for a place beside the original ones.
      */
-    private void paste(Point2D.Float position) {
+    private void paste(@Nullable Point2D.Float position) {
         String text;
         try {
             text = (String) getClipboard().getData(DataFlavor.stringFlavor);
@@ -889,7 +894,7 @@ public class FsmGraphPanel extends JPanel {
     /**
      * Creates an SVG image of the shown states.
      */
-    public String toSvg() {
+    public @NotNull String toSvg() {
         return SvgExport.toSvg(document, level);
     }
 }

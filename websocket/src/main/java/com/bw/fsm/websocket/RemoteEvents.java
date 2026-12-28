@@ -9,6 +9,7 @@ import com.bw.fsm.eventIoProcessor.ScxmlEventIOProcessor;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 
@@ -23,7 +24,7 @@ final class RemoteEvents {
     /**
      * Creates the message for an event, the id is still missing.
      */
-    static ObjectNode create_message(RemoteTarget target, Event event) throws IOException {
+    static @NotNull ObjectNode create_message(@NotNull RemoteTarget target, @NotNull Event event) throws IOException {
         final ObjectNode message = JsonNodeFactory.instance.objectNode();
         message.put("type", "event");
         message.put("target", target.toString());
@@ -50,7 +51,8 @@ final class RemoteEvents {
      * @param sender The program that has sent the event.
      * @throws IllegalArgumentException If the event is not accepted.
      */
-    static Event read_event(JsonNode message, String sender) throws IllegalArgumentException {
+    static @NotNull Event read_event(@NotNull JsonNode message, @NotNull String sender)
+            throws IllegalArgumentException {
         final String name = get_text(message, "name");
         if (name.isEmpty() || name.chars().anyMatch(RemoteAddress::is_space))
             throw new IllegalArgumentException(String.format("Illegal event name '%s'", name));
@@ -70,7 +72,7 @@ final class RemoteEvents {
         return event;
     }
 
-    static String get_text(JsonNode message, String member) throws IllegalArgumentException {
+    static @NotNull String get_text(@NotNull JsonNode message, @NotNull String member) throws IllegalArgumentException {
         final JsonNode value = message.get(member);
         if (value == null || !value.isTextual())
             throw new IllegalArgumentException(String.format("Illegal message: '%s' is missing or no text", member));

@@ -4,6 +4,8 @@ import com.bw.graph.DrawStyle;
 import com.bw.graph.GraphConfiguration;
 import com.bw.graph.primitive.DrawPrimitive;
 import com.bw.svg.SVGWriter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
@@ -32,7 +34,8 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      *
      * @param id The Identification, can be null.
      */
-    protected MultiTargetEdgeVisual(Object id, GraphConfiguration configuration, DrawStyle style) {
+    protected MultiTargetEdgeVisual(@Nullable Object id, @NotNull GraphConfiguration configuration,
+                                    @NotNull DrawStyle style) {
         super(id, configuration, style);
     }
 
@@ -43,8 +46,9 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      * @param source  The start connector.
      * @param targets The end connectors.
      */
-    public MultiTargetEdgeVisual(Object id, ConnectorVisual source, Collection<ConnectorVisual> targets,
-                                 GraphConfiguration configuration, DrawStyle style) {
+    public MultiTargetEdgeVisual(@Nullable Object id, @NotNull ConnectorVisual source,
+                                 @NotNull Collection<ConnectorVisual> targets,
+                                 @NotNull GraphConfiguration configuration, @NotNull DrawStyle style) {
         super(id, configuration, style);
         _source = source;
         targets.forEach(this::addTarget);
@@ -56,7 +60,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      *
      * @param connectorVisual The connector to add.
      */
-    public void addTarget(ConnectorVisual connectorVisual) {
+    public void addTarget(@NotNull ConnectorVisual connectorVisual) {
         SingleTargetEdgeVisual singleEdgeVisual = new SingleTargetEdgeVisual(null, _source, connectorVisual, _configuration, _style);
         singleEdgeVisual.setParentEdge(this);
         _edgeVisuals.add(singleEdgeVisual);
@@ -67,7 +71,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      *
      * @return The edges, possibly empty, but never null.
      */
-    public List<SingleTargetEdgeVisual> getEdges() {
+    public @NotNull List<SingleTargetEdgeVisual> getEdges() {
         return Collections.unmodifiableList(_edgeVisuals);
     }
 
@@ -77,18 +81,18 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      * @param g2 The graphics context
      */
     @Override
-    public void draw(Graphics2D g2) {
+    public void draw(@NotNull Graphics2D g2) {
         for (SingleTargetEdgeVisual edgeVisual : _edgeVisuals)
             edgeVisual.draw(g2);
     }
 
     @Override
-    public DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
+    public @Nullable DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
         return null;
     }
 
     @Override
-    protected void updateBounds(Graphics2D graphics) {
+    protected void updateBounds(@Nullable Graphics2D graphics) {
         Rectangle2D.Float bounds = null;
         for (SingleTargetEdgeVisual edgeVisual : _edgeVisuals) {
             Rectangle2D.Float edgeBounds = edgeVisual.getAbsoluteBounds2D(graphics);
@@ -104,7 +108,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
     }
 
     @Override
-    public void toSVG(SVGWriter sw, Graphics2D g2) {
+    public void toSVG(@NotNull SVGWriter sw, @NotNull Graphics2D g2) {
         _edgeVisuals.forEach(ev -> ev.toSVG(sw, g2));
     }
 
@@ -128,12 +132,12 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
     }
 
     @Override
-    public List<DrawPrimitive<JComponent>> getPrimitives() {
+    public @NotNull List<DrawPrimitive<JComponent>> getPrimitives() {
         return Collections.emptyList();
     }
 
     @Override
-    public ConnectorVisual getSourceConnector() {
+    public @Nullable ConnectorVisual getSourceConnector() {
         return _edgeVisuals.isEmpty() ? null : _edgeVisuals.getFirst()._sourceConnector;
     }
 
@@ -142,7 +146,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      *
      * @return The connector or null.
      */
-    public List<ConnectorVisual> getTargetConnectors() {
+    public @NotNull List<ConnectorVisual> getTargetConnectors() {
         List<ConnectorVisual> targets = new ArrayList<>(_edgeVisuals.size());
         for (SingleTargetEdgeVisual edgeVisual : _edgeVisuals)
             targets.add(edgeVisual._targetConnector);
@@ -154,7 +158,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      *
      * @return The source visual or null.
      */
-    public Visual getSourceVisual() {
+    public @Nullable Visual getSourceVisual() {
         return _edgeVisuals.isEmpty() ? null : _edgeVisuals.getFirst()
                 .getSourceVisual();
     }
@@ -164,7 +168,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      *
      * @return The target visual or null.
      */
-    public List<Visual> getTargetVisuals() {
+    public @NotNull List<Visual> getTargetVisuals() {
         List<Visual> targets = new ArrayList<>(_edgeVisuals.size());
         for (SingleTargetEdgeVisual edgeVisual : _edgeVisuals) {
             Visual v = edgeVisual._targetConnector.getParentVisual();
@@ -180,7 +184,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      * @param v The visual to check for.
      * @return true if the visual is the target- or source-visual.
      */
-    public boolean isConnectedTo(Visual v) {
+    public boolean isConnectedTo(@Nullable Visual v) {
         if (v != null && !_edgeVisuals.isEmpty()) {
             return _edgeVisuals.getFirst()
                     .getSourceVisual() == v || _edgeVisuals.stream()
@@ -196,7 +200,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      * @param v The visual to check for.
      * @return The connector or null.
      */
-    public ConnectorVisual getConnector(Visual v) {
+    public @Nullable ConnectorVisual getConnector(@Nullable Visual v) {
         return _edgeVisuals.stream()
                 .filter(ev -> ev.getTargetVisuals()
                         .contains(v))
@@ -210,7 +214,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      *
      * @return The list of control points, possibly empty, but never null.
      */
-    public List<PathControlVisual> getControlPoints() {
+    public @NotNull List<PathControlVisual> getControlPoints() {
         final List<PathControlVisual> l = new ArrayList<>();
         _edgeVisuals.forEach(v -> l.addAll(v.getControlPoints()));
         return l;
@@ -222,7 +226,7 @@ public class MultiTargetEdgeVisual extends EdgeVisual {
      * @return The collection of associated visuals.
      */
     @Override
-    public List<Visual> getVisuals() {
+    public @NotNull List<Visual> getVisuals() {
         if (!_edgeVisuals.isEmpty()) {
             List<Visual> v = new ArrayList<>();
             v.add(_edgeVisuals.getFirst()._sourceConnector);

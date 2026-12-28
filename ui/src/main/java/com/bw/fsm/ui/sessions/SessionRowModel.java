@@ -1,5 +1,7 @@
 package com.bw.fsm.ui.sessions;
 
+import org.jetbrains.annotations.Nullable;
+
 import org.netbeans.swing.outline.RowModel;
 
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -19,7 +21,7 @@ public class SessionRowModel implements RowModel {
     }
 
     @Override
-    public Object getValueFor(Object node, int column) {
+    public @Nullable Object getValueFor(Object node, int column) {
         if (node instanceof DefaultMutableTreeNode treeNode && treeNode.getUserObject() instanceof TraceSession session) {
             return switch (column) {
                 case COLUMN_PHASE -> switch (session.getPhase()) {

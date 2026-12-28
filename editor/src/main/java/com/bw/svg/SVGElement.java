@@ -1,5 +1,8 @@
 package com.bw.svg;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.HashMap;
 
 /**
@@ -154,7 +157,7 @@ public enum SVGElement {
      * @param elementName The xml name.
      * @return The element or null.
      */
-    public static SVGElement valueFrom(String elementName) {
+    public static @Nullable SVGElement valueFrom(@NotNull String elementName) {
         return elements_.get(elementName);
     }
 

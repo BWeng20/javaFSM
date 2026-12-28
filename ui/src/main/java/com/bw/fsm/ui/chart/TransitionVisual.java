@@ -6,6 +6,8 @@ import com.bw.graph.primitive.Path;
 import com.bw.graph.visual.GenericPrimitiveVisual;
 import com.bw.graph.visual.VisualFlags;
 import com.bw.layout.LayoutPoint;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Graphics2D;
 import java.util.List;
@@ -17,8 +19,8 @@ class TransitionVisual extends GenericPrimitiveVisual {
 
     private final StraightPath path;
 
-    TransitionVisual(ChartTransition transition, List<LayoutPoint> points, GraphConfiguration configuration,
-                     DrawStyle style) {
+    TransitionVisual(@NotNull ChartTransition transition, @NotNull List<LayoutPoint> points,
+                     @NotNull GraphConfiguration configuration, @NotNull DrawStyle style) {
         super(transition, configuration, style);
         path = new StraightPath(configuration, style);
         for (LayoutPoint point : points) {
@@ -31,12 +33,12 @@ class TransitionVisual extends GenericPrimitiveVisual {
      * The points of the path are absolute.
      */
     @Override
-    protected void updateBounds(Graphics2D graphics) {
+    protected void updateBounds(@Nullable Graphics2D graphics) {
         _absoluteBounds.setRect(path.getAbsoluteBounds());
     }
 
     private static final class StraightPath extends Path {
-        StraightPath(GraphConfiguration configuration, DrawStyle style) {
+        StraightPath(@NotNull GraphConfiguration configuration, @NotNull DrawStyle style) {
             super(configuration, style, VisualFlags.ALWAYS);
             _mode = Mode.Straight;
         }

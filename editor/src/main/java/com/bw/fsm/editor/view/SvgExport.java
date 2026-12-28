@@ -8,6 +8,8 @@ import com.bw.svg.SVGAttribute;
 import com.bw.svg.SVGElement;
 import com.bw.svg.SVGWriter;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -33,7 +35,7 @@ public final class SvgExport {
      * @return The SVG source, has to be stored with UTF-8.
      * @throws IllegalArgumentException If the state has no inner states.
      */
-    public static String toSvg(ScxmlDocument document, StateNode level) {
+    public static @NotNull String toSvg(@NotNull ScxmlDocument document, @NotNull StateNode level) {
         FsmGraphConfiguration configuration = new FsmGraphConfiguration();
         FsmStyles styles = FsmStyles.create(FONT, Color.BLACK, Color.WHITE);
         VisualModel model = new FsmGraphBuilder(document, configuration, styles, false).getModel(level);

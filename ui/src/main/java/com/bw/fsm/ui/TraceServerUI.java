@@ -16,6 +16,8 @@ import com.bw.fsm.ui.sessions.TraceTableModel;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.fonts.roboto.FlatRobotoFont;
 import com.formdev.flatlaf.util.SystemInfo;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
 import java.awt.*;
@@ -48,9 +50,9 @@ public class TraceServerUI extends JPanel {
     private final ServerPanel serverPanel;
 
     private final transient SessionStore store = new SessionStore(new StoreListener());
-    private transient StateChart shownChart;
-    private transient Connection connection;
-    private transient TraceProtocol protocol;
+    private transient @Nullable StateChart shownChart;
+    private transient @Nullable Connection connection;
+    private transient @Nullable TraceProtocol protocol;
 
     public TraceServerUI() {
         super(new BorderLayout(5, 5));
@@ -115,7 +117,7 @@ public class TraceServerUI extends JPanel {
         setStatus(Color.RED, "Not connected");
     }
 
-    private static JScrollPane createScrollPane(ChartPane pane) {
+    private static @NotNull JScrollPane createScrollPane(@NotNull ChartPane pane) {
         JScrollPane scrollPane = new JScrollPane(pane);
         scrollPane.getVerticalScrollBar().setUnitIncrement(20);
         scrollPane.getHorizontalScrollBar().setUnitIncrement(20);
@@ -133,7 +135,7 @@ public class TraceServerUI extends JPanel {
     /**
      * Connects to the specified server.
      */
-    public void connect(String serverAddress) {
+    public void connect(@NotNull String serverAddress) {
         stop();
         address.setText(serverAddress);
         start();
@@ -173,12 +175,12 @@ public class TraceServerUI extends JPanel {
         createProtocol("");
     }
 
-    private void createProtocol(String serverToken) {
+    private void createProtocol(@NotNull String serverToken) {
         protocol = new TraceProtocol(store, serverToken, connection::send, new ProtocolListener());
         showSelected();
     }
 
-    private void setDisconnected(String message) {
+    private void setDisconnected(@NotNull String message) {
         TraceProtocol closedProtocol = protocol;
         connection = null;
         protocol = null;
@@ -196,7 +198,7 @@ public class TraceServerUI extends JPanel {
         waitForBrowser.setEnabled(!connected);
     }
 
-    private void setStatus(Color color, String message) {
+    private void setStatus(@NotNull Color color, @NotNull String message) {
         connectionStatusLabel.setForeground(color);
         connectionStatusLabel.setText(message);
     }
@@ -232,59 +234,61 @@ public class TraceServerUI extends JPanel {
 
     private final class ControlListener implements ControlPanel.Listener {
         @Override
-        public void sendEvent(TraceSession session, String event, String data) {
+        public void sendEvent(@NotNull TraceSession session, @NotNull String event, @NotNull String data) {
             protocol.sendEvent(session.getId(), event, data);
         }
 
         @Override
-        public void cancelSession(TraceSession session) {
+        public void cancelSession(@NotNull TraceSession session) {
             protocol.cancelSession(session.getId());
         }
 
         @Override
-        public void pauseSession(TraceSession session) {
+        public void pauseSession(@NotNull TraceSession session) {
             protocol.pauseSession(session.getId());
         }
 
         @Override
-        public void resumeSession(TraceSession session) {
+        public void resumeSession(@NotNull TraceSession session) {
             protocol.resumeSession(session.getId());
         }
 
         @Override
-        public void stepSession(TraceSession session) {
+        public void stepSession(@NotNull TraceSession session) {
             protocol.stepSession(session.getId());
         }
 
         @Override
-        public void evaluate(TraceSession session, String expression, Consumer<String> resultListener) {
+        public void evaluate(@NotNull TraceSession session, @NotNull String expression,
+                             @NotNull Consumer<String> resultListener) {
             protocol.evaluate(session.getId(), expression, resultListener);
         }
     }
 
     private final class ServerListener implements ServerPanel.Listener {
         @Override
-        public void upload(String packageName, PackageFiles files, Consumer<List<String>> resultListener) {
+        public void upload(@NotNull String packageName, @NotNull PackageFiles files,
+                           @NotNull Consumer<List<String>> resultListener) {
             getProtocol().upload(packageName, files, resultListener);
         }
 
         @Override
-        public void startPackage(String name, String packageName, String data) {
+        public void startPackage(@NotNull String name, @NotNull String packageName, @NotNull String data) {
             getProtocol().startPackage(name, packageName, data);
         }
 
         @Override
-        public void stopRun(FsmRun run) {
+        public void stopRun(@NotNull FsmRun run) {
             getProtocol().stopRun(run);
         }
 
         @Override
-        public void restartRun(FsmRun run) {
+        public void restartRun(@NotNull FsmRun run) {
             getProtocol().restartRun(run);
         }
 
         @Override
-        public List<FsmRun> getActiveRuns(String packageName) {
+        public @NotNull List<FsmRun> getActiveRuns(@NotNull String packageName) {
             return store.getActiveRuns(packageName);
         }
 
@@ -294,11 +298,11 @@ public class TraceServerUI extends JPanel {
         }
 
         @Override
-        public void showError(String message) {
+        public void showError(@NotNull String message) {
             controlPanel.showError(message);
         }
 
-        private TraceProtocol getProtocol() {
+        private @NotNull TraceProtocol getProtocol() {
             if (protocol == null) {
                 // Possible while a dialog is open.
                 throw new IllegalStateException("Not connected");
@@ -309,12 +313,12 @@ public class TraceServerUI extends JPanel {
 
     private final class ProtocolListener implements TraceProtocol.Listener {
         @Override
-        public void commandFailed(String message) {
+        public void commandFailed(@NotNull String message) {
             controlPanel.showError(message);
         }
 
         @Override
-        public void packagesChanged(List<PackageInfo> packages) {
+        public void packagesChanged(@NotNull List<PackageInfo> packages) {
             serverPanel.setPackages(packages);
         }
 
@@ -326,7 +330,7 @@ public class TraceServerUI extends JPanel {
 
     private class ConnectionListener implements Connection.Listener {
         @Override
-        public void messageReceived(String message) {
+        public void messageReceived(@NotNull String message) {
             try {
                 protocol.handle(message);
                 // The model can't be requested before the sessions are known.
@@ -341,7 +345,7 @@ public class TraceServerUI extends JPanel {
         }
 
         @Override
-        public void connectionClosed(String reason) {
+        public void connectionClosed(@NotNull String reason) {
             setDisconnected("Disconnected: " + reason);
         }
     }
@@ -351,13 +355,13 @@ public class TraceServerUI extends JPanel {
         private String waitingMessage = "";
 
         @Override
-        public void waitingForPage(String pageAddress) {
+        public void waitingForPage(@NotNull String pageAddress) {
             waitingMessage = "Waiting for a web page to connect to " + pageAddress;
             setStatus(Color.ORANGE, waitingMessage);
         }
 
         @Override
-        public void waitingFailed(String reason) {
+        public void waitingFailed(@NotNull String reason) {
             setDisconnected(reason);
         }
 
@@ -365,7 +369,7 @@ public class TraceServerUI extends JPanel {
          * The page was possibly only loaded again, so wait for the next one.
          */
         @Override
-        public void connectionClosed(String reason) {
+        public void connectionClosed(@NotNull String reason) {
             protocol.connectionClosed();
             serverPanel.disconnected();
             createProtocol("");
@@ -381,17 +385,17 @@ public class TraceServerUI extends JPanel {
         }
 
         @Override
-        public void sessionAdded(TraceSession session) {
+        public void sessionAdded(@NotNull TraceSession session) {
             sessionTree.addSession(session);
         }
 
         @Override
-        public void sessionRemoved(TraceSession session) {
+        public void sessionRemoved(@NotNull TraceSession session) {
             sessionTree.removeSession(session);
         }
 
         @Override
-        public void sessionsChanged(Collection<TraceSession> sessions) {
+        public void sessionsChanged(@NotNull Collection<TraceSession> sessions) {
             sessionTree.repaint();
             TraceSession selected = sessionTree.getSelected();
             // The run of the selected session also depends on the other sessions of this run.
@@ -404,7 +408,7 @@ public class TraceServerUI extends JPanel {
     /**
      * Starts the UI. If an address is specified as argument, it is connected at once.
      */
-    public static void main(String[] args) {
+    public static void main(String @NotNull [] args) {
         SwingUtilities.invokeLater(() -> {
             FlatRobotoFont.installLazy();
             if (SystemInfo.isLinux) {

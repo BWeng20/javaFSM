@@ -11,6 +11,8 @@ import com.bw.graph.primitive.ModelPrimitive;
 import com.bw.graph.util.ImageUtil;
 import com.bw.graph.visual.Visual;
 import com.bw.graph.visual.VisualFlags;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
@@ -89,8 +91,8 @@ public class GraphPane extends JComponent {
     /**
      * Corners of the rectangle that selects visuals, in coordinates of this component. Null if there is none.
      */
-    private Point _bandStart;
-    private Point _bandEnd;
+    private @Nullable Point _bandStart;
+    private @Nullable Point _bandEnd;
 
     /**
      * The visuals that were selected before the rectangle was started.
@@ -100,22 +102,22 @@ public class GraphPane extends JComponent {
     /**
      * Connects visuals. If null, no lines can be drawn.
      */
-    private ConnectHandler _connectHandler;
+    private @Nullable ConnectHandler _connectHandler;
 
     /**
      * The visual where the currently drawn line starts or null.
      */
-    private Visual _connectSource;
+    private @Nullable Visual _connectSource;
 
     /**
      * The visual below the end of the currently drawn line or null if it can't end there.
      */
-    private Visual _connectTarget;
+    private @Nullable Visual _connectTarget;
 
     /**
      * The end of the currently drawn line, in coordinates of this component. Null until the mouse was moved.
      */
-    private Point _connectPoint;
+    private @Nullable Point _connectPoint;
 
     /**
      * True if the currently drawn line was outside its source. Otherwise, it was possibly only a click.
@@ -171,7 +173,7 @@ public class GraphPane extends JComponent {
     /**
      * The visual that is currently dragged or null.
      */
-    private Visual _draggingVisual;
+    private @Nullable Visual _draggingVisual;
 
     /**
      * All visuals that are currently dragged.
@@ -181,7 +183,7 @@ public class GraphPane extends JComponent {
     /**
      * The visual that is currently clicked.
      */
-    private Visual _clickedVisual;
+    private @Nullable Visual _clickedVisual;
 
 
     /**
@@ -197,7 +199,7 @@ public class GraphPane extends JComponent {
     /**
      * Current visual the mouse is over.
      */
-    private Visual _mouseOverVisual;
+    private @Nullable Visual _mouseOverVisual;
 
     /**
      * Listens to clicks and drags on visuals.
@@ -416,7 +418,7 @@ public class GraphPane extends JComponent {
      *
      * @param configuration The configuration.
      */
-    public GraphPane(GraphConfiguration configuration) {
+    public GraphPane(@NotNull GraphConfiguration configuration) {
         _configuration = configuration;
         setLayout(null);
         setModel(new VisualModel("none"));
@@ -441,7 +443,7 @@ public class GraphPane extends JComponent {
         }
     }
 
-    private static boolean hasMultiSelectKey(MouseEvent e) {
+    private static boolean hasMultiSelectKey(@NotNull MouseEvent e) {
         return (e.getModifiersEx() & (InputEvent.CTRL_DOWN_MASK | InputEvent.META_DOWN_MASK)) != 0;
     }
 
@@ -450,21 +452,21 @@ public class GraphPane extends JComponent {
      *
      * @param filter Returns true for these visuals.
      */
-    public void setMultiSelectFilter(Predicate<Visual> filter) {
+    public void setMultiSelectFilter(@NotNull Predicate<Visual> filter) {
         _multiSelectFilter = filter;
     }
 
     /**
      * Gets all selected visuals.
      */
-    public List<Visual> getSelectedVisuals() {
+    public @NotNull List<Visual> getSelectedVisuals() {
         return List.copyOf(_selection);
     }
 
     /**
      * Selects several visuals. All others are deselected.
      */
-    public void setSelectedVisuals(Collection<? extends Visual> visuals) {
+    public void setSelectedVisuals(@NotNull Collection<? extends Visual> visuals) {
         setSelectedVisual(null);
         for (Visual visual : visuals) {
             visual.setFlags(VisualFlags.SELECTED);
@@ -484,7 +486,7 @@ public class GraphPane extends JComponent {
         setSelectedVisuals(_model.getVisuals().stream().filter(_multiSelectFilter).toList());
     }
 
-    private void toggleSelection(Visual visual) {
+    private void toggleSelection(@NotNull Visual visual) {
         // E.g. a transition can't be combined with others.
         List<Visual> visuals = new ArrayList<>(_selection.stream().filter(_multiSelectFilter).toList());
         if (!visuals.remove(visual)) {
@@ -496,7 +498,7 @@ public class GraphPane extends JComponent {
     /**
      * Changes the rectangle and selects everything inside of it.
      */
-    private void selectBand(Point end) {
+    private void selectBand(@NotNull Point end) {
         _bandEnd = end;
         Rectangle2D band = getBand();
         Set<Visual> visuals = new LinkedHashSet<>(_bandSelection.stream().filter(_multiSelectFilter).toList());
@@ -514,7 +516,7 @@ public class GraphPane extends JComponent {
     /**
      * Gets the rectangle in coordinates of the model.
      */
-    private Rectangle2D getBand() {
+    private @NotNull Rectangle2D getBand() {
         Rectangle2D.Float band = new Rectangle2D.Float();
         band.setFrameFromDiagonal(toModelCoordinates(_bandStart.x, _bandStart.y),
                 toModelCoordinates(_bandEnd.x, _bandEnd.y));
@@ -524,7 +526,7 @@ public class GraphPane extends JComponent {
     /**
      * Moves the end of the drawn line.
      */
-    private void connectTo(Point point) {
+    private void connectTo(@NotNull Point point) {
         _connectPoint = point;
         Visual target = getVisualAt(point, _connectHandler::isTarget);
         _connectLeftSource |= getVisualAt(point, visual -> visual == _connectSource) == null;
@@ -558,7 +560,7 @@ public class GraphPane extends JComponent {
         repaint();
     }
 
-    private void drawConnectLine(Graphics2D g2) {
+    private void drawConnectLine(@NotNull Graphics2D g2) {
         Point2D.Float start = toModelCoordinates(_pressPoint.x, _pressPoint.y);
         Point2D.Float end = toModelCoordinates(_connectPoint.x, _connectPoint.y);
         g2.setPaint(getForeground());
@@ -573,7 +575,7 @@ public class GraphPane extends JComponent {
      *
      * @param connectHandler The handler or null if no lines can be drawn.
      */
-    public void setConnectHandler(ConnectHandler connectHandler) {
+    public void setConnectHandler(@Nullable ConnectHandler connectHandler) {
         endConnect();
         _connectHandler = connectHandler;
     }
@@ -583,7 +585,7 @@ public class GraphPane extends JComponent {
      *
      * @return The found visual or null.
      */
-    private Visual getVisualAt(Point point, Predicate<Visual> filter) {
+    private @Nullable Visual getVisualAt(@NotNull Point point, @NotNull Predicate<Visual> filter) {
         Point2D.Float p = toModelCoordinates(point.x, point.y);
         return _model.getVisuals().reversed().stream()
                 .filter(visual -> filter.test(visual) && visual.containsPoint(p.x, p.y)).findFirst().orElse(null);
@@ -612,7 +614,7 @@ public class GraphPane extends JComponent {
      * @param scale  The new scale, is limited to a useful range.
      * @param anchor The point that stays where it is, in coordinates of this component.
      */
-    private void setScale(float scale, Point anchor) {
+    private void setScale(float scale, @NotNull Point anchor) {
         // Without rounding, the steps would never reach 100% again.
         final float newScale = Math.clamp(Math.round(scale * 100) / 100f, MIN_SCALE, MAX_SCALE);
         final float factor = newScale / _configuration._scale;
@@ -657,7 +659,7 @@ public class GraphPane extends JComponent {
     /**
      * Gets the model coordinates for a point in the graph component.
      */
-    public Point2D.Float toModelCoordinates(float x, float y) {
+    public @NotNull Point2D.Float toModelCoordinates(float x, float y) {
         x -= _offsetX;
         y -= _offsetY;
 
@@ -675,7 +677,7 @@ public class GraphPane extends JComponent {
      * @param y The component local X-ordinate (unscaled).
      * @return The found visual or null.
      */
-    protected Visual getVisualAt(float x, float y) {
+    protected @Nullable Visual getVisualAt(float x, float y) {
         var p = toModelCoordinates(x, y);
 
         int bestZ = -1;
@@ -710,17 +712,17 @@ public class GraphPane extends JComponent {
     /**
      * Last selected visual or null.
      */
-    protected Visual _selectedVisual;
+    protected @Nullable Visual _selectedVisual;
 
     /**
      * The current selected primitive.
      */
-    protected DrawPrimitive<JComponent> _selectedPrimitive;
+    protected @Nullable DrawPrimitive<JComponent> _selectedPrimitive;
 
     /**
      * The current active editor component.
      */
-    protected JComponent _selectedEditorComponent;
+    protected @Nullable JComponent _selectedEditorComponent;
 
     /**
      * True if the current active editor is shown in-place.
@@ -732,13 +734,13 @@ public class GraphPane extends JComponent {
      * The current active editor dialog (if not in-place).
      * Is lazy created and will be reused.
      */
-    protected DialogHandler _dialogHandler;
+    protected @Nullable DialogHandler _dialogHandler;
 
 
     /**
      * The proxy of the current active editor.
      */
-    protected Editor<JComponent> _selectedEditor;
+    protected @Nullable Editor<JComponent> _selectedEditor;
 
 
     @Override
@@ -774,7 +776,7 @@ public class GraphPane extends JComponent {
      *
      * @param parent The visual with the inner model. Has to be part of the current model.
      */
-    public void enter(Visual parent) {
+    public void enter(@NotNull Visual parent) {
         _parents.add(parent);
         setModel(ModelPrimitive.getChildModel(parent));
         fireHierarchyChanged();
@@ -785,7 +787,7 @@ public class GraphPane extends JComponent {
      *
      * @param model The new model. Can be null.
      */
-    public void setModel(VisualModel model) {
+    public void setModel(@Nullable VisualModel model) {
         if (model != this._model) {
             cancelEdit();
 
@@ -832,7 +834,7 @@ public class GraphPane extends JComponent {
      *
      * @return The model. Never null.
      */
-    public VisualModel getModel() {
+    public @NotNull VisualModel getModel() {
         return _model;
     }
 
@@ -841,7 +843,7 @@ public class GraphPane extends JComponent {
      *
      * @param visual The new visual or null to deselect.
      */
-    public void setSelectedVisual(Visual visual) {
+    public void setSelectedVisual(@Nullable Visual visual) {
         cancelEdit();
 
         boolean triggerRepaint = false;
@@ -893,7 +895,7 @@ public class GraphPane extends JComponent {
     /**
      * Scrolls to a visual of the current model.
      */
-    public void scrollTo(Visual visual) {
+    public void scrollTo(@NotNull Visual visual) {
         JViewport viewPort = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, this);
         if (viewPort != null) {
             // The model was possibly changed.
@@ -910,7 +912,7 @@ public class GraphPane extends JComponent {
      *
      * @return the current selected visual.
      */
-    public Visual getSelectedVisual() {
+    public @Nullable Visual getSelectedVisual() {
         return _selectedVisual;
     }
 
@@ -919,7 +921,7 @@ public class GraphPane extends JComponent {
      *
      * @param visual The visual to edit.
      */
-    public void editVisual(Visual visual) {
+    public void editVisual(@NotNull Visual visual) {
         if (_selectedVisual != visual) {
             setSelectedVisual(visual);
         }
@@ -934,7 +936,7 @@ public class GraphPane extends JComponent {
      *
      * @param p The primitive
      */
-    public void editPrimitive(DrawPrimitive<JComponent> p) {
+    public void editPrimitive(@Nullable DrawPrimitive<JComponent> p) {
         if (p != _selectedPrimitive) {
             cancelEdit();
             _selectedPrimitive = p;
@@ -976,7 +978,7 @@ public class GraphPane extends JComponent {
      *
      * @return The scaled bounds, containing all elements.
      */
-    public Rectangle2D.Float getBounds2D() {
+    public @NotNull Rectangle2D.Float getBounds2D() {
         Rectangle2D.Float bounds = _model.getBounds2D(ImageUtil.createMeasureGraphics());
         bounds.x *= _configuration._scale;
         bounds.y *= _configuration._scale;
@@ -991,7 +993,7 @@ public class GraphPane extends JComponent {
      *
      * @return The getGraphConfiguration, never null.
      */
-    public GraphConfiguration getGraphConfiguration() {
+    public @NotNull GraphConfiguration getGraphConfiguration() {
         return _configuration;
     }
 
@@ -1000,7 +1002,7 @@ public class GraphPane extends JComponent {
      *
      * @param listener The listener to add.
      */
-    public void addInteractionListener(InteractionListener listener) {
+    public void addInteractionListener(@NotNull InteractionListener listener) {
         this._listeners.remove(listener);
         this._listeners.add(listener);
     }
@@ -1010,7 +1012,7 @@ public class GraphPane extends JComponent {
      *
      * @param listener The listener to add.
      */
-    public void removeInteractionListener(InteractionListener listener) {
+    public void removeInteractionListener(@NotNull InteractionListener listener) {
         this._listeners.remove(listener);
     }
 
@@ -1026,7 +1028,7 @@ public class GraphPane extends JComponent {
      *
      * @param oldSelected The de-selected visual.
      */
-    protected void fireVisualDeselected(Visual oldSelected) {
+    protected void fireVisualDeselected(@NotNull Visual oldSelected) {
         new ArrayList<>(_listeners).forEach(listener -> listener.deselected(oldSelected));
     }
 
@@ -1042,7 +1044,7 @@ public class GraphPane extends JComponent {
      *
      * @param visual The visual that is dragged or null.
      */
-    protected void fireMouseDragging(Visual visual) {
+    protected void fireMouseDragging(@Nullable Visual visual) {
         new ArrayList<>(_listeners).forEach(i -> i.mouseDragging(visual));
     }
 
@@ -1051,7 +1053,7 @@ public class GraphPane extends JComponent {
      *
      * @param visual The visual the mouse is over or null.
      */
-    protected void fireMouseOver(Visual visual) {
+    protected void fireMouseOver(@Nullable Visual visual) {
         new ArrayList<>(_listeners).forEach(i -> i.mouseOver(visual));
     }
 
@@ -1060,7 +1062,7 @@ public class GraphPane extends JComponent {
      *
      * @return The chain of parents the editor entered.
      */
-    public List<Visual> getHierarchy() {
+    public @NotNull List<Visual> getHierarchy() {
         return Collections.unmodifiableList(_parents);
     }
 
@@ -1185,7 +1187,7 @@ public class GraphPane extends JComponent {
      *
      * @return True if the action was executed.
      */
-    private boolean execute(EditAction action) {
+    private boolean execute(@NotNull EditAction action) {
         try {
             _editHandler.execute(action);
             return true;
@@ -1200,7 +1202,7 @@ public class GraphPane extends JComponent {
      *
      * @param editHandler The handler.
      */
-    public void setEditHandler(EditHandler editHandler) {
+    public void setEditHandler(@NotNull EditHandler editHandler) {
         _editHandler = editHandler;
     }
 
@@ -1228,7 +1230,7 @@ public class GraphPane extends JComponent {
      *
      * @param dialogHandler The dialog handler, if null, the default handler is restored.
      */
-    public void setDialogHandler(DialogHandler dialogHandler) {
+    public void setDialogHandler(@Nullable DialogHandler dialogHandler) {
         if (_dialogHandler != null && _dialogHandler != dialogHandler) {
             cancelEdit();
         }

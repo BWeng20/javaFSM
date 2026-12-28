@@ -7,6 +7,8 @@ import com.bw.graph.util.Geometry;
 import com.bw.svg.SVGAttribute;
 import com.bw.svg.SVGElement;
 import com.bw.svg.SVGWriter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Graphics2D;
 import java.awt.Paint;
@@ -53,12 +55,12 @@ public class Path extends DrawPrimitive<JComponent> {
     /**
      * The edge path, created during draw.
      */
-    protected Path2D _path2D;
+    protected @Nullable Path2D _path2D;
 
     /**
      * The buffered translated arrow shape for the path end.
      */
-    protected Shape _arrowEndTranslated;
+    protected @Nullable Shape _arrowEndTranslated;
 
     /**
      * Buffered control point coordinates.
@@ -78,8 +80,8 @@ public class Path extends DrawPrimitive<JComponent> {
      * @param style  The style or null if default style shall be used.
      * @param flags  Bitwise combination of flag-bits.
      */
-    public Path(GraphConfiguration config,
-                DrawStyle style, int flags) {
+    public Path(@NotNull GraphConfiguration config,
+                @NotNull DrawStyle style, int flags) {
         super(0, 0, config, style, flags);
 
         _arrow.moveTo(-2f * config._connectorSize, -config._connectorSize);
@@ -96,7 +98,7 @@ public class Path extends DrawPrimitive<JComponent> {
      * @param g2 The graphics context
      */
     @Override
-    public void draw(Graphics2D g2) {
+    public void draw(@NotNull Graphics2D g2) {
         updatePath();
         g2.setStroke(_style.getLineStroke());
         g2.setPaint(_style.getLinePaint());
@@ -165,7 +167,7 @@ public class Path extends DrawPrimitive<JComponent> {
      *
      * @return The bounds in absolute coordinates.
      */
-    public Rectangle2D.Float getAbsoluteBounds() {
+    public @NotNull Rectangle2D.Float getAbsoluteBounds() {
         updatePath();
         final Rectangle2D.Float bounds = new Rectangle2D.Float();
         bounds.setRect(_arrowEndTranslated == null ? _path2D.getBounds2D()
@@ -174,17 +176,17 @@ public class Path extends DrawPrimitive<JComponent> {
     }
 
     @Override
-    protected void drawRelative(Graphics2D g2) {
+    protected void drawRelative(@NotNull Graphics2D g2) {
         // unused
     }
 
     @Override
-    protected Dimension2DFloat getInnerDimension(Graphics2D graphics) {
+    protected @NotNull Dimension2DFloat getInnerDimension(@Nullable Graphics2D graphics) {
         return new Dimension2DFloat(0, 0);
     }
 
     @Override
-    protected void toSVGIntern(SVGWriter sw, Graphics2D g2, Point2D.Float pos) {
+    protected void toSVGIntern(@NotNull SVGWriter sw, @NotNull Graphics2D g2, @NotNull Point2D.Float pos) {
         updatePath();
         if (_arrowEndTranslated == null)
             return;
@@ -223,7 +225,7 @@ public class Path extends DrawPrimitive<JComponent> {
 
     static final float _precisionFactor = 10 * 10 * 10;
 
-    private void appendPoint(StringBuilder pathB, Point2D.Float pt) {
+    private void appendPoint(@NotNull StringBuilder pathB, @NotNull Point2D.Float pt) {
         pathB.append(SVGWriter.floatToString(pt.x, _precisionFactor))
                 .append(' ')
                 .append(SVGWriter.floatToString(pt.y, _precisionFactor));
@@ -234,7 +236,7 @@ public class Path extends DrawPrimitive<JComponent> {
      *
      * @param pt The new point
      */
-    public void addPoint(PathControlPoint pt) {
+    public void addPoint(@NotNull PathControlPoint pt) {
         insertPoint(_controlPoints.size(), pt);
     }
 
@@ -244,7 +246,7 @@ public class Path extends DrawPrimitive<JComponent> {
      * @param index The index of the new point.
      * @param pt    The new point
      */
-    public void insertPoint(int index, PathControlPoint pt) {
+    public void insertPoint(int index, @NotNull PathControlPoint pt) {
         _controlPoints.add(index, pt);
         _path2D = null;
 
@@ -268,7 +270,7 @@ public class Path extends DrawPrimitive<JComponent> {
      * @param pt The reference point.
      * @return The calculated distance.
      */
-    public float getDistanceTo(Point2D.Float pt) {
+    public float getDistanceTo(@Nullable Point2D.Float pt) {
         if (pt != null && _coordinates.length > 1) {
             updatePath();
             return Geometry.getClosestPointOnShape(pt, _path2D, 1);

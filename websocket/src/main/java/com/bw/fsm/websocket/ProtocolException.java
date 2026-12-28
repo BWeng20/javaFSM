@@ -1,5 +1,7 @@
 package com.bw.fsm.websocket;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.io.IOException;
 
 /**
@@ -7,7 +9,7 @@ import java.io.IOException;
  */
 final class ProtocolException extends IOException {
 
-    ProtocolException(String message) {
+    ProtocolException(@Nullable String message) {
         super(message);
     }
 }

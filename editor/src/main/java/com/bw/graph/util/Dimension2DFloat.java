@@ -1,5 +1,8 @@
 package com.bw.graph.util;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.awt.geom.Dimension2D;
 import java.awt.geom.Rectangle2D;
 
@@ -33,7 +36,7 @@ public final class Dimension2DFloat extends Dimension2D {
      *
      * @param rect The Rectangle.
      */
-    public Dimension2DFloat(Rectangle2D rect) {
+    public Dimension2DFloat(@Nullable Rectangle2D rect) {
         if (rect == null) {
             _width = _height = 0f;
         } else {
@@ -47,7 +50,7 @@ public final class Dimension2DFloat extends Dimension2D {
      *
      * @param other The source dimension to copy from.
      */
-    public Dimension2DFloat(Dimension2DFloat other) {
+    public Dimension2DFloat(@NotNull Dimension2DFloat other) {
         _width = other._width;
         _height = other._height;
     }
@@ -79,7 +82,7 @@ public final class Dimension2DFloat extends Dimension2D {
      *
      * @return The rectangle.
      */
-    public Rectangle2D.Float getBounds() {
+    public @NotNull Rectangle2D.Float getBounds() {
         return new Rectangle2D.Float(0, 0, _width, _height);
     }
 }

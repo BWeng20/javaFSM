@@ -8,6 +8,9 @@ import com.bw.svg.SVGAttribute;
 import com.bw.svg.SVGElement;
 import com.bw.svg.SVGWriter;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
@@ -32,27 +35,27 @@ public class Line extends DrawPrimitive<JComponent> {
      * @param flags  The initial flags. @see {@link VisualFlags}
      */
     public Line(float x1, float y1, float x2, float y2,
-                GraphConfiguration config,
-                DrawStyle style, int flags) {
+                @NotNull GraphConfiguration config,
+                @NotNull DrawStyle style, int flags) {
         super(x1, y1, config, style, flags);
         _shape = new Line2D.Float(0, 0, x2 - x1, y2 - y1);
     }
 
 
     @Override
-    protected void drawRelative(Graphics2D g2) {
+    protected void drawRelative(@NotNull Graphics2D g2) {
         g2.setPaint(_style.getLinePaint());
         g2.setStroke(_style.getLineStroke());
         g2.draw(_shape);
     }
 
     @Override
-    protected Dimension2DFloat getInnerDimension(Graphics2D graphics) {
+    protected @NotNull Dimension2DFloat getInnerDimension(@Nullable Graphics2D graphics) {
         return new Dimension2DFloat(_shape.x2, _shape.y2);
     }
 
     @Override
-    protected void toSVGIntern(SVGWriter sw, Graphics2D g2, Point2D.Float pos) {
+    protected void toSVGIntern(@NotNull SVGWriter sw, @NotNull Graphics2D g2, @NotNull Point2D.Float pos) {
         sw.startElement(SVGElement.line);
         sw.writeAttribute(SVGAttribute.X1, pos.x);
         sw.writeAttribute(SVGAttribute.Y1, pos.y);

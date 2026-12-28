@@ -1,6 +1,8 @@
 package com.bw.fsm.serializer;
 
 import com.bw.fsm.Data;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -29,17 +31,17 @@ public interface ProtocolReader {
     /**
      * Reads an optional string
      */
-    String read_option_string() throws IOException;
+    @Nullable String read_option_string() throws IOException;
 
     /**
      * Reads a Data (enum) value
      */
-    Data read_data() throws IOException;
+    @NotNull Data read_data() throws IOException;
 
     /**
      * Reads a string
      */
-    String read_string() throws IOException;
+    @NotNull String read_string() throws IOException;
 
     /**
      * Reads long value

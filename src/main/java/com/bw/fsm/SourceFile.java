@@ -19,20 +19,20 @@ public final class SourceFile {
     private final @Nullable FsmPackage fsm_package;
     private final String name;
 
-    private SourceFile(@Nullable Path path, @Nullable FsmPackage fsm_package, String name) {
+    private SourceFile(@Nullable Path path, @Nullable FsmPackage fsm_package, @NotNull String name) {
         this.path = path;
         this.fsm_package = fsm_package;
         this.name = name;
     }
 
-    public static SourceFile local(@NotNull Path path) {
+    public static @NotNull SourceFile local(@NotNull Path path) {
         return new SourceFile(path, null, path.toString());
     }
 
     /**
      * The file with the FSM to start.
      */
-    public static SourceFile main_of(@NotNull FsmPackage fsm_package) {
+    public static @NotNull SourceFile main_of(@NotNull FsmPackage fsm_package) {
         return new SourceFile(null, fsm_package, fsm_package.get_main());
     }
 
@@ -47,7 +47,7 @@ public final class SourceFile {
      * Finds another file of the same package. Returns null if there is no such file or no package.
      */
     @Nullable
-    SourceFile find_in_package(String relative_path) {
+    SourceFile find_in_package(@NotNull String relative_path) {
         final String found = fsm_package == null ? null : fsm_package.find(name, relative_path);
         return found == null ? null : new SourceFile(null, fsm_package, found);
     }
@@ -55,7 +55,7 @@ public final class SourceFile {
     /**
      * Different for a local file and a package file with the same path.
      */
-    String unique_name() {
+    @NotNull String unique_name() {
         return (path == null ? "package:" : "file:") + name;
     }
 
@@ -66,7 +66,7 @@ public final class SourceFile {
         return name.toLowerCase(Locale.ROOT).endsWith(".rfsm");
     }
 
-    public String read() throws IOException {
+    public @NotNull String read() throws IOException {
         if (path != null)
             return Files.readString(path, StandardCharsets.UTF_8);
         final String content = fsm_package == null ? null : fsm_package.get_content(name);

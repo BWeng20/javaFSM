@@ -1,5 +1,7 @@
 package com.bw.fsm.editor.document;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
  * An attribute with its position in the text.
  *
@@ -8,5 +10,5 @@ package com.bw.fsm.editor.document;
  * @param start The offset of the name.
  * @param end   The offset behind the closing quote.
  */
-record XmlAttribute(String name, String value, int start, int end) {
+record XmlAttribute(@NotNull String name, @NotNull String value, int start, int end) {
 }

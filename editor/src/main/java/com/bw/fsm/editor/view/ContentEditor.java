@@ -6,6 +6,9 @@ import com.bw.graph.VisualModel;
 import com.bw.graph.editor.Editor;
 import com.bw.graph.editor.action.EditAction;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.UnknownNullability;
+
 import javax.swing.JComponent;
 import java.awt.Graphics2D;
 
@@ -16,9 +19,9 @@ class ContentEditor implements Editor<JComponent> {
 
     private final ScxmlDocument document;
     private final StateNode state;
-    private ContentForm form;
+    private @UnknownNullability ContentForm form;
 
-    ContentEditor(ScxmlDocument document, StateNode state) {
+    ContentEditor(@NotNull ScxmlDocument document, @NotNull StateNode state) {
         this.document = document;
         this.state = state;
     }
@@ -29,13 +32,13 @@ class ContentEditor implements Editor<JComponent> {
     }
 
     @Override
-    public JComponent getEditor() {
+    public @NotNull JComponent getEditor() {
         form = new ContentForm(state, document.getContent(state));
         return form;
     }
 
     @Override
-    public EditAction endEdit(VisualModel model, Graphics2D g2) {
+    public @NotNull EditAction endEdit(@NotNull VisualModel model, @NotNull Graphics2D g2) {
         return new ChangeContentAction(state, form.getContent());
     }
 

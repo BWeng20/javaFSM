@@ -1,5 +1,6 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.FileNotFoundException;
@@ -20,20 +21,20 @@ public class IncludePaths {
     public IncludePaths() {
     }
 
-    public void add(IncludePaths other) {
+    public void add(@NotNull IncludePaths other) {
         add(other.includePaths);
     }
 
-    public IncludePaths(Collection<Path> paths) {
+    public IncludePaths(@NotNull Collection<Path> paths) {
         add(paths);
     }
 
-    public void add(Collection<Path> paths) {
+    public void add(@NotNull Collection<Path> paths) {
         for (Path p : paths)
             this.add(p);
     }
 
-    public void add(Path path) {
+    public void add(@Nullable Path path) {
         if (path != null)
             includePaths.add(path);
     }
@@ -41,7 +42,7 @@ public class IncludePaths {
     /**
      * Try to resolve the file name relative to the working directory or include paths.
      */
-    public Path resolvePath(String ps) throws FileNotFoundException {
+    public @Nullable Path resolvePath(@NotNull String ps) throws FileNotFoundException {
         return resolve(ps, null, true).get_path();
     }
 
@@ -54,7 +55,8 @@ public class IncludePaths {
      * <li>The path is absolute.</li>
      * </ol>
      */
-    public SourceFile resolve(String ps, @Nullable SourceFile containing_file, boolean search_working_directory) throws FileNotFoundException {
+    public @NotNull SourceFile resolve(@NotNull String ps, @Nullable SourceFile containing_file,
+                                       boolean search_working_directory) throws FileNotFoundException {
         // The path of a URL like "file:a.scxml" starts with "/".
         String relative = ps;
         while (relative.startsWith("\\") || relative.startsWith("/")) {
@@ -93,7 +95,7 @@ public class IncludePaths {
      *
      * @param paths The path values, separated by system path separator char.
      */
-    public void addPaths(String paths) {
+    public void addPaths(@NotNull String paths) {
         add(IOTool.splitPaths(paths));
     }
 }

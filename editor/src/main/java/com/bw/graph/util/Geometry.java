@@ -1,6 +1,9 @@
 package com.bw.graph.util;
 
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.PathIterator;
@@ -21,7 +24,7 @@ public interface Geometry {
      * @param flatness The "flatness" of iteration, see {@link Shape#getPathIterator(AffineTransform, double)}.
      * @return The closest quadratic distance. To get Euclidean distance use square-root of returned value.
      */
-    static float getClosestPointOnShape(Point2D.Float rp, Shape shape, float flatness) {
+    static float getClosestPointOnShape(@NotNull Point2D.Float rp, @NotNull Shape shape, float flatness) {
         //@TODO: find some smarter solution.
 
         Point2D.Float p0 = new Point2D.Float();
@@ -79,7 +82,8 @@ public interface Geometry {
      * @param lp2    Second point of line segment.
      * @param result point to be set to the location of the found closest point.
      */
-    static void getClosestPointOnLineSegment(Point2D.Float p1, Point2D.Float lp1, Point2D.Float lp2, Point2D.Float result) {
+    static void getClosestPointOnLineSegment(@NotNull Point2D.Float p1, @NotNull Point2D.Float lp1,
+                                             @NotNull Point2D.Float lp2, @NotNull Point2D.Float result) {
         final float xd = lp2.x - lp1.x;
         final float yd = lp2.y - lp1.y;
 
@@ -108,7 +112,8 @@ public interface Geometry {
      * @param lp2y   Y ordinate of the second point of line segment.
      * @param result point to be set to the location of the found closest point.
      */
-    static void getClosestPointOnLineSegment(float p1x, float p1y, float lp1x, float lp1y, float lp2x, float lp2y, Point2D.Float result) {
+    static void getClosestPointOnLineSegment(float p1x, float p1y, float lp1x, float lp1y, float lp2x, float lp2y,
+                                             @NotNull Point2D.Float result) {
         final float xd = lp2x - lp1x;
         final float yd = lp2y - lp1y;
 
@@ -134,7 +139,8 @@ public interface Geometry {
      * @param result  The point to use for result or null.
      * @return The closest point.
      */
-    static Point2D.Float getClosestPointOnPolygon(Point2D.Float rp, Point2D.Float[] polygon, Point2D.Float result) {
+    static @NotNull Point2D.Float getClosestPointOnPolygon(@NotNull Point2D.Float rp, Point2D.Float @NotNull [] polygon,
+                                                           @Nullable Point2D.Float result) {
         float p1x, p1y, p2x, p2y;
         Point2D.Float r = new Point2D.Float();
 
@@ -174,7 +180,7 @@ public interface Geometry {
      * @param p2 The second point.
      * @return The angle.
      */
-    static float getAngle(Point2D.Float p1, Point2D.Float p2) {
+    static float getAngle(@NotNull Point2D.Float p1, @NotNull Point2D.Float p2) {
         return (float) Math.atan2(p2.y - p1.y, p2.x - p1.x);
     }
 
@@ -199,7 +205,7 @@ public interface Geometry {
      * @param bounds The stream of rectangle. May be empty.
      * @return The union, (0,0,0,0) if stream was empty.
      */
-    static Rectangle2D.Float getUnion(Stream<Rectangle2D.Float> bounds) {
+    static @NotNull Rectangle2D.Float getUnion(@NotNull Stream<Rectangle2D.Float> bounds) {
 
         Rectangle2D.Float union = new Rectangle2D.Float(Float.MAX_VALUE, Float.MAX_VALUE, 0, 0);
 
@@ -233,7 +239,7 @@ public interface Geometry {
      * @param data The points.
      * @return The calculated average.
      */
-    static Point2D.Double averagePoint(Collection<Point2D.Double> data) {
+    static @NotNull Point2D.Double averagePoint(@NotNull Collection<Point2D.Double> data) {
 
         return averagePoint(data.stream(), data.size());
     }
@@ -245,7 +251,7 @@ public interface Geometry {
      * @param N    The number of items in the steam.
      * @return The calculated average.
      */
-    static Point2D.Double averagePoint(Stream<Point2D.Double> data, int N) {
+    static @NotNull Point2D.Double averagePoint(@NotNull Stream<Point2D.Double> data, int N) {
 
         final Point2D.Double avg = new Point2D.Double(0, 0);
         data.forEach(d ->
@@ -262,7 +268,7 @@ public interface Geometry {
      * @param data The points.
      * @return The calculated average.
      */
-    static Point2D.Float averagePointFloat(Collection<Point2D.Float> data) {
+    static @NotNull Point2D.Float averagePointFloat(@NotNull Collection<Point2D.Float> data) {
 
         return averagePointFloat(data.stream(), data.size());
     }
@@ -274,7 +280,7 @@ public interface Geometry {
      * @param N    The number of items in the steam.
      * @return The calculated average.
      */
-    static Point2D.Float averagePointFloat(Stream<Point2D.Float> data, int N) {
+    static @NotNull Point2D.Float averagePointFloat(@NotNull Stream<Point2D.Float> data, int N) {
         final Point2D.Float avg = new Point2D.Float(0, 0);
         data.forEach(d ->
         {

@@ -5,15 +5,18 @@ import com.bw.fsm.Log;
 import com.bw.fsm.datamodel.Datamodel;
 import com.bw.fsm.expressionEngine.ExpressionException;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.Map;
 
 public class If implements ExecutableContent {
     public Data condition;
-    public ExecutableContentBlock content;
-    public ExecutableContentBlock else_content;
+    public @Nullable ExecutableContentBlock content;
+    public @Nullable ExecutableContentBlock else_content;
 
     @Override
-    public boolean execute(Datamodel datamodel, Fsm fsm) {
+    public boolean execute(@NotNull Datamodel datamodel, @NotNull Fsm fsm) {
         boolean result;
         try {
             result = datamodel.execute_condition(this.condition);
@@ -41,12 +44,12 @@ public class If implements ExecutableContent {
         return TYPE_IF;
     }
 
-    public If(Data condition) {
+    public If(@NotNull Data condition) {
         this.condition = condition;
     }
 
     @Override
-    public Map<String, Object> get_trace() {
+    public @NotNull Map<String, Object> get_trace() {
         return ExecutableContent.toMap("condition", this.condition,
                 "then", this.content,
                 "else", this.else_content);

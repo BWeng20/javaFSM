@@ -1,5 +1,7 @@
 package com.bw.fsm.websocket;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.StandardProtocolFamily;
@@ -46,7 +48,7 @@ final class DomainSocket implements Transport {
     private final AtomicInteger pending = new AtomicInteger();
     private final AtomicBoolean closing = new AtomicBoolean();
 
-    DomainSocket(SocketChannel channel) {
+    DomainSocket(@NotNull SocketChannel channel) {
         this.channel = channel;
     }
 
@@ -54,7 +56,7 @@ final class DomainSocket implements Transport {
      * Creates the file of the socket. Only the user of this program can connect, on Windows the permissions of the folder
      * are used.
      */
-    static ServerSocketChannel bind(Path path) throws IOException {
+    static @NotNull ServerSocketChannel bind(@NotNull Path path) throws IOException {
         final var address = UnixDomainSocketAddress.of(path);
         // If the program that created the file was killed, the file still exists.
         if (is_unused_socket(path))
@@ -75,7 +77,7 @@ final class DomainSocket implements Transport {
     /**
      * Checks if the file is a socket that nobody listens to. Other files must not be removed.
      */
-    private static boolean is_unused_socket(Path path) throws IOException {
+    private static boolean is_unused_socket(@NotNull Path path) throws IOException {
         if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)
                 || !Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).isOther())
             return false;
@@ -86,7 +88,7 @@ final class DomainSocket implements Transport {
         }
     }
 
-    static SocketChannel connect(Path path) throws IOException {
+    static @NotNull SocketChannel connect(@NotNull Path path) throws IOException {
         return SocketChannel.open(UnixDomainSocketAddress.of(path));
     }
 
@@ -96,7 +98,7 @@ final class DomainSocket implements Transport {
      * @param on_message Is called for each message.
      * @param on_close   Is called once with the reason if no more messages can be received. Has to call {@link #close}.
      */
-    void start(Consumer<String> on_message, Consumer<String> on_close) {
+    void start(@NotNull Consumer<String> on_message, @NotNull Consumer<String> on_close) {
         start_thread("events_write", this::write_messages);
         start_thread("events_read", () -> {
             String reason;
@@ -109,13 +111,13 @@ final class DomainSocket implements Transport {
         });
     }
 
-    private static void start_thread(String name, Runnable task) {
+    private static void start_thread(@NotNull String name, @NotNull Runnable task) {
         final Thread thread = new Thread(task, name);
         thread.setDaemon(true);
         thread.start();
     }
 
-    private String read_messages(Consumer<String> on_message) throws IOException {
+    private @NotNull String read_messages(@NotNull Consumer<String> on_message) throws IOException {
         // Direct buffers are not copied again.
         ByteBuffer buffer = ByteBuffer.allocateDirect(BUFFER_SIZE);
         while (true) {
@@ -146,7 +148,7 @@ final class DomainSocket implements Transport {
         }
     }
 
-    private static String decode(ByteBuffer text) throws ProtocolException {
+    private static @NotNull String decode(@NotNull ByteBuffer text) throws ProtocolException {
         try {
             return StandardCharsets.UTF_8.newDecoder().decode(text).toString();
         } catch (CharacterCodingException e) {
@@ -185,7 +187,7 @@ final class DomainSocket implements Transport {
     }
 
     @Override
-    public void send(String message) {
+    public void send(@NotNull String message) {
         if (is_open()) {
             pending.incrementAndGet();
             messages.add(message.getBytes(StandardCharsets.UTF_8));
@@ -203,7 +205,7 @@ final class DomainSocket implements Transport {
     }
 
     @Override
-    public void close(int code, String reason) {
+    public void close(int code, @NotNull String reason) {
         if (!closing.getAndSet(true)) {
             messages.add(END);
             // The other program possibly doesn't read the remaining messages.

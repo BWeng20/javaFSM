@@ -1,5 +1,8 @@
 package com.bw.layout;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -9,8 +12,8 @@ import java.util.List;
  */
 public final class LayoutNode {
 
-    private final String id;
-    private final LayoutNode parent;
+    private final @Nullable String id;
+    private final @Nullable LayoutNode parent;
     private final List<LayoutNode> children = new ArrayList<>();
 
     /**
@@ -29,7 +32,7 @@ public final class LayoutNode {
     int width;
     int height;
 
-    LayoutNode(String id, LayoutNode parent, int contentWidth, int contentHeight) {
+    LayoutNode(@Nullable String id, @Nullable LayoutNode parent, int contentWidth, int contentHeight) {
         this.id = id;
         this.parent = parent;
         this.contentWidth = contentWidth;
@@ -37,28 +40,28 @@ public final class LayoutNode {
         this.index = parent == null ? 0 : parent.children.size();
     }
 
-    void addChild(LayoutNode child) {
+    void addChild(@NotNull LayoutNode child) {
         children.add(child);
     }
 
     /**
      * Gets the id. Null for the root.
      */
-    public String getId() {
+    public @Nullable String getId() {
         return id;
     }
 
     /**
      * Gets the parent. Null for the root.
      */
-    public LayoutNode getParent() {
+    public @Nullable LayoutNode getParent() {
         return parent;
     }
 
     /**
      * Gets the direct children in the order they were added.
      */
-    public List<LayoutNode> getChildren() {
+    public @NotNull List<LayoutNode> getChildren() {
         return Collections.unmodifiableList(children);
     }
 
@@ -93,7 +96,7 @@ public final class LayoutNode {
     /**
      * Checks if the other node is somewhere inside this node. A node is not inside itself.
      */
-    public boolean contains(LayoutNode other) {
+    public boolean contains(@NotNull LayoutNode other) {
         return childOnPathTo(other) != null;
     }
 
@@ -102,7 +105,7 @@ public final class LayoutNode {
      *
      * @return The child or null if the other node is not inside this node.
      */
-    LayoutNode childOnPathTo(LayoutNode other) {
+    @Nullable LayoutNode childOnPathTo(@NotNull LayoutNode other) {
         LayoutNode node = other;
         while (node != null && node.parent != this) {
             node = node.parent;

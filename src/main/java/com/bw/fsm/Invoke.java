@@ -2,6 +2,9 @@ package com.bw.fsm;
 
 import com.bw.fsm.executableContent.Parameter;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 
 /**
@@ -73,27 +76,27 @@ public class Invoke {
      * Executable content to handle the data returned from the invoked component.<br>
      * Occurs 0 or 1 times. See 6.5 &lt;finalize> for details.
      */
-    public ExecutableContentBlock finalize;
+    public @Nullable ExecutableContentBlock finalize;
 
     /**
      * Generated invokeId (identical to "id" if specified).
      */
     public String invoke_id = "";
 
-    public String parent_state_name;
+    public @Nullable String parent_state_name;
 
     /**
      * &lt;param> children
      */
-    public java.util.List<Parameter> params;
+    public @Nullable java.util.List<Parameter> params;
 
-    public void push_param(Parameter param) {
+    public void push_param(@NotNull Parameter param) {
         if (params == null)
             params = new ArrayList<>(1);
         params.add(param);
     }
 
-    public CommonContent content;
+    public @Nullable CommonContent content;
 
     @Override
     public String toString() {

@@ -1,5 +1,7 @@
 package com.bw.fsm.editor;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -20,7 +22,7 @@ final class RecentFiles {
     /**
      * @param text The result of {@link #toString()}, possibly empty.
      */
-    RecentFiles(String text) {
+    RecentFiles(@NotNull String text) {
         text.lines().filter(line -> !line.isBlank()).forEach(line -> {
             try {
                 files.add(Path.of(line));
@@ -30,11 +32,11 @@ final class RecentFiles {
         });
     }
 
-    List<Path> getFiles() {
+    @NotNull List<Path> getFiles() {
         return Collections.unmodifiableList(files);
     }
 
-    void add(Path file) {
+    void add(@NotNull Path file) {
         files.remove(file);
         files.addFirst(file);
         // The space for preferences is limited.
@@ -43,7 +45,7 @@ final class RecentFiles {
         }
     }
 
-    void remove(Path file) {
+    void remove(@NotNull Path file) {
         files.remove(file);
     }
 

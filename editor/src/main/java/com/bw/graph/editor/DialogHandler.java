@@ -1,5 +1,7 @@
 package com.bw.graph.editor;
 
+import org.jetbrains.annotations.NotNull;
+
 import javax.swing.JComponent;
 
 /**
@@ -14,7 +16,8 @@ public interface DialogHandler {
      * @param endEdit    The "ok" callback.
      * @param cancelEdit The "cancel" callback.
      */
-    void openEditor(GraphPane graph, JComponent editor, Runnable endEdit, Runnable cancelEdit);
+    void openEditor(@NotNull GraphPane graph, @NotNull JComponent editor, @NotNull Runnable endEdit,
+                    @NotNull Runnable cancelEdit);
 
     /**
      * Close the editor dialog.

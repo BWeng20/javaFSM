@@ -16,6 +16,8 @@ import com.bw.graph.visual.EdgeVisual;
 import com.bw.graph.visual.GenericPrimitiveVisual;
 import com.bw.graph.visual.Visual;
 import com.bw.graph.visual.VisualFlags;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Graphics2D;
 import java.awt.Shape;
@@ -45,7 +47,7 @@ public class StateVisual extends GenericPrimitiveVisual {
     private final StateNode _state;
     private final FsmStyles _styles;
     private final Dimension2DFloat _size;
-    private final VisualModel _childModel;
+    private final @Nullable VisualModel _childModel;
     private final boolean _editable;
     private Rectangle _connectorFrame;
     /**
@@ -55,11 +57,11 @@ public class StateVisual extends GenericPrimitiveVisual {
     /**
      * Bounds before the size was changed. Null if the size is not changed by the user at the moment.
      */
-    private PosAndBounds _resizeStart;
+    private @Nullable PosAndBounds _resizeStart;
     /**
      * Positions of the connectors before the size was changed.
      */
-    private List<Point2D.Float> _resizeConnectors;
+    private @Nullable List<Point2D.Float> _resizeConnectors;
     /**
      * Height of the list of transitions below the state.
      */
@@ -76,8 +78,8 @@ public class StateVisual extends GenericPrimitiveVisual {
      * @param styles        The styles.
      * @param editable      True if the name can be edited.
      */
-    public StateVisual(StateNode state, VisualModel childModel, float x, float y, FsmGraphConfiguration configuration,
-                       FsmStyles styles, boolean editable) {
+    public StateVisual(@NotNull StateNode state, @Nullable VisualModel childModel, float x, float y,
+                       @NotNull FsmGraphConfiguration configuration, @NotNull FsmStyles styles, boolean editable) {
         super(state, configuration, styles.stateOutline());
         _state = state;
         _styles = styles;
@@ -106,7 +108,7 @@ public class StateVisual extends GenericPrimitiveVisual {
     /**
      * The history is no real state, so it is marked like in UML.
      */
-    private static String getLabel(StateNode state, String name) {
+    private static @NotNull String getLabel(@NotNull StateNode state, @NotNull String name) {
         if (state.getKind() != StateNode.Kind.HISTORY) {
             return name;
         }
@@ -124,7 +126,7 @@ public class StateVisual extends GenericPrimitiveVisual {
     /**
      * Gets the size that is needed for a name.
      */
-    private Dimension2DFloat getDefaultSize(String name, boolean hasChildren) {
+    private @NotNull Dimension2DFloat getDefaultSize(@NotNull String name, boolean hasChildren) {
         float width = Math.max(_styles.stateInner().getFontMetrics().stringWidth(getLabel(_state, name)) + TEXT_MARGIN,
                 ((FsmGraphConfiguration) _configuration)._stateMinimalWidth);
         float height = 5 * getTextHeight();
@@ -139,7 +141,7 @@ public class StateVisual extends GenericPrimitiveVisual {
         return new Dimension2DFloat(2 * getFinalDistance() + width, 2 * getFinalDistance() + height);
     }
 
-    private void createPrimitives(VisualModel childModel, boolean editable) {
+    private void createPrimitives(@Nullable VisualModel childModel, boolean editable) {
         final float fh = getTextHeight();
 
         _connectorFrame = new Rectangle(0, 0, _size._width, _size._height, _configuration._stateCornerArcSize,
@@ -196,14 +198,14 @@ public class StateVisual extends GenericPrimitiveVisual {
      *
      * @return The state. Never null.
      */
-    public StateNode getState() {
+    public @NotNull StateNode getState() {
         return _state;
     }
 
     /**
      * Gets the current position and size of the frame, as it is stored in the file.
      */
-    public PosAndBounds getPosAndBounds() {
+    public @NotNull PosAndBounds getPosAndBounds() {
         Point2D.Float position = getAbsolutePosition();
         return new PosAndBounds(position,
                 new Rectangle2D.Float(position.x, position.y, _size._width, _size._height));
@@ -212,7 +214,7 @@ public class StateVisual extends GenericPrimitiveVisual {
     /**
      * Gets the position and size that is needed to show inner states.
      */
-    PosAndBounds getPosAndBoundsWithChildren() {
+    @NotNull PosAndBounds getPosAndBoundsWithChildren() {
         PosAndBounds current = getPosAndBounds();
         Dimension2DFloat minimum = getDefaultSize(_state.getDisplayName(), true);
         current.bounds().width = Math.max(_size._width, minimum._width);
@@ -223,7 +225,7 @@ public class StateVisual extends GenericPrimitiveVisual {
     /**
      * Converts a stored position of a connector. The shown state is possibly larger than the stored one.
      */
-    Point2D.Float fromStored(Point2D.Float position) {
+    @NotNull Point2D.Float fromStored(@NotNull Point2D.Float position) {
         PosAndBounds stored = _state.getPosition();
         return stored == null ? position : stored.scaleTo(getPosAndBounds().bounds(), position);
     }
@@ -231,7 +233,7 @@ public class StateVisual extends GenericPrimitiveVisual {
     /**
      * Converts the position of a connector to the one that has to be stored.
      */
-    Point2D.Float toStored(Point2D.Float position) {
+    @NotNull Point2D.Float toStored(@NotNull Point2D.Float position) {
         PosAndBounds stored = _state.getPosition();
         return stored == null ? position : getPosAndBounds().scaleTo(stored.bounds(), position);
     }
@@ -241,7 +243,7 @@ public class StateVisual extends GenericPrimitiveVisual {
      *
      * @return null if the current size is sufficient.
      */
-    public PosAndBounds getPosAndBoundsFor(String name) {
+    public @Nullable PosAndBounds getPosAndBoundsFor(@NotNull String name) {
         PosAndBounds current = getPosAndBounds();
         float width = getDefaultSize(name, false)._width;
         if (width <= _size._width) {
@@ -255,14 +257,14 @@ public class StateVisual extends GenericPrimitiveVisual {
      * The focus frame is not part of the bounds, otherwise the state would grow each time it is stored.
      */
     @Override
-    public Rectangle2D.Float getAbsoluteBounds2D(Graphics2D g2) {
+    public @NotNull Rectangle2D.Float getAbsoluteBounds2D(@Nullable Graphics2D g2) {
         // Doesn't depend on fonts, so it is also available before the first drawing.
         updateBounds(g2);
         return super.getAbsoluteBounds2D(g2);
     }
 
     @Override
-    protected void updateBounds(Graphics2D graphics) {
+    protected void updateBounds(@Nullable Graphics2D graphics) {
         _absoluteBounds.setRect(_absolutePosition.x, _absolutePosition.y, _size._width, _size._height);
     }
 
@@ -284,10 +286,10 @@ public class StateVisual extends GenericPrimitiveVisual {
      * @param connector The connector.
      * @param other     The point the edge leads to: the next point of the path or the center of the visuals at the other end.
      */
-    private record OpenConnector(ConnectorVisual connector, Point2D.Double other) {
+    private record OpenConnector(@NotNull ConnectorVisual connector, @NotNull Point2D.Double other) {
     }
 
-    private static Point2D.Double getCenter(List<Visual> visuals) {
+    private static @NotNull Point2D.Double getCenter(@NotNull List<Visual> visuals) {
         Rectangle2D.Float bounds = null;
         for (Visual visual : visuals) {
             Point2D.Float position = visual.getAbsolutePosition();
@@ -302,12 +304,13 @@ public class StateVisual extends GenericPrimitiveVisual {
         return bounds == null ? new Point2D.Double() : new Point2D.Double(bounds.getCenterX(), bounds.getCenterY());
     }
 
-    private static Point2D.Double getOther(EdgeVisual edge, ConnectorVisual connector, List<Visual> visuals) {
+    private static @NotNull Point2D.Double getOther(@NotNull EdgeVisual edge, @NotNull ConnectorVisual connector,
+                                                    @NotNull List<Visual> visuals) {
         Point2D.Float point = edge instanceof TransitionVisual transition ? transition.getRoutePointAt(connector) : null;
         return point == null ? getCenter(visuals) : new Point2D.Double(point.x, point.y);
     }
 
-    private Side getSide(Point2D.Double other) {
+    private @NotNull Side getSide(@NotNull Point2D.Double other) {
         Rectangle2D.Float bounds = getPosAndBounds().bounds();
         if (other.x > bounds.getMaxX()) {
             return Side.RIGHT;
@@ -323,7 +326,7 @@ public class StateVisual extends GenericPrimitiveVisual {
      *
      * @param edgeVisuals The edges
      */
-    void placeConnectors(List<EdgeVisual> edgeVisuals) {
+    void placeConnectors(@NotNull List<EdgeVisual> edgeVisuals) {
         edgeVisuals.stream().flatMap(edge -> Stream.concat(Stream.of(edge.getSourceConnector()),
                         edge.getTargetConnectors().stream()))
                 .filter(connector -> connector.getParentVisual() == this).forEach(_connectors::add);
@@ -344,7 +347,7 @@ public class StateVisual extends GenericPrimitiveVisual {
         sides.forEach(this::placeConnectors);
     }
 
-    private void placeConnectors(Side side, List<OpenConnector> connectors) {
+    private void placeConnectors(@NotNull Side side, @NotNull List<OpenConnector> connectors) {
         boolean isVertical = side == Side.LEFT || side == Side.RIGHT;
         connectors.sort(Comparator.comparingDouble(c -> isVertical ? c.other().y : c.other().x));
         InsetsFloat insets = _configuration._innerModelBoxInsets;
@@ -386,7 +389,7 @@ public class StateVisual extends GenericPrimitiveVisual {
     }
 
     @Override
-    public Point2D.Float getDragSpace(Graphics2D g2) {
+    public @NotNull Point2D.Float getDragSpace(@NotNull Graphics2D g2) {
         if (_resizeStart == null) {
             return super.getDragSpace(g2);
         }
@@ -412,7 +415,7 @@ public class StateVisual extends GenericPrimitiveVisual {
     }
 
     @Override
-    public EditAction endDrag() {
+    public @Nullable EditAction endDrag() {
         if (_resizeStart == null) {
             return super.endDrag();
         }
@@ -421,7 +424,7 @@ public class StateVisual extends GenericPrimitiveVisual {
         return isChanged ? new ResizeStateAction(this) : null;
     }
 
-    Dimension2DFloat getSize() {
+    @NotNull Dimension2DFloat getSize() {
         return _size;
     }
 
@@ -434,7 +437,7 @@ public class StateVisual extends GenericPrimitiveVisual {
     }
 
     @Override
-    public Shape getConnectorShape() {
+    public @NotNull Shape getConnectorShape() {
         return _connectorFrame.getShape();
     }
 }

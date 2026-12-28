@@ -80,8 +80,8 @@ public class GlobalData {
     /**
      * Set if this FSM was created as result of some invoke.
      */
-    public String caller_invoke_id;
-    public Integer parent_session_id;
+    public @Nullable String caller_invoke_id;
+    public @Nullable Integer parent_session_id;
 
     /**
      * Unique Id of the owning session.
@@ -122,14 +122,14 @@ public class GlobalData {
     /**
      * Checks if the name belongs to a system variable.
      */
-    public boolean is_readonly(String name) {
+    public boolean is_readonly(@NotNull String name) {
         return readonly_names.contains(name);
     }
 
     /**
      * Sets a system variable. Expressions can't modify the variable or its elements.
      */
-    public void set_readonly(String name, Data value) {
+    public void set_readonly(@NotNull String name, @NotNull Data value) {
         // Events and constants can be shared with other sessions.
         final Data copy = value.getCopy();
         copy.set_readonly(true);
@@ -140,7 +140,7 @@ public class GlobalData {
     /**
      * Executes the custom action or, if there is none with this name, the internal function of the datamodel.
      */
-    public Data execute_action(String name, java.util.List<Data> arguments) throws Exception {
+    public Data execute_action(@NotNull String name, @NotNull java.util.List<Data> arguments) throws Exception {
         final boolean is_custom = actions.actions.containsKey(name);
         return (is_custom ? actions : internal_functions).execute(name, arguments, this);
     }
@@ -149,7 +149,7 @@ public class GlobalData {
      * Adds the event to the internal queue.<br>
      * The number of "error.execution" events is limited, see {@link FsmExecutor#ERROR_LIMIT_OPTION}.
      */
-    public synchronized void enqueue_internal(Event event) {
+    public synchronized void enqueue_internal(@NotNull Event event) {
         if (error_limit > 0 && event.etype == EventType.platform && Event.ERROR_EXECUTION.equals(event.name)) {
             ++error_count;
             if (error_count > error_limit) {

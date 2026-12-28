@@ -12,6 +12,7 @@ import com.bw.fsm.datamodel.null_datamodel.NullDatamodel;
 import com.bw.fsm.tracer.Tracer;
 import com.bw.fsm.websocket.WebSocketEndpoint;
 import com.bw.fsm.websocket.WebSocketOptions;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
@@ -62,7 +63,7 @@ public final class Main {
     private Main() {
     }
 
-    public static void main(String[] args) throws InterruptedException {
+    public static void main(String @NotNull [] args) throws InterruptedException {
         final Arguments arguments;
         final @Nullable TraceServerOptions options;
         final WebSocketOptions event_options;
@@ -124,7 +125,7 @@ public final class Main {
         System.exit(0);
     }
 
-    static int parse_port(String port) {
+    static int parse_port(@Nullable String port) {
         if (port == null)
             throw new IllegalArgumentException(String.format("Option '-%s' is missing", PORT_OPTION.name));
         try {

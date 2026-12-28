@@ -1,6 +1,8 @@
 package com.bw.fsm.editor.document;
 
 import com.bw.svg.SVGWriter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -13,7 +15,7 @@ import java.util.List;
  * @param position The position.
  * @param bounds   The bounds.
  */
-public record PosAndBounds(Point2D.Float position, Rectangle2D.Float bounds) {
+public record PosAndBounds(@NotNull Point2D.Float position, @NotNull Rectangle2D.Float bounds) {
 
     /**
      * Precision of the stored values.
@@ -23,7 +25,7 @@ public record PosAndBounds(Point2D.Float position, Rectangle2D.Float bounds) {
     /**
      * Gets the same size at another position.
      */
-    public PosAndBounds moveTo(Point2D.Float newPosition) {
+    public @NotNull PosAndBounds moveTo(@NotNull Point2D.Float newPosition) {
         return new PosAndBounds(newPosition, new Rectangle2D.Float(bounds.x + newPosition.x - position.x,
                 bounds.y + newPosition.y - position.y, bounds.width, bounds.height));
     }
@@ -31,14 +33,14 @@ public record PosAndBounds(Point2D.Float position, Rectangle2D.Float bounds) {
     /**
      * Scales a relative point from the size of these bounds to another size.
      */
-    public Point2D.Float scaleTo(Rectangle2D.Float newBounds, Point2D.Float point) {
+    public @NotNull Point2D.Float scaleTo(@NotNull Rectangle2D.Float newBounds, @NotNull Point2D.Float point) {
         return new Point2D.Float(point.x * newBounds.width / bounds.width, point.y * newBounds.height / bounds.height);
     }
 
     /**
      * Gets the XML representation, a sequence of six float values, separated by spaces.
      */
-    public String toXml() {
+    public @NotNull String toXml() {
         return SVGWriter.toPoint(position, PRECISION_FACTOR) + " " + SVGWriter.toBox(bounds, PRECISION_FACTOR);
     }
 
@@ -47,7 +49,7 @@ public record PosAndBounds(Point2D.Float position, Rectangle2D.Float bounds) {
      *
      * @return null if there is no correct value.
      */
-    static PosAndBounds parse(String value) {
+    static @Nullable PosAndBounds parse(@NotNull String value) {
         float[] values = parseFloats(value);
         if (values == null || values.length != 6 || values[4] <= 0 || values[5] <= 0) {
             return null;
@@ -61,7 +63,7 @@ public record PosAndBounds(Point2D.Float position, Rectangle2D.Float bounds) {
      *
      * @return Empty if there is no correct value.
      */
-    static List<Point2D.Float> parsePositions(String value) {
+    static @NotNull List<Point2D.Float> parsePositions(@NotNull String value) {
         float[] values = parseFloats(value);
         List<Point2D.Float> positions = new ArrayList<>();
         if (values != null && values.length % 2 == 0) {
@@ -72,11 +74,11 @@ public record PosAndBounds(Point2D.Float position, Rectangle2D.Float bounds) {
         return positions;
     }
 
-    static String toXml(List<Point2D.Float> positions) {
+    static @NotNull String toXml(@NotNull List<Point2D.Float> positions) {
         return SVGWriter.toPointList(positions, PRECISION_FACTOR);
     }
 
-    private static float[] parseFloats(String value) {
+    private static float @Nullable [] parseFloats(@Nullable String value) {
         if (value == null || value.isBlank()) {
             return null;
         }

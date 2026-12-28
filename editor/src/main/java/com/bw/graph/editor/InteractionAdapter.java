@@ -2,6 +2,9 @@ package com.bw.graph.editor;
 
 import com.bw.graph.visual.Visual;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 /**
  * Listener to monitor user interactions with graph components
  */
@@ -20,11 +23,11 @@ public class InteractionAdapter implements InteractionListener {
      * @param visual The selected visual.
      */
     @Override
-    public void selected(Visual visual) {
+    public void selected(@NotNull Visual visual) {
     }
 
     @Override
-    public void deselected(Visual visual) {
+    public void deselected(@NotNull Visual visual) {
     }
 
 
@@ -33,11 +36,11 @@ public class InteractionAdapter implements InteractionListener {
     }
 
     @Override
-    public void mouseDragging(Visual visual) {
+    public void mouseDragging(@Nullable Visual visual) {
     }
 
     @Override
-    public void mouseOver(Visual visual) {
+    public void mouseOver(@Nullable Visual visual) {
     }
 
 }

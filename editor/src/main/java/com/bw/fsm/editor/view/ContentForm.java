@@ -3,6 +3,8 @@ package com.bw.fsm.editor.view;
 import com.bw.fsm.editor.document.ScxmlDocument;
 import com.bw.fsm.editor.document.StateNode;
 
+import org.jetbrains.annotations.NotNull;
+
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -18,7 +20,7 @@ class ContentForm extends JPanel {
 
     private final JTextArea content;
 
-    ContentForm(StateNode state, String text) {
+    ContentForm(@NotNull StateNode state, @NotNull String text) {
         super(new BorderLayout(5, 5));
         content = createXmlField(20, 80, text);
         JLabel label = new JLabel("XML elements: " + String.join(", ", ScxmlDocument.getContentElements(state)));
@@ -28,7 +30,7 @@ class ContentForm extends JPanel {
         add(new JScrollPane(content), BorderLayout.CENTER);
     }
 
-    static JTextArea createXmlField(int rows, int columns, String text) {
+    static @NotNull JTextArea createXmlField(int rows, int columns, @NotNull String text) {
         JTextArea field = new JTextArea(text, rows, columns);
         field.setFont(new Font(Font.MONOSPACED, Font.PLAIN, field.getFont().getSize()));
         field.setTabSize(4);
@@ -36,11 +38,11 @@ class ContentForm extends JPanel {
         return field;
     }
 
-    String getContent() {
+    @NotNull String getContent() {
         return content.getText();
     }
 
-    void setContent(String text) {
+    void setContent(@NotNull String text) {
         content.setText(text);
     }
 }

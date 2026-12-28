@@ -7,6 +7,8 @@ import com.bw.svg.SVGAttribute;
 import com.bw.svg.SVGElement;
 import com.bw.svg.SVGWriter;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -29,8 +31,8 @@ public class Rectangle extends ShapePrimitiveBase {
      * @param flags   The initial flags. @see {@link VisualFlags}
      */
     public Rectangle(float x, float y, float width, float height, float arcSize,
-                     GraphConfiguration config,
-                     DrawStyle style,
+                     @NotNull GraphConfiguration config,
+                     @NotNull DrawStyle style,
                      int flags) {
         super(x, y, config, style, flags);
 
@@ -41,7 +43,7 @@ public class Rectangle extends ShapePrimitiveBase {
     }
 
     @Override
-    protected void toSVGIntern(SVGWriter sw, Graphics2D g2, Point2D.Float pos) {
+    protected void toSVGIntern(@NotNull SVGWriter sw, @NotNull Graphics2D g2, @NotNull Point2D.Float pos) {
         sw.startElement(SVGElement.rect);
         sw.writeAttribute(SVGAttribute.X, pos.x);
         sw.writeAttribute(SVGAttribute.Y, pos.y);

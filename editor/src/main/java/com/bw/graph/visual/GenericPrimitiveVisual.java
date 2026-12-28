@@ -9,6 +9,8 @@ import com.bw.graph.util.Geometry;
 import com.bw.graph.util.ImageUtil;
 import com.bw.svg.SVGElement;
 import com.bw.svg.SVGWriter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.AlphaComposite;
 import java.awt.Composite;
@@ -33,14 +35,15 @@ public class GenericPrimitiveVisual extends Visual {
      */
     protected List<DrawPrimitive<JComponent>> _primitives = new LinkedList<>();
 
-    private BufferedImage _buffer;
+    private @Nullable BufferedImage _buffer;
 
     /**
      * Create a new empty visual.
      *
      * @param id The identification. Can be null.
      */
-    public GenericPrimitiveVisual(Object id, GraphConfiguration configuration, DrawStyle style) {
+    public GenericPrimitiveVisual(@Nullable Object id, @NotNull GraphConfiguration configuration,
+                                  @NotNull DrawStyle style) {
         super(id, configuration, style);
     }
 
@@ -59,7 +62,7 @@ public class GenericPrimitiveVisual extends Visual {
      * @param g2 The Graphics context
      */
     @Override
-    protected void drawRelative(Graphics2D g2) {
+    protected void drawRelative(@NotNull Graphics2D g2) {
         if (_absoluteBounds.width < 0)
             updateBounds(g2);
 
@@ -129,7 +132,7 @@ public class GenericPrimitiveVisual extends Visual {
     }
 
     @Override
-    public DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
+    public @Nullable DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
         Point2D.Float pt = new Point2D.Float();
         getAbsolutePosition(pt);
         Dimension2DFloat dimension = new Dimension2DFloat(getAbsoluteBounds2D(null));
@@ -158,7 +161,7 @@ public class GenericPrimitiveVisual extends Visual {
      *
      * @param graphics The graphics context to use for calculations.
      */
-    protected void updateBounds(Graphics2D graphics) {
+    protected void updateBounds(@Nullable Graphics2D graphics) {
         Dimension2DFloat dim = getPreferredDimension();
         if (dim == null) {
             Rectangle2D.Float localBounds = Geometry.getUnion(
@@ -184,7 +187,7 @@ public class GenericPrimitiveVisual extends Visual {
      * @param primitive The new primitive to add.
      * @see #resetBounds()
      */
-    public void addDrawingPrimitive(DrawPrimitive<JComponent> primitive) {
+    public void addDrawingPrimitive(@NotNull DrawPrimitive<JComponent> primitive) {
         _primitives.remove(primitive);
         _primitives.add(primitive);
         resetBounds();
@@ -215,7 +218,7 @@ public class GenericPrimitiveVisual extends Visual {
      * @param g2 The graphics context - only for calculation. Must not be modified in any way.
      */
     @Override
-    public void toSVG(SVGWriter sw, Graphics2D g2) {
+    public void toSVG(@NotNull SVGWriter sw, @NotNull Graphics2D g2) {
         sw.startElement(SVGElement.g);
         final Point2D.Float pt = getAbsolutePosition();
         forAllPrimitives(g2, (primitive, g, offset) ->
@@ -239,7 +242,7 @@ public class GenericPrimitiveVisual extends Visual {
          * @param g2        The graphics context to use.
          * @param offset    Additional alignment offset
          */
-        void consume(DrawPrimitive<JComponent> primitive, Graphics2D g2, Point2D.Float offset);
+        void consume(@NotNull DrawPrimitive<JComponent> primitive, @NotNull Graphics2D g2, @NotNull Point2D.Float offset);
 
     }
 
@@ -250,7 +253,7 @@ public class GenericPrimitiveVisual extends Visual {
      * @param g2       The graphics context.
      * @param consumer The consumer to call.
      */
-    protected void forAllPrimitives(Graphics2D g2, PrimitiveConsumer consumer) {
+    protected void forAllPrimitives(@NotNull Graphics2D g2, @NotNull PrimitiveConsumer consumer) {
         if (_absoluteBounds.width < 0)
             updateBounds(g2);
 
@@ -265,7 +268,8 @@ public class GenericPrimitiveVisual extends Visual {
      * @param consumer  The consumer to call.
      * @param dimension The dimension to adapt position to.
      */
-    protected void forAllPrimitives(Graphics2D g2, PrimitiveConsumer consumer, Dimension2DFloat dimension) {
+    protected void forAllPrimitives(@NotNull Graphics2D g2, @NotNull PrimitiveConsumer consumer,
+                                    @Nullable Dimension2DFloat dimension) {
         if (dimension == null)
             dimension = new Dimension2DFloat(_absoluteBounds);
 
@@ -300,7 +304,7 @@ public class GenericPrimitiveVisual extends Visual {
     }
 
     @Override
-    public List<DrawPrimitive<JComponent>> getPrimitives() {
+    public @NotNull List<DrawPrimitive<JComponent>> getPrimitives() {
         return Collections.unmodifiableList(_primitives);
     }
 
@@ -321,7 +325,7 @@ public class GenericPrimitiveVisual extends Visual {
     /**
      * If this visual is selected, the visuals in the inner model are not.
      */
-    private static int getFlagsFor(DrawPrimitive<JComponent> primitive, int flags) {
+    private static int getFlagsFor(@NotNull DrawPrimitive<JComponent> primitive, int flags) {
         return primitive instanceof ModelPrimitive ? flags & ~(VisualFlags.SELECTED | VisualFlags.HOVER) : flags;
     }
 

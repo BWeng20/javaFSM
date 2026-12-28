@@ -71,14 +71,15 @@ public class ScxmlEventIOProcessor extends EventIOProcessor {
             Log.debug("Scxml Event Processor starting");
     }
 
-    public boolean send_to_session(GlobalData gd, int toSessionId, Event event) {
+    public boolean send_to_session(@NotNull GlobalData gd, int toSessionId, @NotNull Event event) {
         return send_to_session(gd, toSessionId, event, false);
     }
 
     /**
      * Sends an event to an address like "ws://127.0.0.1:5600/light".
      */
-    private boolean send_to_address(RemoteEndpoint endpoint, GlobalData global, String target, Event event) {
+    private boolean send_to_address(@NotNull RemoteEndpoint endpoint, @NotNull GlobalData global,
+                                    @NotNull String target, @NotNull Event event) {
         final RemoteAddress address;
         try {
             address = RemoteAddress.parse(target);
@@ -112,7 +113,7 @@ public class ScxmlEventIOProcessor extends EventIOProcessor {
         }
     }
 
-    private boolean send_to_session(GlobalData gd, int toSessionId, Event event, boolean all_runs) {
+    private boolean send_to_session(@NotNull GlobalData gd, int toSessionId, @NotNull Event event, boolean all_runs) {
         if (gd.executor == null) {
             Log.panic("Executor not available");
             return false;
@@ -140,14 +141,14 @@ public class ScxmlEventIOProcessor extends EventIOProcessor {
     }
 
     @Override
-    public String get_location(Integer id) {
+    public @NotNull String get_location(@NotNull Integer id) {
         return endpoint != null ? endpoint.get_location(id) : String.format("%s%s", this.location, id);
     }
 
     public static final List<String> TYPES = List.of(SCXML_EVENT_PROCESSOR, SCXML_EVENT_PROCESSOR_SHORT_TYPE);
 
     @Override
-    public List<String> get_types() {
+    public @NotNull List<String> get_types() {
         return TYPES;
     }
 

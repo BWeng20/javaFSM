@@ -1,5 +1,7 @@
 package com.bw.graph.util;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.awt.Graphics2D;
 import java.awt.GraphicsConfiguration;
 import java.awt.Transparency;
@@ -14,7 +16,7 @@ public interface ImageUtil {
      *
      * @return The context.
      */
-    static Graphics2D createMeasureGraphics() {
+    static @NotNull Graphics2D createMeasureGraphics() {
         return new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
     }
 
@@ -26,7 +28,7 @@ public interface ImageUtil {
      * @param height The height in pixel.
      * @return The new image.
      */
-    static BufferedImage createCompatibleImage(GraphicsConfiguration cfg, double width, double height) {
+    static @NotNull BufferedImage createCompatibleImage(@NotNull GraphicsConfiguration cfg, double width, double height) {
         return cfg.createCompatibleImage((int) Math.ceil(width), (int) Math.ceil(height), Transparency.TRANSLUCENT);
     }
 }

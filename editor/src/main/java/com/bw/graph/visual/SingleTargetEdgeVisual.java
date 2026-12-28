@@ -6,6 +6,8 @@ import com.bw.graph.primitive.DrawPrimitive;
 import com.bw.graph.primitive.Path;
 import com.bw.graph.primitive.PathControlPoint;
 import com.bw.svg.SVGWriter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
@@ -47,8 +49,8 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
      * @param source The start connector.
      * @param target The end connector.
      */
-    public SingleTargetEdgeVisual(Object id, ConnectorVisual source, ConnectorVisual target,
-                                  GraphConfiguration configuration, DrawStyle style) {
+    public SingleTargetEdgeVisual(@Nullable Object id, @NotNull ConnectorVisual source, @NotNull ConnectorVisual target,
+                                  @NotNull GraphConfiguration configuration, @NotNull DrawStyle style) {
         super(id, configuration, style);
 
         this._path = new Path(_configuration, _style, VisualFlags.ALWAYS);
@@ -67,7 +69,7 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
      *
      * @param point The new control point.
      */
-    public void addControlPoint(PathControlVisual point) {
+    public void addControlPoint(@NotNull PathControlVisual point) {
         point.setEdgeVisual(this);
         _controlVisual.add(point);
         addPathPoint(point);
@@ -78,12 +80,12 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
      *
      * @param point The new point.
      */
-    public void addPathPoint(PathControlPoint point) {
+    public void addPathPoint(@NotNull PathControlPoint point) {
         _path.insertPoint(_path.getPointCount() - 1, point);
     }
 
     @Override
-    protected void updateBounds(Graphics2D graphics) {
+    protected void updateBounds(@Nullable Graphics2D graphics) {
         _absoluteBounds.setRect(_path.getAbsoluteBounds());
     }
 
@@ -93,7 +95,7 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
      * @param g2 The graphics context
      */
     @Override
-    public void draw(Graphics2D g2) {
+    public void draw(@NotNull Graphics2D g2) {
         if (_targetConnector != null) {
             _path.draw(g2);
             _targetConnector.draw(g2);
@@ -106,7 +108,7 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
     }
 
     @Override
-    public DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
+    public @NotNull DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
         DrawPrimitive<JComponent> p = _path;
         if (_targetConnector != null)
             p = _targetConnector.getEditablePrimitiveAt(x, y);
@@ -121,7 +123,7 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
     }
 
     @Override
-    public void toSVG(SVGWriter sw, Graphics2D g2) {
+    public void toSVG(@NotNull SVGWriter sw, @NotNull Graphics2D g2) {
         _path.toSVG(sw, g2, new Point2D.Float(0, 0));
     }
 
@@ -154,7 +156,7 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
 
 
     @Override
-    public List<DrawPrimitive<JComponent>> getPrimitives() {
+    public @NotNull List<DrawPrimitive<JComponent>> getPrimitives() {
         return Collections.emptyList();
     }
 
@@ -163,17 +165,17 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
      *
      * @return The connector or null.
      */
-    public ConnectorVisual getSourceConnector() {
+    public @NotNull ConnectorVisual getSourceConnector() {
         return _sourceConnector;
     }
 
     @Override
-    public List<ConnectorVisual> getTargetConnectors() {
+    public @NotNull List<ConnectorVisual> getTargetConnectors() {
         return Collections.singletonList(_targetConnector);
     }
 
     @Override
-    public Visual getSourceVisual() {
+    public @Nullable Visual getSourceVisual() {
         return _sourceConnector == null ? null : _sourceConnector.getParentVisual();
     }
 
@@ -183,7 +185,7 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
      * @return The list of target visuals. Possibly empty, but never null.
      */
     @Override
-    public List<Visual> getTargetVisuals() {
+    public @NotNull List<Visual> getTargetVisuals() {
         return _targetConnector == null ? Collections.emptyList() : Collections.singletonList(_targetConnector.getParentVisual());
     }
 
@@ -194,7 +196,7 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
      * @return true if the visual is the target- or source-visual.
      */
     @Override
-    public boolean isConnectedTo(Visual v) {
+    public boolean isConnectedTo(@Nullable Visual v) {
         if (v != null) {
             return (_sourceConnector != null && _sourceConnector.getParentVisual() == v) ||
                     (_targetConnector != null && _targetConnector.getParentVisual() == v);
@@ -208,7 +210,7 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
      * @param v The visual to check for.
      * @return The connector or null.
      */
-    public ConnectorVisual getConnector(Visual v) {
+    public @Nullable ConnectorVisual getConnector(@Nullable Visual v) {
         if (v != null) {
             if (_sourceConnector != null && _sourceConnector.getParentVisual() == v) return _sourceConnector;
             if (_targetConnector != null && _targetConnector.getParentVisual() == v) return _targetConnector;
@@ -221,7 +223,7 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
      *
      * @return The list of control points, possibly empty, but never null.
      */
-    public List<PathControlVisual> getControlPoints() {
+    public @NotNull List<PathControlVisual> getControlPoints() {
         return _controlVisual;
     }
 
@@ -231,7 +233,7 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
      * @return The collection of associated visuals.
      */
     @Override
-    public List<Visual> getVisuals() {
+    public @NotNull List<Visual> getVisuals() {
         List<Visual> v = new ArrayList<>(2 + _controlVisual.size());
         if (_targetConnector != null)
             v.add(_targetConnector);

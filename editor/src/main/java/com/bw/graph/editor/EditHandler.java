@@ -2,6 +2,8 @@ package com.bw.graph.editor;
 
 import com.bw.graph.editor.action.EditAction;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
  * Executes the actions of the user in the edited data.
  */
@@ -13,5 +15,5 @@ public interface EditHandler {
      * @param action The action.
      * @throws EditException If the action is not possible.
      */
-    void execute(EditAction action) throws EditException;
+    void execute(@NotNull EditAction action) throws EditException;
 }

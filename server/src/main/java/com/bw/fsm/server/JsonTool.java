@@ -9,6 +9,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
  * Reads and writes messages.
  */
@@ -23,7 +25,7 @@ final class JsonTool {
     /**
      * Never throws an exception, as traces must not have an effect on the session.
      */
-    static JsonNode from_data(Data data) {
+    static @NotNull JsonNode from_data(@NotNull Data data) {
         try {
             return Json.from_data(data);
         } catch (RuntimeException | StackOverflowError e) {
@@ -32,7 +34,7 @@ final class JsonTool {
         }
     }
 
-    static JsonNode parse(String text) throws RequestException {
+    static @NotNull JsonNode parse(@NotNull String text) throws RequestException {
         try {
             return MAPPER.readTree(text);
         } catch (JsonProcessingException e) {
@@ -40,7 +42,7 @@ final class JsonTool {
         }
     }
 
-    static String to_text(JsonNode node) {
+    static @NotNull String to_text(@NotNull JsonNode node) {
         try {
             return MAPPER.writeValueAsString(node);
         } catch (JsonProcessingException e) {

@@ -1,5 +1,7 @@
 package com.bw.graph;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
@@ -64,32 +66,32 @@ public final class SimpleDrawStyle implements DrawStyle {
     }
 
     @Override
-    public Paint getLinePaint() {
+    public @NotNull Paint getLinePaint() {
         return _linePaint;
     }
 
     @Override
-    public Paint getFillPaint() {
+    public @NotNull Paint getFillPaint() {
         return _fillPaint;
     }
 
     @Override
-    public Paint getBackground() {
+    public @NotNull Paint getBackground() {
         return _background;
     }
 
     @Override
-    public Paint getTextPaint() {
+    public @NotNull Paint getTextPaint() {
         return _textPaint;
     }
 
     @Override
-    public Stroke getLineStroke() {
+    public @NotNull Stroke getLineStroke() {
         return _lineStroke;
     }
 
     @Override
-    public Font getFont() {
+    public @NotNull Font getFont() {
         return _font;
     }
 
@@ -97,7 +99,7 @@ public final class SimpleDrawStyle implements DrawStyle {
      * Font Metrics
      */
     @Override
-    public FontMetrics getFontMetrics() {
+    public @NotNull FontMetrics getFontMetrics() {
         return _fontMetrics;
     }
 }

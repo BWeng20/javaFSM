@@ -2,6 +2,8 @@ package com.bw.fsm.ui;
 
 import com.bw.fsm.ui.client.PackageFiles;
 import com.bw.fsm.ui.sessions.FsmRun;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -31,10 +33,10 @@ class UploadDialog extends JDialog {
         /**
          * @param run The run to restart, only set for this action.
          */
-        void uploaded(String packageName, Action action, FsmRun run);
+        void uploaded(@NotNull String packageName, @NotNull Action action, @Nullable FsmRun run);
     }
 
-    private record Choice(Action action, FsmRun run) {
+    private record Choice(@NotNull Action action, @Nullable FsmRun run) {
         @Override
         public String toString() {
             return switch (action) {
@@ -55,7 +57,8 @@ class UploadDialog extends JDialog {
     private final JButton upload = new JButton("Upload");
     private transient UploadedListener uploadedListener;
 
-    UploadDialog(Window owner, PackageFiles files, String packageName, ServerPanel.Listener server) {
+    UploadDialog(@NotNull Window owner, @NotNull PackageFiles files, @NotNull String packageName,
+                 @NotNull ServerPanel.Listener server) {
         super(owner, "Upload", ModalityType.APPLICATION_MODAL);
         this.files = files;
         this.server = server;
@@ -120,11 +123,11 @@ class UploadDialog extends JDialog {
         setLocationRelativeTo(owner);
     }
 
-    void setUploadedListener(UploadedListener uploadedListener) {
+    void setUploadedListener(@NotNull UploadedListener uploadedListener) {
         this.uploadedListener = uploadedListener;
     }
 
-    private String getPackageName() {
+    private @NotNull String getPackageName() {
         return name.getText().trim();
     }
 
@@ -147,7 +150,7 @@ class UploadDialog extends JDialog {
         showMessages("", files.getNotes());
     }
 
-    private void showMessages(String title, List<String> lines) {
+    private void showMessages(@NotNull String title, @NotNull List<String> lines) {
         messages.setText(title + lines.stream().map(line -> line + "\n").collect(Collectors.joining()));
         messages.setCaretPosition(0);
     }

@@ -31,7 +31,7 @@ public interface ProtocolWriter {
     /**
      * Writes a Data Value
      */
-    void write_data(Data value) throws IOException;
+    void write_data(@Nullable Data value) throws IOException;
 
     /**
      * Writes a str
@@ -43,6 +43,6 @@ public interface ProtocolWriter {
      */
     void write_long(long value) throws IOException;
 
-    OutputStream get_writer();
+    @NotNull OutputStream get_writer();
 
 }

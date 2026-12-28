@@ -26,7 +26,7 @@ public abstract class Data {
      *
      * @return default returns 0.
      */
-    public Number as_number() {
+    public @NotNull Number as_number() {
         return NUL;
     }
 
@@ -48,7 +48,7 @@ public abstract class Data {
     private static final java.lang.Integer NUL = 0;
     private static final java.lang.Integer ONE = 1;
 
-    protected Data(DataType type) {
+    protected Data(@NotNull DataType type) {
         this.type = type;
     }
 
@@ -69,7 +69,7 @@ public abstract class Data {
      *
      * @return the integer or null if the data is something else.
      */
-    public static @Nullable Long numeric_to_integer(Data data) {
+    public static @Nullable Long numeric_to_integer(@NotNull Data data) {
         if (data instanceof Data.Integer integer)
             return integer.value;
         if (data instanceof Data.Double number
@@ -82,7 +82,7 @@ public abstract class Data {
     /**
      * Converts the data to a text for users and keys, in contrast to "toString" without any brackets.
      */
-    public java.lang.String to_text() {
+    public @NotNull java.lang.String to_text() {
         return toString();
     }
 
@@ -128,7 +128,7 @@ public abstract class Data {
         return new Data.String(value.toString());
     }
 
-    private static @NotNull Number parseNumber(java.lang.String s) {
+    private static @NotNull Number parseNumber(@NotNull java.lang.String s) {
         try {
             return java.lang.Double.valueOf(s);
         } catch (NumberFormatException e) {
@@ -152,7 +152,7 @@ public abstract class Data {
         }
 
         @Override
-        public Number as_number() {
+        public @NotNull Number as_number() {
             return value;
         }
 
@@ -199,7 +199,7 @@ public abstract class Data {
         }
 
         @Override
-        public Number as_number() {
+        public @NotNull Number as_number() {
             return value;
         }
 
@@ -221,7 +221,7 @@ public abstract class Data {
         /**
          * Whole numbers have no fraction and exponents are never used.
          */
-        public static java.lang.String toString(double value) {
+        public static @NotNull java.lang.String toString(double value) {
             if (java.lang.Double.isNaN(value))
                 return "NaN";
             if (java.lang.Double.isInfinite(value))
@@ -300,12 +300,12 @@ public abstract class Data {
             this.value = value;
         }
 
-        public static Boolean fromBoolean(boolean v) {
+        public static @NotNull Boolean fromBoolean(boolean v) {
             return v ? TRUE : FALSE;
         }
 
         @Override
-        public Number as_number() {
+        public @NotNull Number as_number() {
             return value ? ONE : NUL;
         }
 
@@ -345,7 +345,7 @@ public abstract class Data {
 
         public List<Data> values;
 
-        public Array(List<Data> values) {
+        public Array(@NotNull List<Data> values) {
             super(DataType.Array);
             this.values = values;
         }
@@ -355,7 +355,7 @@ public abstract class Data {
             return values.isEmpty();
         }
 
-        public Number as_number() {
+        public @NotNull Number as_number() {
             return values.size();
         }
 
@@ -365,7 +365,7 @@ public abstract class Data {
         }
 
         @Override
-        public java.lang.String to_text() {
+        public @NotNull java.lang.String to_text() {
             return values.stream().map(Data::to_text).collect(Collectors.joining(","));
         }
 
@@ -402,7 +402,7 @@ public abstract class Data {
 
         public java.util.Map<java.lang.String, Data> values;
 
-        public Map(java.util.Map<java.lang.String, Data> values) {
+        public Map(@NotNull java.util.Map<java.lang.String, Data> values) {
             super(DataType.Map);
             this.values = values;
         }
@@ -413,7 +413,7 @@ public abstract class Data {
         }
 
         @Override
-        public Number as_number() {
+        public @NotNull Number as_number() {
             return values.size();
         }
 
@@ -424,7 +424,7 @@ public abstract class Data {
         }
 
         @Override
-        public java.lang.String to_text() {
+        public @NotNull java.lang.String to_text() {
             return values.entrySet().stream().map(entry -> entry.getKey() + ":" + entry.getValue().to_text())
                     .collect(Collectors.joining(","));
         }
@@ -496,7 +496,7 @@ public abstract class Data {
     public static class Error extends Data {
         java.lang.String message;
 
-        public Error(java.lang.String message) {
+        public Error(@Nullable java.lang.String message) {
             super(DataType.Error);
             this.message = message;
         }
@@ -535,7 +535,7 @@ public abstract class Data {
         public Fsm fsm;
         public java.lang.String xml;
 
-        public FsmDefinition(java.lang.String xml, Fsm fsm) {
+        public FsmDefinition(@NotNull java.lang.String xml, @NotNull Fsm fsm) {
             super(DataType.Fsm);
             this.fsm = fsm;
             this.xml = xml;
@@ -577,13 +577,13 @@ public abstract class Data {
 
         public SourceCode source;
 
-        public Source(SourceCode source) {
+        public Source(@NotNull SourceCode source) {
             super(DataType.Source);
             this.source = source;
         }
 
         @Override
-        public Number as_number() {
+        public @NotNull Number as_number() {
             return source == null ? NUL : parseNumber(source.source);
         }
 
@@ -591,12 +591,12 @@ public abstract class Data {
          * Create a Data.Source from a String with invalid id.
          * Should be used for calculated script source, that is not part of FSM definition.
          */
-        public Source(java.lang.String source) {
+        public Source(@NotNull java.lang.String source) {
             super(DataType.Source);
             this.source = new SourceCode(source, 0);
         }
 
-        public Source(String source) {
+        public Source(@NotNull String source) {
             super(DataType.Source);
             this.source = new SourceCode(source.value, 0);
         }
@@ -655,7 +655,7 @@ public abstract class Data {
         }
 
         @Override
-        public java.lang.String to_text() {
+        public @NotNull java.lang.String to_text() {
             return "none";
         }
 

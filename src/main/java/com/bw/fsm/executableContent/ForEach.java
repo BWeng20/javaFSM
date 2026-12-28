@@ -6,19 +6,22 @@ import com.bw.fsm.ExecutableContentBlock;
 import com.bw.fsm.Fsm;
 import com.bw.fsm.datamodel.Datamodel;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.Map;
 
 public class ForEach implements ExecutableContent {
 
     public Data array;
     public String item;
-    public String index;
-    public ExecutableContentBlock content;
+    public @Nullable String index;
+    public @Nullable ExecutableContentBlock content;
 
     public static final String INDEX_TEMP = "__$index";
 
     @Override
-    public boolean execute(Datamodel datamodel, Fsm fsm) {
+    public boolean execute(@NotNull Datamodel datamodel, @NotNull Fsm fsm) {
         String idx = (this.index == null || this.index.isEmpty()) ? INDEX_TEMP : index;
         return datamodel.execute_for_each(array, item, idx, () -> {
             if (content != null) {
@@ -38,7 +41,7 @@ public class ForEach implements ExecutableContent {
     }
 
     @Override
-    public Map<String, Object> get_trace() {
+    public @NotNull Map<String, Object> get_trace() {
         return ExecutableContent.toMap("array", this.array,
                 "item", this.item,
                 "index", this.index,

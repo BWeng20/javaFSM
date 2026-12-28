@@ -33,7 +33,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
     /**
      * Reads the FSM from a file.
      */
-    public static Fsm read_from_file(@NotNull Path file) throws IOException {
+    public static @NotNull Fsm read_from_file(@NotNull Path file) throws IOException {
         try (InputStream input = new BufferedInputStream(Files.newInputStream(file))) {
             final Fsm fsm = new FsmReader(new DefaultProtocolReader(input)).read();
             fsm.source_file = SourceFile.local(file);
@@ -46,7 +46,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
      *
      * @throws IOException If the content is not a complete FSM.
      */
-    public Fsm read() throws IOException {
+    public @NotNull Fsm read() throws IOException {
         try {
             return read_fsm();
         } catch (InternalError e) {
@@ -55,7 +55,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
         }
     }
 
-    private Fsm read_fsm() throws IOException {
+    private @NotNull Fsm read_fsm() throws IOException {
         final long start = System.currentTimeMillis();
         var fsm = new Fsm();
 
@@ -142,11 +142,11 @@ public class FsmReader implements DefaultProtocolDefinitions {
         return s;
     }
 
-    public Transition read_or_create_transition_by_id() throws IOException {
+    public @NotNull Transition read_or_create_transition_by_id() throws IOException {
         return get_or_create_transition(read_int());
     }
 
-    protected Transition get_or_create_transition(int id) {
+    protected @NotNull Transition get_or_create_transition(int id) {
         return transitions.computeIfAbsent(id, k -> {
             Transition t = new Transition();
             t.id = id;
@@ -155,7 +155,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
         });
     }
 
-    public ExecutableContentBlock read_executable_content_id() throws IOException {
+    public @Nullable ExecutableContentBlock read_executable_content_id() throws IOException {
         int id = read_int();
         if (id == 0)
             return null;
@@ -169,7 +169,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
         return (int) l;
     }
 
-    public void read_data_map(Map<String, Data> map) throws IOException {
+    public void read_data_map(@NotNull Map<String, Data> map) throws IOException {
         map.clear();
         int len = read_int();
         for (int i = 0; i < len; ++i) {
@@ -178,19 +178,19 @@ public class FsmReader implements DefaultProtocolDefinitions {
         }
     }
 
-    public CommonContent read_common_content() throws IOException {
+    public @NotNull CommonContent read_common_content() throws IOException {
         Data content = reader.read_data();
         String content_expr = reader.read_option_string();
         return new CommonContent(content, content_expr);
     }
 
-    public void read_parameter(Parameter value) throws IOException {
+    public void read_parameter(@NotNull Parameter value) throws IOException {
         value.name = reader.read_string();
         value.expr = reader.read_string();
         value.location = reader.read_string();
     }
 
-    public void read_done_data(DoneData value) throws IOException {
+    public void read_done_data(@NotNull DoneData value) throws IOException {
         if (reader.read_boolean()) {
             value.content = read_common_content();
         } else {
@@ -214,7 +214,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
         }
     }
 
-    public List<String> read_string_list() throws IOException {
+    public @NotNull List<String> read_string_list() throws IOException {
         int len = read_int();
         List<String> pv = new ArrayList<>(len);
         for (int i = 0; i < len; ++i) {
@@ -223,7 +223,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
         return pv;
     }
 
-    public void read_invoke(Invoke invoke) throws IOException {
+    public void read_invoke(@NotNull Invoke invoke) throws IOException {
         invoke.invoke_id = reader.read_string();
         if (invoke.invoke_id.isEmpty()) {
             invoke.parent_state_name = reader.read_string();
@@ -247,7 +247,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
         invoke.name_list.addAll(read_string_list());
     }
 
-    public Transition read_transition() throws IOException {
+    public @NotNull Transition read_transition() throws IOException {
         if (StaticOptions.debug_serializer)
             Log.debug(">>Transition");
 
@@ -364,7 +364,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
         return state;
     }
 
-    public ExecutableContent read_executable_content() throws IOException {
+    public @NotNull ExecutableContent read_executable_content() throws IOException {
 
         if (StaticOptions.debug_serializer)
             Log.debug(">>ExecutableContent");
@@ -388,7 +388,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
         return ec;
     }
 
-    public ExecutableContent read_executable_content_if() throws IOException {
+    public @NotNull ExecutableContent read_executable_content_if() throws IOException {
         var condition = reader.read_data();
         var ec = new If(condition);
 
@@ -397,19 +397,19 @@ public class FsmReader implements DefaultProtocolDefinitions {
         return ec;
     }
 
-    public ExecutableContent read_executable_content_expression() throws IOException {
+    public @NotNull ExecutableContent read_executable_content_expression() throws IOException {
         Expression ec = new Expression();
         ec.content = reader.read_data();
         return ec;
     }
 
-    public ExecutableContent read_executable_content_log() throws IOException {
+    public @NotNull ExecutableContent read_executable_content_log() throws IOException {
         String label = reader.read_option_string();
         Data expression = reader.read_data();
         return new com.bw.fsm.executableContent.Log(label, expression);
     }
 
-    public ExecutableContent read_executable_content_for_each() throws IOException {
+    public @NotNull ExecutableContent read_executable_content_for_each() throws IOException {
         ForEach ec = new ForEach();
         ec.content = read_executable_content_id();
         ec.index = reader.read_string();
@@ -418,7 +418,7 @@ public class FsmReader implements DefaultProtocolDefinitions {
         return ec;
     }
 
-    public ExecutableContent read_executable_content_send() throws IOException {
+    public @NotNull ExecutableContent read_executable_content_send() throws IOException {
         var ec = new SendParameters();
 
         ec.name = reader.read_string();
@@ -446,20 +446,20 @@ public class FsmReader implements DefaultProtocolDefinitions {
         return ec;
     }
 
-    public ExecutableContent read_executable_content_raise() throws IOException {
+    public @NotNull ExecutableContent read_executable_content_raise() throws IOException {
         Raise ec = new Raise();
         ec.event = reader.read_string();
         return ec;
     }
 
-    public ExecutableContent read_executable_content_cancel() throws IOException {
+    public @NotNull ExecutableContent read_executable_content_cancel() throws IOException {
         Cancel ec = new Cancel();
         ec.send_id = reader.read_string();
         ec.send_id_expr = reader.read_data();
         return ec;
     }
 
-    public ExecutableContent read_executable_content_assign() throws IOException {
+    public @NotNull ExecutableContent read_executable_content_assign() throws IOException {
         Assign ec = new Assign();
         ec.expr = reader.read_data();
         ec.location = reader.read_data();

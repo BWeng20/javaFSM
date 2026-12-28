@@ -9,6 +9,8 @@ import com.bw.graph.util.InsetsFloat;
 import com.bw.graph.visual.Visual;
 import com.bw.graph.visual.VisualFlags;
 import com.bw.svg.SVGWriter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
@@ -37,17 +39,17 @@ public abstract class DrawPrimitive<C> {
      * Assigned Visual. Will be set temporary during event handling.
      * Not reliable during draw-calls.
      */
-    private Visual _visual;
+    private @Nullable Visual _visual;
 
     /**
      * The payload object.
      */
-    private Object _userData;
+    private @Nullable Object _userData;
 
     /**
      * The editor.
      */
-    private Editor<C> _editor;
+    private @Nullable Editor<C> _editor;
 
 
     /**
@@ -75,7 +77,7 @@ public abstract class DrawPrimitive<C> {
     /**
      * The alignment of this primitive.
      */
-    protected Alignment _alignment;
+    protected @Nullable Alignment _alignment;
 
     /**
      * Creates a new Primitive.
@@ -86,7 +88,7 @@ public abstract class DrawPrimitive<C> {
      * @param style  The local style.
      * @param flags  The initial flags. @see {@link VisualFlags}
      */
-    protected DrawPrimitive(float x, float y, GraphConfiguration config, DrawStyle style, int flags) {
+    protected DrawPrimitive(float x, float y, @NotNull GraphConfiguration config, @NotNull DrawStyle style, int flags) {
         Objects.requireNonNull(style);
         this._style = style;
         this._relativePosition = new Point2D.Float(x, y);
@@ -121,7 +123,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @param v The visual or null.
      */
-    public void setVisual(Visual v) {
+    public void setVisual(@Nullable Visual v) {
         _visual = v;
     }
 
@@ -131,7 +133,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @return The visual or null.
      */
-    public Visual getVisual() {
+    public @Nullable Visual getVisual() {
         return _visual;
     }
 
@@ -140,7 +142,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @param editor The Editor or null.
      */
-    public void setEditor(Editor<C> editor) {
+    public void setEditor(@Nullable Editor<C> editor) {
         this._editor = editor;
     }
 
@@ -149,7 +151,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @return The editor or null.
      */
-    public Editor<C> getEditor() {
+    public @Nullable Editor<C> getEditor() {
         return _editor;
     }
 
@@ -158,7 +160,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @param userData The data object or null.
      */
-    public void setUserData(Object userData) {
+    public void setUserData(@Nullable Object userData) {
         this._userData = userData;
     }
 
@@ -167,7 +169,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @return The data object or null.
      */
-    public Object getUserData() {
+    public @Nullable Object getUserData() {
         return _userData;
     }
 
@@ -178,7 +180,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @param g2 The graphics context
      */
-    public void draw(Graphics2D g2) {
+    public void draw(@NotNull Graphics2D g2) {
         final int cf = _drawFlags & _flags;
         if (_drawFlagsAny ? cf != 0 : cf == _drawFlags) {
             _tempPosition.x = _relativePosition.x + _insets._left;
@@ -201,7 +203,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @param g2 The graphics context, with original at final position.
      */
-    protected abstract void drawRelative(Graphics2D g2);
+    protected abstract void drawRelative(@NotNull Graphics2D g2);
 
 
     /**
@@ -218,7 +220,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @return The style or null.
      */
-    public DrawStyle getStyle() {
+    public @NotNull DrawStyle getStyle() {
         return _style;
     }
 
@@ -227,7 +229,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @return The relative position.
      */
-    public Point2D.Float getRelativePosition() {
+    public @NotNull Point2D.Float getRelativePosition() {
         return _relativePosition;
     }
 
@@ -238,7 +240,7 @@ public abstract class DrawPrimitive<C> {
      * @param graphics     The graphics context to use for calculations.
      * @return The bounds as rectangle.
      */
-    public Rectangle2D.Float getBounds2D(Point2D.Float basePosition, Graphics2D graphics) {
+    public @NotNull Rectangle2D.Float getBounds2D(@NotNull Point2D.Float basePosition, @Nullable Graphics2D graphics) {
         return getBounds2D(basePosition.x, basePosition.y, graphics);
     }
 
@@ -250,7 +252,8 @@ public abstract class DrawPrimitive<C> {
      * @param graphics      The graphics context to use for calculations.
      * @return The bounds as rectangle.
      */
-    public Rectangle2D.Float getBounds2D(float basePositionX, float basePositionY, Graphics2D graphics) {
+    public @NotNull Rectangle2D.Float getBounds2D(float basePositionX, float basePositionY,
+                                                  @Nullable Graphics2D graphics) {
         final Dimension2DFloat dim = getDimension(graphics);
         return new Rectangle2D.Float(
                 basePositionX + _relativePosition.x,
@@ -262,7 +265,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @return The alignment-mode. Never null.
      */
-    public Alignment getAlignment() {
+    public @NotNull Alignment getAlignment() {
         return (_alignment == null) ? DEFAULT_ALIGNMENT : _alignment;
     }
 
@@ -271,7 +274,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @param alignment The alignment-mode. Can be null.
      */
-    public void setAlignment(Alignment alignment) {
+    public void setAlignment(@Nullable Alignment alignment) {
         this._alignment = alignment;
     }
 
@@ -281,7 +284,7 @@ public abstract class DrawPrimitive<C> {
      * @param graphics The graphics context to use for calculations.
      * @return The bounds as rectangle.
      */
-    public Dimension2DFloat getDimension(Graphics2D graphics) {
+    public @NotNull Dimension2DFloat getDimension(@Nullable Graphics2D graphics) {
         Dimension2DFloat dim = getInnerDimension(graphics);
         dim._width += _insets._left + _insets._right;
         dim._height += _insets._top + _insets._bottom;
@@ -296,7 +299,7 @@ public abstract class DrawPrimitive<C> {
      * @param graphics The graphics context to use for calculations.
      * @return The dimension.
      */
-    protected abstract Dimension2DFloat getInnerDimension(Graphics2D graphics);
+    protected abstract @NotNull Dimension2DFloat getInnerDimension(@Nullable Graphics2D graphics);
 
     /**
      * Adds the primitive as SVG element to the string builder.
@@ -305,8 +308,8 @@ public abstract class DrawPrimitive<C> {
      * @param g2       The Graphic context - only for calculations.
      * @param position Target position.
      */
-    public void toSVG(SVGWriter sw, Graphics2D g2,
-                      Point2D.Float position) {
+    public void toSVG(@NotNull SVGWriter sw, @NotNull Graphics2D g2,
+                      @Nullable Point2D.Float position) {
         _tempPosition.x = _relativePosition.x + _insets._left;
         _tempPosition.y = _relativePosition.y + _insets._top;
 
@@ -326,7 +329,7 @@ public abstract class DrawPrimitive<C> {
      * @param g2  The Graphic context - only for calculations.
      * @param pos The calculated position (including the relative position).
      */
-    protected abstract void toSVGIntern(SVGWriter sw, Graphics2D g2, Point2D.Float pos);
+    protected abstract void toSVGIntern(@NotNull SVGWriter sw, @NotNull Graphics2D g2, @NotNull Point2D.Float pos);
 
     /**
      * Sets new insets.
@@ -352,7 +355,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @param insets The new insets or null to reset to 0,0,0,0.
      */
-    public void setInsets(InsetsFloat insets) {
+    public void setInsets(@Nullable InsetsFloat insets) {
         if (insets != null) {
             if (this._insets == DEFAULT_INSERTS)
                 this._insets = new InsetsFloat(insets._top, insets._left, insets._bottom, insets._right);
@@ -372,7 +375,7 @@ public abstract class DrawPrimitive<C> {
      *
      * @return The insets, never null.
      */
-    public InsetsFloat getInsets() {
+    public @NotNull InsetsFloat getInsets() {
         return _insets;
     }
 

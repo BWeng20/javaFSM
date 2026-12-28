@@ -96,18 +96,18 @@ public abstract class Datamodel {
      * accessing data of parents (Fsm in this case) from inside a child (the actual Datamodel), most global data is
      * store in the "GlobalData" struct that is owned by the data model.
      */
-    public abstract GlobalData global();
+    public abstract @NotNull GlobalData global();
 
     /**
      * Get the name of the data model as defined by the &lt;scxml> attribute "datamodel".
      */
-    public abstract String get_name();
+    public abstract @NotNull String get_name();
 
     /**
      * Adds the "In" and other function.<br>
      * If needed, adds also "log" function.
      */
-    public abstract void add_functions(Fsm fsm);
+    public abstract void add_functions(@NotNull Fsm fsm);
 
     /**
      * sets '_ioprocessors'.
@@ -119,7 +119,7 @@ public abstract class Datamodel {
      * Initialize the data model for one data-store.<br>
      * This method is called for the global data and for the data of each state.
      */
-    public void initializeDataModel(Fsm fsm, State state, boolean set_data) {
+    public void initializeDataModel(@NotNull Fsm fsm, @NotNull State state, boolean set_data) {
         // Set all (simple) global variables.
         this.set_from_state_data(state.data, set_data);
         if (state == fsm.pseudo_root) {
@@ -134,28 +134,28 @@ public abstract class Datamodel {
      * @param data     The data to set.
      * @param set_data if true set the data, otherwise just initialize the variables.
      */
-    public void set_from_state_data(Map<String, Data> data, boolean set_data) {
+    public void set_from_state_data(@NotNull Map<String, Data> data, boolean set_data) {
     }
 
     /**
      * Initialize a global read-only variable.<br>
      * Default implementation does nothing.
      */
-    public void initialize_read_only(String name, Data value) {
+    public void initialize_read_only(@NotNull String name, @NotNull Data value) {
     }
 
     /**
      * Sets a global variable.<br>
      * Default implementation does nothing.
      */
-    public void set(String name, Data data, boolean allow_undefined) {
+    public void set(@NotNull String name, @NotNull Data data, boolean allow_undefined) {
     }
 
     /**
      * Sets system variable "_event"<br>
      * Default implementation does nothing.
      */
-    public void set_event(Event event) {
+    public void set_event(@NotNull Event event) {
     }
 
     /**
@@ -163,7 +163,7 @@ public abstract class Datamodel {
      *
      * @throws ExpressionException If the location is illegal. The caller has to raise the matching error event.
      */
-    public void set_by_location(String location, Data data) throws ExpressionException {
+    public void set_by_location(@NotNull String location, @NotNull Data data) throws ExpressionException {
         this.set(location, data, true);
     }
 
@@ -172,7 +172,7 @@ public abstract class Datamodel {
      *
      * @return true if the assignment was correct.
      */
-    public boolean assign(Data left_expr, Data right_expr) {
+    public boolean assign(@NotNull Data left_expr, @NotNull Data right_expr) {
         return true;
     }
 
@@ -182,7 +182,7 @@ public abstract class Datamodel {
      * "error.execute" shall be put inside the internal event queue.<br>
      * See {@link Datamodel#internal_error_execution}.
      */
-    public @NotNull Data get_by_location(String location) {
+    public @NotNull Data get_by_location(@NotNull String location) {
         throw new UnsupportedOperationException();
     }
 
@@ -191,7 +191,7 @@ public abstract class Datamodel {
      * If "value_expression" is empty, "value" is returned (if empty or not, Data.None if null).<br>
      * If the expression results in error, Data.Error is returned. The caller has to raise the matching error event.
      */
-    public Data get_expression_alternative_value(Data value, Data value_expression) {
+    public @NotNull Data get_expression_alternative_value(@Nullable Data value, @Nullable Data value_expression) {
         if (value_expression == null || value_expression.is_empty()) {
             return value == null ? Data.None.NONE : value;
         } else {
@@ -202,7 +202,7 @@ public abstract class Datamodel {
     /**
      * Get an _ioprocessor by name.
      */
-    public EventIOProcessor get_io_processor(String name) {
+    public @Nullable EventIOProcessor get_io_processor(@NotNull String name) {
         return this.global().io_processors.get(name);
     }
 
@@ -210,7 +210,7 @@ public abstract class Datamodel {
      * Send an event via io-processor.
      * Mainly here because of optimization reasons (spared copies).
      */
-    public boolean send(String ioc_processor, Data target, Event event) {
+    public boolean send(@NotNull String ioc_processor, @NotNull Data target, @NotNull Event event) {
         EventIOProcessor ioc = this.get_io_processor(ioc_processor);
         if (ioc != null) {
             return ioc.send(this.global(), target.toString(), event);
@@ -232,7 +232,7 @@ public abstract class Datamodel {
     /**
      * "log" function, use for &lt;log> content.
      */
-    public void log(String msg) {
+    public void log(@NotNull String msg) {
         Log.info("Log: %s", msg);
     }
 
@@ -241,7 +241,7 @@ public abstract class Datamodel {
      *
      * @return The result or Data.Error. The caller has to raise the matching error event.
      */
-    public @NotNull Data execute(Data script) {
+    public @NotNull Data execute(@NotNull Data script) {
         throw new UnsupportedOperationException();
     }
 
@@ -250,7 +250,7 @@ public abstract class Datamodel {
      *
      * @return The result or Data.Error. The caller has to raise the matching error event.
      */
-    public @NotNull Data execute_expression(Data expression) {
+    public @NotNull Data execute_expression(@NotNull Data expression) {
         return this.execute(expression);
     }
 
@@ -259,7 +259,7 @@ public abstract class Datamodel {
      *
      * @return The result or Data.Error. The caller has to raise the matching error event.
      */
-    public @NotNull Data execute_log_expression(Data expression) {
+    public @NotNull Data execute_log_expression(@NotNull Data expression) {
         return this.execute_expression(expression);
     }
 
@@ -267,10 +267,10 @@ public abstract class Datamodel {
      * Executes a for-each loop
      */
     public boolean execute_for_each(
-            Data array_expression,
-            String item,
-            String index,
-            Supplier<Boolean> execute_body
+            @NotNull Data array_expression,
+            @NotNull String item,
+            @Nullable String index,
+            @NotNull Supplier<Boolean> execute_body
     ) {
         throw new UnsupportedOperationException();
     }
@@ -287,21 +287,21 @@ public abstract class Datamodel {
      *
      * @throws ExpressionException If the evaluation failed. The caller has to raise the error event.
      */
-    public boolean execute_condition(Data script) throws ExpressionException {
+    public boolean execute_condition(@NotNull Data script) throws ExpressionException {
         throw new UnsupportedOperationException();
     }
 
     /**
      * Executes content.
      */
-    public boolean executeContent(Fsm fsm, ExecutableContent content) {
+    public boolean executeContent(@NotNull Fsm fsm, @NotNull ExecutableContent content) {
         return content.execute(this, fsm);
     }
 
     /**
      * Executes content.
      */
-    public boolean executeContent(Fsm fsm, ExecutableContentBlock content) {
+    public boolean executeContent(@NotNull Fsm fsm, @Nullable ExecutableContentBlock content) {
         if (content != null) {
             for (var ct : content.content) {
                 if (!executeContent(fsm, ct)) {
@@ -317,7 +317,7 @@ public abstract class Datamodel {
      * Indicates that an error internal to the execution of the document has occurred, such as one
      * arising from expression evaluation.
      */
-    public void internal_error_execution_with_event(Event event) {
+    public void internal_error_execution_with_event(@NotNull Event event) {
         global().enqueue_internal(Event.error_execution_with_event(event));
     }
 
@@ -326,7 +326,7 @@ public abstract class Datamodel {
      * Indicates that an error internal to the execution of the document has occurred, such as one
      * arising from expression evaluation.
      */
-    public void internal_error_execution_for_event(String send_id, String invoke_id) {
+    public void internal_error_execution_for_event(@Nullable String send_id, @Nullable String invoke_id) {
         global().enqueue_internal(Event.error_execution(send_id, invoke_id));
     }
 
@@ -343,7 +343,7 @@ public abstract class Datamodel {
      * <b>W3C says</b>:<br>
      * Indicates that an error has occurred while trying to communicate with an external entity.
      */
-    public void internal_error_communication(Event event) {
+    public void internal_error_communication(@NotNull Event event) {
         global().enqueue_internal(Event.error_communication(event));
     }
 
@@ -389,7 +389,7 @@ public abstract class Datamodel {
      * Evaluates a list of Param-elements and
      * returns the resulting data
      */
-    public void evaluate_params(List<Parameter> params, List<ParamPair> values) {
+    public void evaluate_params(@Nullable List<Parameter> params, @NotNull List<ParamPair> values) {
         if (params != null) {
             for (Parameter param : params) {
                 if (param.hasLocation()) {

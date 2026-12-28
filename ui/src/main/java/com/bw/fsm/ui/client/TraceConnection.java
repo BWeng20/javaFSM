@@ -1,5 +1,8 @@
 package com.bw.fsm.ui.client;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -35,7 +38,7 @@ public final class TraceConnection implements Connection {
      * @param executor Executes all calls of the listener one after the other. All methods of the connection have to be
      *                 called by the same thread.
      */
-    public TraceConnection(URI uri, Executor executor, Listener listener) {
+    public TraceConnection(@NotNull URI uri, @NotNull Executor executor, @NotNull Listener listener) {
         this.executor = executor;
         this.listener = listener;
         socket = CLIENT.newWebSocketBuilder().connectTimeout(CONNECT_TIMEOUT).buildAsync(uri, new SocketListener());
@@ -52,7 +55,7 @@ public final class TraceConnection implements Connection {
      *
      * @throws IllegalArgumentException If the address is not valid.
      */
-    public static URI toUri(String address) {
+    public static @NotNull URI toUri(@NotNull String address) {
         String text = address.trim();
         URI uri = URI.create(text.contains("://") ? text : "ws://" + text);
         if (uri.getHost() == null || uri.getPort() == -1
@@ -63,7 +66,7 @@ public final class TraceConnection implements Connection {
     }
 
     @Override
-    public void send(String message) {
+    public void send(@NotNull String message) {
         sending = sending.thenCompose(webSocket -> webSocket.sendText(message, true));
         sending.whenCompleteAsync((webSocket, error) -> {
             if (error != null) {
@@ -78,14 +81,14 @@ public final class TraceConnection implements Connection {
         socket.thenAccept(WebSocket::abort);
     }
 
-    private void end(String reason) {
+    private void end(@NotNull String reason) {
         if (!closed) {
             close();
             listener.connectionClosed(reason);
         }
     }
 
-    private static String toText(Throwable error) {
+    private static @NotNull String toText(@NotNull Throwable error) {
         Throwable cause = error;
         while (cause instanceof CompletionException && cause.getCause() != null) {
             cause = cause.getCause();
@@ -102,7 +105,7 @@ public final class TraceConnection implements Connection {
         private final StringBuilder buffer = new StringBuilder();
 
         @Override
-        public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+        public @Nullable CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
             buffer.append(data);
             if (last) {
                 String message = buffer.toString();
@@ -120,7 +123,7 @@ public final class TraceConnection implements Connection {
         }
 
         @Override
-        public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+        public @Nullable CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
             executor.execute(() -> end(reason.isEmpty() ? "Closed by the server" : reason));
             return null;
         }

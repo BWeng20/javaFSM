@@ -53,14 +53,14 @@ public record WebSocketOptions(@Nullable InetSocketAddress address, @Nullable Pa
     /**
      * Options for a program that accepts no connections.
      */
-    public static WebSocketOptions without_port(@Nullable String token) {
+    public static @NotNull WebSocketOptions without_port(@Nullable String token) {
         return new WebSocketOptions(null, null, null, token, List.of(), DEFAULT_TIMEOUT);
     }
 
     /**
      * Options to accept connections from local programs only.
      */
-    public static WebSocketOptions local(int port, @Nullable String token) {
+    public static @NotNull WebSocketOptions local(int port, @Nullable String token) {
         try {
             final InetAddress localhost = InetAddress.getByAddress(new byte[]{127, 0, 0, 1});
             return new WebSocketOptions(new InetSocketAddress(localhost, port), null, null, token, List.of(),
@@ -73,14 +73,15 @@ public record WebSocketOptions(@Nullable InetSocketAddress address, @Nullable Pa
     /**
      * Options to accept connections by a domain socket only.
      */
-    public static WebSocketOptions local(Path socket_path, @Nullable String token) {
+    public static @NotNull WebSocketOptions local(@NotNull Path socket_path, @Nullable String token) {
         return new WebSocketOptions(null, socket_path, null, token, List.of(), DEFAULT_TIMEOUT);
     }
 
     /**
      * Uses {@link #PORT_ARGUMENT} and {@link #TOKEN_ARGUMENT}.
      */
-    public static WebSocketOptions from_arguments(Map<String, String> named_arguments) throws IllegalArgumentException {
+    public static @NotNull WebSocketOptions from_arguments(@NotNull Map<String, String> named_arguments)
+            throws IllegalArgumentException {
         final String port = named_arguments.get(PORT_ARGUMENT.name);
         final String token = named_arguments.get(TOKEN_ARGUMENT.name);
         if (port == null)

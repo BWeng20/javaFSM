@@ -16,6 +16,7 @@ import com.bw.fsm.expressionEngine.expression.Assign;
 import com.bw.fsm.expressionEngine.expression.AssignUndefined;
 import com.bw.fsm.expressionEngine.expression.Constant;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -35,7 +36,7 @@ public class RFsmExpressionDatamodel extends Datamodel {
         DatamodelFactory.register_datamodel(RFSM_EXPRESSION_DATAMODEL_LC, new RFsmExpressionDatamodelFactory());
     }
 
-    public RFsmExpressionDatamodel(GlobalData data) {
+    public RFsmExpressionDatamodel(@NotNull GlobalData data) {
         this.global_data = data;
         // W3C: _event must not be bound until the first event is processed. It has no value until
         // then, but the name can't be used for something else.
@@ -50,16 +51,16 @@ public class RFsmExpressionDatamodel extends Datamodel {
     protected final Map<Integer, Expression> compilations = new HashMap<>();
 
     @Override
-    public GlobalData global() {
+    public @NotNull GlobalData global() {
         return global_data;
     }
 
     @Override
-    public String get_name() {
+    public @NotNull String get_name() {
         return RFSM_EXPRESSION_DATAMODEL;
     }
 
-    public static void add_internal_functions_to_wrapper(ActionWrapper actions) {
+    public static void add_internal_functions_to_wrapper(@NotNull ActionWrapper actions) {
         actions.add_action("indexOf", new IndexOf());
         actions.add_action("length", new Length());
         actions.add_action("isDefined", new IsDefined());
@@ -70,7 +71,7 @@ public class RFsmExpressionDatamodel extends Datamodel {
     }
 
     @Override
-    public void add_functions(Fsm fsm) {
+    public void add_functions(@NotNull Fsm fsm) {
         final ActionWrapper functions = global().internal_functions;
         add_internal_functions_to_wrapper(functions);
         functions.add_action("In", new In());
@@ -93,7 +94,7 @@ public class RFsmExpressionDatamodel extends Datamodel {
      *
      * @param is_condition True if the source is used as condition and must not contain assignments.
      */
-    protected Expression compile(SourceCode source, boolean is_condition) throws ExpressionException {
+    protected @NotNull Expression compile(@NotNull SourceCode source, boolean is_condition) throws ExpressionException {
         Expression expression = source.source_id == 0 ? null : compilations.get(source.source_id);
         if (expression == null) {
             expression = is_condition
@@ -105,13 +106,13 @@ public class RFsmExpressionDatamodel extends Datamodel {
         return expression;
     }
 
-    private Expression parse(Data data) throws ExpressionException {
+    private @NotNull Expression parse(@NotNull Data data) throws ExpressionException {
         if (data instanceof Data.Error error)
             throw new ExpressionException(error.toString());
         return data instanceof Data.Source source ? compile(source.source, false) : new Constant(data);
     }
 
-    private boolean assign_internal(Data left_expr, Data right_expr, boolean allow_undefined) {
+    private boolean assign_internal(@NotNull Data left_expr, @NotNull Data right_expr, boolean allow_undefined) {
         try {
             Expression left = parse(left_expr);
             Expression right = parse(right_expr);
@@ -136,7 +137,7 @@ public class RFsmExpressionDatamodel extends Datamodel {
      * The Processor MUST cause any attempt to change the value of a system variable to fail and MUST
      * place the error 'error.execution' on the internal event queue when such an attempt is made.
      */
-    private boolean store(String name, Data data) {
+    private boolean store(@NotNull String name, @NotNull Data data) {
         if (global().is_readonly(name)) {
             this.log(String.format("Can't set '%s': System variables are read-only", name));
             this.internal_error_execution();
@@ -150,7 +151,7 @@ public class RFsmExpressionDatamodel extends Datamodel {
      * Executes the source. The result is always a copy, so that it can be stored and modified
      * without affecting any variable.
      */
-    private @NotNull Data execute_source(Data script, boolean is_condition) throws ExpressionException {
+    private @NotNull Data execute_source(@NotNull Data script, boolean is_condition) throws ExpressionException {
         if (!(script instanceof Data.Source source)) {
             return script.getCopy();
         }
@@ -164,7 +165,7 @@ public class RFsmExpressionDatamodel extends Datamodel {
     }
 
     @Override
-    public void set_from_state_data(Map<String, Data> data, boolean set_data) {
+    public void set_from_state_data(@NotNull Map<String, Data> data, boolean set_data) {
         for (var entry : data.entrySet()) {
             final String name = entry.getKey();
             if (set_data) {
@@ -195,23 +196,23 @@ public class RFsmExpressionDatamodel extends Datamodel {
     }
 
     @Override
-    public void initialize_read_only(String name, Data value) {
+    public void initialize_read_only(@NotNull String name, @NotNull Data value) {
         global().set_readonly(name, value);
     }
 
     @Override
-    public void set(String name, Data data, boolean allow_undefined) {
+    public void set(@NotNull String name, @NotNull Data data, boolean allow_undefined) {
         if (allow_undefined || global().data.containsKey(name))
             this.store(name, data.getCopy());
     }
 
     @Override
-    public void set_by_location(String location, Data data) throws ExpressionException {
+    public void set_by_location(@NotNull String location, @NotNull Data data) throws ExpressionException {
         new AssignUndefined(ExpressionParser.parse(location), new Constant(data)).execute(global(), true);
     }
 
     @Override
-    public void set_event(Event event) {
+    public void set_event(@NotNull Event event) {
         Data data_value = Data.Null.NULL;
         if (event.param_values != null) {
             Map<String, Data> data = new HashMap<>(event.param_values.size());
@@ -248,12 +249,12 @@ public class RFsmExpressionDatamodel extends Datamodel {
     }
 
     @Override
-    public boolean assign(Data left_expr, Data right_expr) {
+    public boolean assign(@NotNull Data left_expr, @NotNull Data right_expr) {
         return assign_internal(left_expr, right_expr, false);
     }
 
     @Override
-    public @NotNull Data get_by_location(String location) {
+    public @NotNull Data get_by_location(@NotNull String location) {
         Data r = execute(new Data.Source(location));
         if (r instanceof Data.Error)
             this.internal_error_execution();
@@ -261,7 +262,7 @@ public class RFsmExpressionDatamodel extends Datamodel {
     }
 
     @Override
-    public @NotNull Data execute(Data script) {
+    public @NotNull Data execute(@NotNull Data script) {
         try {
             return execute_source(script, false);
         } catch (ExpressionException e) {
@@ -270,7 +271,8 @@ public class RFsmExpressionDatamodel extends Datamodel {
     }
 
     @Override
-    public boolean execute_for_each(Data array_expression, String item_name, String index, Supplier<Boolean> execute_body) {
+    public boolean execute_for_each(@NotNull Data array_expression, @NotNull String item_name, @Nullable String index,
+                                    @NotNull Supplier<Boolean> execute_body) {
         if (StaticOptions.debug)
             Log.debug("ForEach: array: %s", array_expression);
         Data r = execute(array_expression);
@@ -309,7 +311,7 @@ public class RFsmExpressionDatamodel extends Datamodel {
      * The same is done here. W3C also says that conditions must not have side effects, so assignments are rejected.
      */
     @Override
-    public boolean execute_condition(Data condition) throws ExpressionException {
+    public boolean execute_condition(@NotNull Data condition) throws ExpressionException {
         final Data r = execute_source(condition, true);
         final boolean result = switch (r.type) {
             case Boolean -> ((Data.Boolean) r).value;

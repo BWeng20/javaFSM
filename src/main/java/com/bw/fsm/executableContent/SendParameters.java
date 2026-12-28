@@ -56,13 +56,13 @@ public class SendParameters implements ExecutableContent {
      * If the evaluation of the arguments of &lt;send> produces an error, the Processor MUST discard the message
      * without attempting to deliver it.
      */
-    private static boolean abort(Datamodel datamodel, Fsm fsm, String send_id) {
+    private static boolean abort(@NotNull Datamodel datamodel, @NotNull Fsm fsm, @Nullable String send_id) {
         datamodel.internal_error_execution_for_event(send_id, fsm.caller_invoke_id);
         return false;
     }
 
     @Override
-    public boolean execute(Datamodel datamodel, Fsm fsm) {
+    public boolean execute(@NotNull Datamodel datamodel, @NotNull Fsm fsm) {
         // The id is needed first, as all errors have to contain it.
         final String send_id;
         if (this.name_location.isEmpty()) {
@@ -199,7 +199,7 @@ public class SendParameters implements ExecutableContent {
     }
 
     @Override
-    public Map<String, Object> get_trace() {
+    public @NotNull Map<String, Object> get_trace() {
         HashMap<String, Object> r = new HashMap<>(25);
         r.put("name_location", this.name_location);
         r.put("name", this.name);
@@ -218,7 +218,7 @@ public class SendParameters implements ExecutableContent {
         return r;
     }
 
-    public void push_param(Parameter param) {
+    public void push_param(@NotNull Parameter param) {
         if (params == null)
             params = new ArrayList<>(1);
         params.add(param);

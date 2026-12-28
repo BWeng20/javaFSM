@@ -53,7 +53,7 @@ public final class FsmServer {
     /**
      * The newest version of a package.
      */
-    public record PackageInfo(String name, int version) {
+    public record PackageInfo(@NotNull String name, int version) {
     }
 
     /**
@@ -63,10 +63,12 @@ public final class FsmServer {
      * @param version        Version of the package
      * @param session        The session that was started, all others are invoked by it.
      */
-    public record RunInfo(int run, @Nullable String name, String package_name, int version, int session, RunPhase phase) {
+    public record RunInfo(int run, @Nullable String name, @NotNull String package_name, int version, int session,
+                          @NotNull RunPhase phase) {
     }
 
-    private record RunEntry(Run run, @Nullable String name, String package_name, int version, int session) {
+    private record RunEntry(@NotNull Run run, @Nullable String name, @NotNull String package_name, int version,
+                            int session) {
     }
 
     /**
@@ -80,7 +82,7 @@ public final class FsmServer {
      *
      * @param default_name Used if the run gets no name.
      */
-    private record Prepared(String package_name, int version, String default_name, Fsm fsm) {
+    private record Prepared(@NotNull String package_name, int version, @NotNull String default_name, @NotNull Fsm fsm) {
     }
 
     private final FsmExecutor executor;
@@ -110,7 +112,7 @@ public final class FsmServer {
      *
      * @return The version.
      */
-    public int upload(String name, FsmPackage fsm_package) throws RequestException {
+    public int upload(@NotNull String name, @NotNull FsmPackage fsm_package) throws RequestException {
         final List<String> errors = new ArrayList<>();
         if (name.isEmpty())
             errors.add("The package needs a name");
@@ -129,7 +131,7 @@ public final class FsmServer {
      * Adds a local file or a document from the web, the name of the package is the same as the uri.
      * It's read each time it is started, so modifications are considered.
      */
-    public synchronized void add_document(String uri) {
+    public synchronized void add_document(@NotNull String uri) {
         packages.computeIfAbsent(uri, u -> new ArrayList<>(List.of(new Source(null, u))));
     }
 
@@ -137,7 +139,7 @@ public final class FsmServer {
      * Checks an FSM and all FSMs that are invoked by a fixed "src". Calculated paths and documents from the web are
      * only known if the FSM is running.
      */
-    private void check(SourceFile file, Set<String> checked, List<String> errors) {
+    private void check(@NotNull SourceFile file, @NotNull Set<String> checked, @NotNull List<String> errors) {
         if (!checked.add(file.unique_name()))
             return;
         final Fsm fsm;
@@ -166,25 +168,25 @@ public final class FsmServer {
         });
     }
 
-    private static String get_message(Exception e) {
+    private static @NotNull String get_message(@NotNull Exception e) {
         return e.getMessage() == null ? e.toString() : e.getMessage();
     }
 
     /**
      * All packages.
      */
-    public synchronized List<PackageInfo> get_packages() {
+    public synchronized @NotNull List<PackageInfo> get_packages() {
         return packages.entrySet().stream().map(p -> new PackageInfo(p.getKey(), p.getValue().size())).toList();
     }
 
     /**
      * All active runs and the last ended ones.
      */
-    public synchronized List<RunInfo> get_runs() {
+    public synchronized @NotNull List<RunInfo> get_runs() {
         return runs.values().stream().map(this::get_info).toList();
     }
 
-    private RunInfo get_info(RunEntry entry) {
+    private @NotNull RunInfo get_info(@NotNull RunEntry entry) {
         final RunPhase phase = !executor.is_active(entry.run) ? RunPhase.ended
                 : entry.run.stopped ? RunPhase.stopping : RunPhase.running;
         return new RunInfo(entry.run.id, entry.name, entry.package_name, entry.version, entry.session, phase);
@@ -196,7 +198,8 @@ public final class FsmServer {
      * @param version The newest one is used if null.
      * @param data    Initial values for the top-level data of the FSM.
      */
-    public RunInfo start(String package_name, @Nullable Integer version, List<ParamPair> data) throws RequestException {
+    public @NotNull RunInfo start(@NotNull String package_name, @Nullable Integer version, @NotNull List<ParamPair> data)
+            throws RequestException {
         return start(null, package_name, version, data);
     }
 
@@ -208,7 +211,8 @@ public final class FsmServer {
      * @param version The newest one is used if null.
      * @param data    Initial values for the top-level data of the FSM.
      */
-    public RunInfo start(@Nullable String name, String package_name, @Nullable Integer version, List<ParamPair> data)
+    public @NotNull RunInfo start(@Nullable String name, @NotNull String package_name, @Nullable Integer version,
+                                  @NotNull List<ParamPair> data)
             throws RequestException {
         if (name != null && !is_legal_name(name))
             throw new RequestException(String.format(
@@ -216,7 +220,7 @@ public final class FsmServer {
         return launch(prepare(package_name, version), name, data);
     }
 
-    private static boolean is_legal_name(String name) {
+    private static boolean is_legal_name(@NotNull String name) {
         return NAME_PATTERN.matcher(name).matches();
     }
 
@@ -225,7 +229,7 @@ public final class FsmServer {
      *
      * @return The name and the file. The name is null if there is none, also if there is a file with exactly this name.
      */
-    public static Map.Entry<@Nullable String, String> split_name(String argument) {
+    public static @NotNull Map.Entry<@Nullable String, String> split_name(@NotNull String argument) {
         final int end = argument.indexOf('=');
         if (end > 0 && end < argument.length() - 1 && is_legal_name(argument.substring(0, end))
                 && !new File(argument).exists())
@@ -236,14 +240,14 @@ public final class FsmServer {
     /**
      * Gets the file name without the extension.
      */
-    static String get_name_of_file(String uri) {
+    static @NotNull String get_name_of_file(@NotNull String uri) {
         final String path = uri.split("[?#]", 2)[0];
         final String file = path.substring(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
         final int end = file.lastIndexOf('.');
         return end > 0 ? file.substring(0, end) : file;
     }
 
-    private Prepared prepare(String name, @Nullable Integer version) throws RequestException {
+    private @NotNull Prepared prepare(@NotNull String name, @Nullable Integer version) throws RequestException {
         final int used_version;
         final Source source;
         synchronized (this) {
@@ -269,7 +273,8 @@ public final class FsmServer {
         }
     }
 
-    private synchronized RunInfo launch(Prepared prepared, @Nullable String name, List<ParamPair> data)
+    private synchronized @NotNull RunInfo launch(@NotNull Prepared prepared, @Nullable String name,
+                                                 @NotNull List<ParamPair> data)
             throws RequestException {
         if (name != null && executor.is_name_used(name))
             throw new RequestException(String.format("The name '%s' is already used", name));
@@ -288,7 +293,7 @@ public final class FsmServer {
         return get_info(entry);
     }
 
-    private synchronized RunEntry get_entry(int run) throws RequestException {
+    private synchronized @NotNull RunEntry get_entry(int run) throws RequestException {
         final RunEntry entry = runs.get(run);
         if (entry == null)
             throw new RequestException(String.format("Unknown run %d", run));
@@ -309,7 +314,8 @@ public final class FsmServer {
      *
      * @param version The newest one is used if null.
      */
-    public RunInfo restart(int run, @Nullable Integer version, List<ParamPair> data) throws RequestException {
+    public @NotNull RunInfo restart(int run, @Nullable Integer version, @NotNull List<ParamPair> data)
+            throws RequestException {
         final RunEntry entry = get_entry(run);
         final Prepared prepared = prepare(entry.package_name, version);
         synchronized (this) {

@@ -1,5 +1,7 @@
 package com.bw.fsm.ui.sessions;
 
+import org.jetbrains.annotations.NotNull;
+
 import javax.swing.table.AbstractTableModel;
 import java.io.Serial;
 import java.time.Instant;
@@ -20,7 +22,7 @@ public class TraceTableModel extends AbstractTableModel {
 
     private transient List<TraceEntry> traces = List.of();
 
-    public void setTraces(List<TraceEntry> traces) {
+    public void setTraces(@NotNull List<TraceEntry> traces) {
         this.traces = traces;
         fireTableDataChanged();
     }

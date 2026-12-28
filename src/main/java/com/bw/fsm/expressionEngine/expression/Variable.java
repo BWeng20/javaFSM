@@ -7,11 +7,13 @@ import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.expressionEngine.Expression;
 import com.bw.fsm.expressionEngine.ExpressionException;
 
+import org.jetbrains.annotations.NotNull;
+
 public class Variable implements Expression {
 
     public final String name;
 
-    public Variable(String name) {
+    public Variable(@NotNull String name) {
         this.name = name;
     }
 
@@ -21,7 +23,7 @@ public class Variable implements Expression {
     }
 
     @Override
-    public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
+    public @NotNull Data execute(@NotNull GlobalData context, boolean allow_undefined) throws ExpressionException {
         Data value = context.data.get(this.name);
         if (value == null) {
             verify_creation(allow_undefined);
@@ -42,7 +44,8 @@ public class Variable implements Expression {
     }
 
     @Override
-    public void assign(GlobalData context, Data data, boolean allow_undefined) throws ExpressionException {
+    public void assign(@NotNull GlobalData context, @NotNull Data data, boolean allow_undefined)
+            throws ExpressionException {
         final Data value = context.data.get(this.name);
         if (value == null)
             verify_creation(allow_undefined);

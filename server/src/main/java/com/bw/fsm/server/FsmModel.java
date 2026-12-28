@@ -9,6 +9,8 @@ import com.bw.fsm.TransitionType;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -20,7 +22,7 @@ final class FsmModel {
     private FsmModel() {
     }
 
-    static ObjectNode create(Fsm fsm) {
+    static @NotNull ObjectNode create(@NotNull Fsm fsm) {
         final ObjectNode model = JsonNodeFactory.instance.objectNode();
         model.put("name", get_name(fsm));
         if (fsm.file != null)
@@ -31,18 +33,18 @@ final class FsmModel {
         return model;
     }
 
-    static String get_name(Fsm fsm) {
+    static @NotNull String get_name(@NotNull Fsm fsm) {
         return fsm.name == null ? "" : fsm.name;
     }
 
-    static ArrayNode get_names(List<State> states) {
+    static @NotNull ArrayNode get_names(@NotNull List<State> states) {
         final ArrayNode names = JsonNodeFactory.instance.arrayNode();
         for (State state : states)
             names.add(state.name);
         return names;
     }
 
-    static ArrayNode get_events(Transition transition) {
+    static @NotNull ArrayNode get_events(@NotNull Transition transition) {
         final ArrayNode events = JsonNodeFactory.instance.arrayNode();
         if (transition.events != null)
             transition.events.forEach(events::add);
@@ -52,11 +54,11 @@ final class FsmModel {
     /**
      * Empty if there are no child states or if all are entered.
      */
-    private static ArrayNode get_initial(State state) {
+    private static @NotNull ArrayNode get_initial(@NotNull State state) {
         return get_names(state.initial == null || state.is_parallel ? List.of() : state.initial.target);
     }
 
-    private static void set_if_not_empty(ObjectNode node, String name, ArrayNode content) {
+    private static void set_if_not_empty(@NotNull ObjectNode node, @NotNull String name, @NotNull ArrayNode content) {
         if (!content.isEmpty())
             node.set(name, content);
     }
@@ -64,7 +66,7 @@ final class FsmModel {
     /**
      * The child states in document order, followed by the history states.
      */
-    private static ArrayNode create_states(State parent) {
+    private static @NotNull ArrayNode create_states(@NotNull State parent) {
         final ArrayNode states = JsonNodeFactory.instance.arrayNode();
         for (State state : parent.states)
             states.add(create_state(state));
@@ -73,7 +75,7 @@ final class FsmModel {
         return states;
     }
 
-    private static ObjectNode create_state(State state) {
+    private static @NotNull ObjectNode create_state(@NotNull State state) {
         final ObjectNode node = JsonNodeFactory.instance.objectNode();
         node.put("name", state.name);
         node.put("kind", switch (state.history_type) {
@@ -94,7 +96,7 @@ final class FsmModel {
         return node;
     }
 
-    private static ObjectNode create_transition(Transition transition) {
+    private static @NotNull ObjectNode create_transition(@NotNull Transition transition) {
         final ObjectNode node = JsonNodeFactory.instance.objectNode();
         node.set("events", get_events(transition));
         if (!is_empty(transition.cond))
@@ -104,7 +106,7 @@ final class FsmModel {
         return node;
     }
 
-    private static ObjectNode create_invoke(Invoke invoke) {
+    private static @NotNull ObjectNode create_invoke(@NotNull Invoke invoke) {
         final ObjectNode node = JsonNodeFactory.instance.objectNode();
         if (invoke.invoke_id != null && !invoke.invoke_id.isEmpty())
             node.put("id", invoke.invoke_id);
@@ -114,7 +116,7 @@ final class FsmModel {
         return node;
     }
 
-    private static boolean is_empty(Data data) {
+    private static boolean is_empty(@Nullable Data data) {
         return data == null || data.is_empty();
     }
 }

@@ -119,7 +119,7 @@ public class ECMAScriptDatamodel extends Datamodel {
      */
     private final Map<String, Value> system_variables = new HashMap<>();
 
-    public ECMAScriptDatamodel(GlobalData global_data) {
+    public ECMAScriptDatamodel(@NotNull GlobalData global_data) {
         this.global_data = global_data;
 
         context = Context.newBuilder("js")
@@ -138,7 +138,7 @@ public class ECMAScriptDatamodel extends Datamodel {
     /**
      * Sets an option of the datamodel, without the prefix "datamodel:".
      */
-    public void set_option(String name, String value) {
+    public void set_option(@NotNull String name, @NotNull String value) {
         if ((ECMA_OPTION_INFIX + ECMA_OPTION_STRICT_POSTFIX).equals(name)) {
             if (StaticOptions.debug)
                 Log.debug("Running ECMA in strict mode");
@@ -146,7 +146,7 @@ public class ECMAScriptDatamodel extends Datamodel {
         }
     }
 
-    private Value call(String helper, Object... arguments) {
+    private @NotNull Value call(@NotNull String helper, @NotNull Object... arguments) {
         return helpers.getMember(helper).execute(arguments);
     }
 
@@ -158,7 +158,7 @@ public class ECMAScriptDatamodel extends Datamodel {
      * Read-only properties are not sufficient, as JavaScript ignores the attempt if the script
      * doesn't use strict mode. So the variable has a setter that raises an error.
      */
-    private void set_system_variable(String name, Value value) {
+    private void set_system_variable(@NotNull String name, @NotNull Value value) {
         try {
             Value setter = system_variables.get(name);
             if (setter == null) {
@@ -172,19 +172,19 @@ public class ECMAScriptDatamodel extends Datamodel {
     }
 
     @Override
-    public GlobalData global() {
+    public @NotNull GlobalData global() {
         return global_data;
     }
 
     @Override
-    public String get_name() {
+    public @NotNull String get_name() {
         return ECMA_SCRIPT;
     }
 
     /**
      * Executes a custom action. Returns an object with the "value" or the "error".
      */
-    private Object execute_action(Value... arguments) {
+    private @NotNull Object execute_action(@NotNull Value... arguments) {
         final Value result = call("object");
         try {
             final Value action_arguments = arguments[1];
@@ -203,7 +203,7 @@ public class ECMAScriptDatamodel extends Datamodel {
         return result;
     }
 
-    private Object in_configuration(Value... arguments) {
+    private @NotNull Object in_configuration(@NotNull Value... arguments) {
         final String name = arguments.length == 0 ? "undefined" : to_text(arguments[0]);
         for (State s : global_data.configuration.data) {
             if (name.equals(s.name))
@@ -215,11 +215,11 @@ public class ECMAScriptDatamodel extends Datamodel {
     /**
      * "toString" of a value adds quotes to strings.
      */
-    private static String to_text(Value value) {
+    private static @NotNull String to_text(@NotNull Value value) {
         return value.isString() ? value.asString() : value.toString();
     }
 
-    private Object log_js(Value... arguments) {
+    private @Nullable Object log_js(@NotNull Value... arguments) {
         final StringBuilder message = new StringBuilder();
         for (Value argument : arguments)
             message.append(to_text(argument));
@@ -228,7 +228,7 @@ public class ECMAScriptDatamodel extends Datamodel {
     }
 
     @Override
-    public void add_functions(Fsm fsm) {
+    public void add_functions(@NotNull Fsm fsm) {
         final Value root = context.getBindings("js");
         // Implement "In" and "log" function.
         root.putMember("In", (ProxyExecutable) this::in_configuration);
@@ -242,18 +242,18 @@ public class ECMAScriptDatamodel extends Datamodel {
         }
     }
 
-    private static Source to_source(String text) {
+    private static @NotNull Source to_source(@NotNull String text) {
         return Source.create("js", text);
     }
 
-    private static String get_text(Data source) {
+    private static @NotNull String get_text(@NotNull Data source) {
         return source instanceof Data.Source s ? s.source.source : source.toString();
     }
 
     /**
      * Evaluates a script.
      */
-    protected Value eval(String script, boolean strict) throws PolyglotException {
+    protected @NotNull Value eval(@NotNull String script, boolean strict) throws PolyglotException {
         if (StaticOptions.trace_script)
             global().tracer.trace(global().session_id, String.format("JS: %s", script));
         return context.eval(to_source(strict ? "\"use strict\";" + script : script));
@@ -263,7 +263,7 @@ public class ECMAScriptDatamodel extends Datamodel {
      * W3C: The Processor must accept any ECMAScript expression as a value expression.<br>
      * "{k:1}" or "function() {}" are only expressions inside parentheses, otherwise statements.
      */
-    private Value eval_expression(Data source) throws PolyglotException {
+    private @NotNull Value eval_expression(@NotNull Data source) throws PolyglotException {
         final Value script;
         try {
             script = parse_expression(source);
@@ -276,12 +276,12 @@ public class ECMAScriptDatamodel extends Datamodel {
         return script.execute();
     }
 
-    private Value parse_expression(Data source) throws PolyglotException {
+    private @NotNull Value parse_expression(@NotNull Data source) throws PolyglotException {
         // The line feed is needed if the expression ends with a comment.
         return context.parse(to_source((strict_mode ? "\"use strict\";(" : "(") + get_text(source) + "\n)"));
     }
 
-    private static @Nullable Data json_text_to_data(String text) {
+    private static @Nullable Data json_text_to_data(@NotNull String text) {
         try {
             // Integers that JavaScript can't represent safely are rounded, as by "JSON.parse".
             return Json.parse(text, Data.MAX_SAFE_INTEGER);
@@ -290,7 +290,7 @@ public class ECMAScriptDatamodel extends Datamodel {
         }
     }
 
-    private static boolean is_xml(String text) {
+    private static boolean is_xml(@NotNull String text) {
         return text.stripLeading().startsWith("<");
     }
 
@@ -298,7 +298,7 @@ public class ECMAScriptDatamodel extends Datamodel {
      * Get the string for text that is no JSON.
      * DOM structures are not supported, XML is used as it is. Other text is space-normalized.
      */
-    private static String text_to_string(String text) {
+    private static @NotNull String text_to_string(@NotNull String text) {
         return is_xml(text) ? text : String.join(" ", text.strip().split("[ \\t\\n\\f\\r]+"));
     }
 
@@ -308,7 +308,7 @@ public class ECMAScriptDatamodel extends Datamodel {
      * is a space-normalized string.<br>
      * Additionally, JavaScript expressions are supported, for example "['a']" is not legal JSON.
      */
-    private Value eval_text(Data source) {
+    private @NotNull Value eval_text(@NotNull Data source) {
         final String text = get_text(source);
         final Data json = json_text_to_data(text);
         if (json != null)
@@ -354,7 +354,7 @@ public class ECMAScriptDatamodel extends Datamodel {
     /**
      * Sets a global variable. If this isn't possible, "error.execution" is raised and false returned.
      */
-    private boolean set_variable(String name, Object value) {
+    private boolean set_variable(@NotNull String name, @NotNull Object value) {
         try {
             call("assign", name, value);
             return true;
@@ -366,7 +366,7 @@ public class ECMAScriptDatamodel extends Datamodel {
     }
 
     @Override
-    public void set_from_state_data(Map<String, Data> data, boolean set_data) {
+    public void set_from_state_data(@NotNull Map<String, Data> data, boolean set_data) {
         for (var entry : data.entrySet()) {
             final String name = entry.getKey();
             final Data source = entry.getValue();
@@ -403,18 +403,18 @@ public class ECMAScriptDatamodel extends Datamodel {
     }
 
     @Override
-    public void initialize_read_only(String name, Data value) {
+    public void initialize_read_only(@NotNull String name, @NotNull Data value) {
         set_system_variable(name, data_value_to_js(value));
     }
 
     @Override
-    public void set(String name, Data data, boolean allow_undefined) {
+    public void set(@NotNull String name, @NotNull Data data, boolean allow_undefined) {
         if (set_variable(name, data_value_to_js(data)))
             global_data.data.put(name, data);
     }
 
     @Override
-    public void set_by_location(String location, Data data) throws ExpressionException {
+    public void set_by_location(@NotNull String location, @NotNull Data data) throws ExpressionException {
         try {
             // Strict mode doesn't allow to create variables.
             new_setter(location, false).executeVoid(data_value_to_js(data));
@@ -424,7 +424,7 @@ public class ECMAScriptDatamodel extends Datamodel {
     }
 
     @Override
-    public void set_event(Event event) {
+    public void set_event(@NotNull Event event) {
         final Value data;
         if (event.param_values != null) {
             data = call("object");
@@ -446,7 +446,7 @@ public class ECMAScriptDatamodel extends Datamodel {
         set_system_variable(EVENT_VARIABLE_NAME, call("view", object));
     }
 
-    private Object string_to_js(@Nullable String text) {
+    private @NotNull Object string_to_js(@Nullable String text) {
         return text == null ? undefined : text;
     }
 
@@ -454,17 +454,17 @@ public class ECMAScriptDatamodel extends Datamodel {
      * Creates a function that assigns its argument to the location.
      * The value itself is assigned, no conversion to source code is needed.
      */
-    private Value new_setter(String location, boolean strict) throws PolyglotException {
+    private @NotNull Value new_setter(@NotNull String location, boolean strict) throws PolyglotException {
         // Without the inner brackets, "a +" would be a valid location.
         return eval("(function(__$v){(" + location + ")=__$v})", strict);
     }
 
     @Override
-    public boolean assign(Data left_expr, Data right_expr) {
+    public boolean assign(@NotNull Data left_expr, @NotNull Data right_expr) {
         return this.assign_internal(get_text(left_expr), get_text(right_expr), false);
     }
 
-    protected boolean assign_internal(String left_expr, String right_expr, boolean allow_undefined) {
+    protected boolean assign_internal(@NotNull String left_expr, @NotNull String right_expr, boolean allow_undefined) {
         try {
             eval(left_expr + "=" + right_expr, strict_mode && !allow_undefined);
             return true;
@@ -481,21 +481,21 @@ public class ECMAScriptDatamodel extends Datamodel {
     }
 
     @Override
-    public @NotNull Data get_by_location(String location) {
+    public @NotNull Data get_by_location(@NotNull String location) {
         final Data r = execute_expression(new Data.Source(location));
         if (r instanceof Data.Error)
             this.internal_error_execution();
         return r;
     }
 
-    private Data script_error(Data script, Exception e) {
+    private @NotNull Data script_error(@NotNull Data script, @NotNull Exception e) {
         final Data.Error error = new Data.Error(String.format("Script Error: %s => %s", script, e.getMessage()));
         Log.error("%s", error);
         return error;
     }
 
     @Override
-    public @NotNull Data execute(Data script) {
+    public @NotNull Data execute(@NotNull Data script) {
         final Value result;
         try {
             result = eval(get_text(script), strict_mode);
@@ -511,7 +511,7 @@ public class ECMAScriptDatamodel extends Datamodel {
     }
 
     @Override
-    public @NotNull Data execute_expression(Data expression) {
+    public @NotNull Data execute_expression(@NotNull Data expression) {
         try {
             return result_to_data(eval_expression(expression));
         } catch (PolyglotException e) {
@@ -519,12 +519,13 @@ public class ECMAScriptDatamodel extends Datamodel {
         }
     }
 
-    private Data result_to_data(Value result) {
+    private @NotNull Data result_to_data(@NotNull Value result) {
         return is_undefined(result) ? Data.Null.NULL : js_to_data_value(result);
     }
 
     @Override
-    public boolean execute_for_each(Data array_expression, String item_name, String index, Supplier<Boolean> execute_body) {
+    public boolean execute_for_each(@NotNull Data array_expression, @NotNull String item_name, @Nullable String index,
+                                    @NotNull Supplier<Boolean> execute_body) {
         if (StaticOptions.debug)
             Log.debug("ForEach: array: %s", array_expression);
         final Value items;
@@ -566,7 +567,7 @@ public class ECMAScriptDatamodel extends Datamodel {
      * value using the ToBoolean operator as described in Section 9.2 of [ECMASCRIPT-262].
      */
     @Override
-    public boolean execute_condition(Data condition) throws ExpressionException {
+    public boolean execute_condition(@NotNull Data condition) throws ExpressionException {
         try {
             return eval("(" + get_text(condition) + "\n)?true:false", strict_mode).asBoolean();
         } catch (PolyglotException e) {
@@ -577,7 +578,7 @@ public class ECMAScriptDatamodel extends Datamodel {
     /**
      * Returns a JavaScript number. A Long isn't used, as it has a larger range than numbers in JavaScript.
      */
-    private static Object number_to_js(long value) {
+    private static @NotNull Object number_to_js(long value) {
         if (value == (int) value)
             return (int) value;
         return (double) value;
@@ -590,7 +591,7 @@ public class ECMAScriptDatamodel extends Datamodel {
      * <li>Maps are converted to plain objects, the content can be accessed by "map.key".</li>
      * </ul>
      */
-    protected @NotNull Value data_value_to_js(Data data) {
+    protected @NotNull Value data_value_to_js(@Nullable Data data) {
         if (data == null)
             return undefined;
         return switch (data.type) {
@@ -621,7 +622,7 @@ public class ECMAScriptDatamodel extends Datamodel {
         };
     }
 
-    private boolean is_undefined(Value value) {
+    private boolean is_undefined(@NotNull Value value) {
         return value.isNull() && "undefined".equals(value.toString());
     }
 
@@ -630,7 +631,7 @@ public class ECMAScriptDatamodel extends Datamodel {
      *
      * @throws PolyglotException if the script throws an error while a value is read, for example by a getter.
      */
-    protected @NotNull Data js_to_data_value(Value value) throws PolyglotException {
+    protected @NotNull Data js_to_data_value(@NotNull Value value) throws PolyglotException {
         final Data data = js_to_data_value(value, new ArrayList<>());
         return data == null ? Data.None.NONE : data;
     }
@@ -640,7 +641,7 @@ public class ECMAScriptDatamodel extends Datamodel {
      *
      * @param parents all objects that are currently converted, needed to detect cycles.
      */
-    private @Nullable Data js_to_data_value(Value o, List<Value> parents) throws PolyglotException {
+    private @Nullable Data js_to_data_value(@Nullable Value o, @NotNull List<Value> parents) throws PolyglotException {
         if (o == null) {
             return Data.Null.NULL;
         } else if (o.isNull()) {

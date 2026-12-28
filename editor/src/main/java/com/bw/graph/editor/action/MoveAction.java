@@ -2,6 +2,8 @@ package com.bw.graph.editor.action;
 
 import com.bw.graph.visual.Visual;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.awt.geom.Point2D;
 
 /**
@@ -35,7 +37,7 @@ public class MoveAction implements EditAction {
      * @param from   The original position.
      * @param to     The destination.
      */
-    public MoveAction(Visual visual, Point2D.Float from, Point2D.Float to) {
+    public MoveAction(@NotNull Visual visual, @NotNull Point2D.Float from, @NotNull Point2D.Float to) {
         this(visual, from, to, false);
     }
 
@@ -47,7 +49,7 @@ public class MoveAction implements EditAction {
      * @param to       The destination.
      * @param relative If true the move is relative, otherwise absolute.
      */
-    public MoveAction(Visual visual, Point2D.Float from, Point2D.Float to, boolean relative) {
+    public MoveAction(@NotNull Visual visual, @NotNull Point2D.Float from, @NotNull Point2D.Float to, boolean relative) {
         _from = new Point2D.Float(from.x, from.y);
         _to = new Point2D.Float(to.x, to.y);
         _what = visual;

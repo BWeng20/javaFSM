@@ -4,6 +4,8 @@ import com.bw.graph.DrawStyle;
 import com.bw.graph.SimpleDrawStyle;
 import com.bw.graph.util.ImageUtil;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
@@ -21,13 +23,14 @@ import java.awt.Graphics2D;
  * @param edge         Transitions.
  * @param background   Color of the background.
  */
-public record FsmStyles(DrawStyle start, DrawStyle stateOutline, DrawStyle parallel, DrawStyle stateInner,
-                        DrawStyle stateFocus, DrawStyle edge, Color background) {
+public record FsmStyles(@NotNull DrawStyle start, @NotNull DrawStyle stateOutline, @NotNull DrawStyle parallel,
+                        @NotNull DrawStyle stateInner, @NotNull DrawStyle stateFocus, @NotNull DrawStyle edge,
+                        @NotNull Color background) {
 
     /**
      * Creates all styles for two colors.
      */
-    public static FsmStyles create(Font font, Color foreground, Color background) {
+    public static @NotNull FsmStyles create(@NotNull Font font, @NotNull Color foreground, @NotNull Color background) {
         SimpleDrawStyle start = createStyle(font, foreground, foreground, background, new BasicStroke(1));
         SimpleDrawStyle outline = createStyle(font, foreground, background, background, new BasicStroke(2));
         SimpleDrawStyle parallel = createStyle(font, foreground, background, background, new BasicStroke(2,
@@ -41,11 +44,12 @@ public record FsmStyles(DrawStyle start, DrawStyle stateOutline, DrawStyle paral
     /**
      * Creates the same styles with another color for lines and texts.
      */
-    public FsmStyles withForeground(Color foreground) {
+    public @NotNull FsmStyles withForeground(@NotNull Color foreground) {
         return create(edge.getFont(), foreground, background);
     }
 
-    private static SimpleDrawStyle createStyle(Font font, Color line, Color fill, Color background, BasicStroke stroke) {
+    private static @NotNull SimpleDrawStyle createStyle(@NotNull Font font, @NotNull Color line, @NotNull Color fill,
+                                                        @NotNull Color background, @NotNull BasicStroke stroke) {
         SimpleDrawStyle style = new SimpleDrawStyle();
         style._linePaint = line;
         style._textPaint = line;
@@ -57,7 +61,7 @@ public record FsmStyles(DrawStyle start, DrawStyle stateOutline, DrawStyle paral
         return style;
     }
 
-    private static FontMetrics getFontMetrics(Font font) {
+    private static @NotNull FontMetrics getFontMetrics(@NotNull Font font) {
         Graphics2D g2 = ImageUtil.createMeasureGraphics();
         try {
             return g2.getFontMetrics(font);

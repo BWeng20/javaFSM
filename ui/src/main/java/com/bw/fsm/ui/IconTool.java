@@ -2,6 +2,8 @@ package com.bw.fsm.ui;
 
 import com.bw.jtools.svg.SVGConverter;
 import com.bw.jtools.ui.ShapeIcon;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
 import java.io.InputStream;
@@ -18,7 +20,7 @@ public final class IconTool {
      * @param name The name (filename without extension)
      * @return the icon, null if not found.
      */
-    public static Icon getIcon(String name) {
+    public static @Nullable Icon getIcon(@NotNull String name) {
         synchronized (icons) {
             Icon i = icons.get(name);
             if (i == null) {

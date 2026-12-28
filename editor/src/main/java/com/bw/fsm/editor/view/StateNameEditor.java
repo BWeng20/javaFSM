@@ -4,6 +4,9 @@ import com.bw.fsm.editor.document.StateNode;
 import com.bw.graph.VisualModel;
 import com.bw.graph.editor.Editor;
 import com.bw.graph.editor.action.EditAction;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnknownNullability;
 
 import javax.swing.JComponent;
 import javax.swing.JTextField;
@@ -15,9 +18,9 @@ import java.awt.Graphics2D;
 class StateNameEditor implements Editor<JComponent> {
 
     private final StateNode state;
-    private JTextField field;
+    private @UnknownNullability JTextField field;
 
-    StateNameEditor(StateNode state) {
+    StateNameEditor(@NotNull StateNode state) {
         this.state = state;
     }
 
@@ -27,14 +30,14 @@ class StateNameEditor implements Editor<JComponent> {
     }
 
     @Override
-    public JComponent getEditor() {
+    public @NotNull JComponent getEditor() {
         field = new JTextField(state.getDisplayName());
         field.selectAll();
         return field;
     }
 
     @Override
-    public EditAction endEdit(VisualModel model, Graphics2D g2) {
+    public @Nullable EditAction endEdit(@NotNull VisualModel model, @NotNull Graphics2D g2) {
         String newName = field.getText().trim();
         return newName.equals(state.getDisplayName()) ? null : new RenameStateAction(state, newName);
     }

@@ -7,6 +7,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -32,7 +35,7 @@ public class RunConfiguration {
     public static final class Options {
 
         @JsonProperty("trace")
-        public TraceOptions trace;
+        public @Nullable TraceOptions trace;
     }
 
 
@@ -46,7 +49,7 @@ public class RunConfiguration {
         public int timeoutMS = 0;
 
         @JsonProperty("options")
-        public Options options;
+        public @Nullable Options options;
 
     }
 
@@ -57,12 +60,12 @@ public class RunConfiguration {
     public List<String> includes;
 
     @JsonProperty("global_options")
-    public Map<String, String> globalOptions;
+    public @Nullable Map<String, String> globalOptions;
 
     @JsonProperty("options")
-    public Map<String, String> options;
+    public @Nullable Map<String, String> options;
 
-    public TraceMode getTraceMode() {
+    public @NotNull TraceMode getTraceMode() {
         String traceMode = options != null ? options.get("trace:mode") : null;
         return TraceMode.fromString(traceMode);
     }
@@ -70,12 +73,12 @@ public class RunConfiguration {
     /**
      * Loads a JSON test specification
      */
-    public static RunConfiguration fromJson(Path path) throws IOException {
+    public static @NotNull RunConfiguration fromJson(@NotNull Path path) throws IOException {
         ObjectMapper mapper = new ObjectMapper();
         return mapper.readValue(path.toFile(), RunConfiguration.class);
     }
 
-    public static RunConfiguration fromYaml(Path path) throws IOException {
+    public static @NotNull RunConfiguration fromYaml(@NotNull Path path) throws IOException {
 
         ObjectMapper mapper = new ObjectMapper(new YAMLFactory());
         return mapper.readValue(path.toFile(), RunConfiguration.class);

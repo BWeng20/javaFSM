@@ -1,5 +1,6 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -23,7 +24,7 @@ public final class FsmPackage {
      * @param files Contents by name.
      * @throws IllegalArgumentException If a name is not valid or if the main file is missing.
      */
-    public FsmPackage(String main, Map<String, String> files) {
+    public FsmPackage(@NotNull String main, @NotNull Map<String, String> files) {
         this.main = get_file_name(main);
         for (var file : files.entrySet()) {
             if (this.files.put(get_file_name(file.getKey()), file.getValue()) != null)
@@ -33,7 +34,7 @@ public final class FsmPackage {
             throw new IllegalArgumentException(String.format("The package doesn't contain '%s'", main));
     }
 
-    private static String get_file_name(String name) {
+    private static @NotNull String get_file_name(@NotNull String name) {
         if (name.startsWith("/") || name.startsWith("\\") || name.contains(":"))
             throw new IllegalArgumentException(String.format("'%s' is not a relative path", name));
         final String file_name = join("", name);
@@ -45,7 +46,7 @@ public final class FsmPackage {
     /**
      * Returns null if the result is outside the package.
      */
-    private static @Nullable String join(String folder, String path) {
+    private static @Nullable String join(@NotNull String folder, @NotNull String path) {
         final Deque<String> parts = new ArrayDeque<>();
         for (String part : (folder + "/" + path).split("[/\\\\]")) {
             if (part.equals("..")) {
@@ -61,19 +62,19 @@ public final class FsmPackage {
     /**
      * Name of the file with the FSM to start.
      */
-    public String get_main() {
+    public @NotNull String get_main() {
         return main;
     }
 
     /**
      * Names of all files.
      */
-    public Set<String> get_file_names() {
+    public @NotNull Set<String> get_file_names() {
         return Collections.unmodifiableSet(files.keySet());
     }
 
     @Nullable
-    String get_content(String name) {
+    String get_content(@NotNull String name) {
         return files.get(name);
     }
 
@@ -81,7 +82,7 @@ public final class FsmPackage {
      * Finds a file relative to the folder of another one. Returns null if there is no such file.
      */
     @Nullable
-    String find(String containing_file, String path) {
+    String find(@NotNull String containing_file, @NotNull String path) {
         final int end_of_folder = containing_file.lastIndexOf('/');
         final String name = join(end_of_folder < 0 ? "" : containing_file.substring(0, end_of_folder), path);
         return name != null && files.containsKey(name) ? name : null;

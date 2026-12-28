@@ -2,6 +2,7 @@ package com.bw.fsm.tracer;
 
 import com.bw.fsm.*;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.stream.Collectors;
@@ -19,7 +20,7 @@ public abstract class Tracer {
      * @param control Can be used to control the session until it ends.
      * @param run     Number of the run if the session was started by a {@link com.bw.fsm.FsmServer} or null.
      */
-    public void session_started(int sessionId, Fsm fsm, SessionControl control, @Nullable Integer run) {
+    public void session_started(int sessionId, @NotNull Fsm fsm, @NotNull SessionControl control, @Nullable Integer run) {
         if (StaticOptions.trace_state && this.is_trace(TraceMode.STATES)) {
             this.trace(sessionId, String.format("Session started <%s>", fsm.name));
         }
@@ -39,7 +40,7 @@ public abstract class Tracer {
     /**
      * Called by FSM if a transition is taken, before the states are exited and entered.
      */
-    public void trace_transition(int sessionId, Transition t) {
+    public void trace_transition(int sessionId, @NotNull Transition t) {
         if (StaticOptions.trace_state && this.is_trace(TraceMode.STATES)) {
             this.trace(sessionId, String.format("Transition <%s> -> <%s>", t.source,
                     t.target.stream().map(s -> s.name).collect(Collectors.joining(" "))));
@@ -50,38 +51,38 @@ public abstract class Tracer {
      * Needed by a minimalistic implementation. Default methods below call this
      * Method with a textual representation of the trace-event.
      */
-    public abstract void trace(int sessionId, String msg);
+    public abstract void trace(int sessionId, @NotNull String msg);
 
     /**
      * Enable traces for the specified scope.
      */
-    public abstract void enable_trace(TraceMode flag);
+    public abstract void enable_trace(@NotNull TraceMode flag);
 
     /**
      * Disable traces for the specified scope.
      */
-    public abstract void disable_trace(TraceMode flag);
+    public abstract void disable_trace(@NotNull TraceMode flag);
 
     /**
      * Return true if the given scape is enabled.
      */
-    public abstract boolean is_trace(TraceMode flag);
+    public abstract boolean is_trace(@NotNull TraceMode flag);
 
     /**
      * Called by FSM if a method is entered
      */
-    public abstract void enter_method(int sessionId, String what, TraceArgument... arguments);
+    public abstract void enter_method(int sessionId, @NotNull String what, @NotNull TraceArgument... arguments);
 
 
     /**
      * Called by FSM if a method is exited
      */
-    public abstract void exit_method(int sessionId, String what, TraceArgument... arguments);
+    public abstract void exit_method(int sessionId, @NotNull String what, @NotNull TraceArgument... arguments);
 
     /**
      * Called by FSM if an internal event is sent
      */
-    public void event_internal_send(int sessionId, Event what) {
+    public void event_internal_send(int sessionId, @NotNull Event what) {
         if (StaticOptions.trace_event && this.is_trace(TraceMode.EVENTS)) {
             this.trace(sessionId, String.format("Send Internal Event: %s #%s", what.name, what.invoke_id));
         }
@@ -90,7 +91,7 @@ public abstract class Tracer {
     /**
      * Called by FSM if an internal event is received
      */
-    public void event_internal_received(int sessionId, Event what) {
+    public void event_internal_received(int sessionId, @NotNull Event what) {
         if (StaticOptions.trace_event && this.is_trace(TraceMode.EVENTS)) {
             this.trace(sessionId, String.format(
                             "Received Internal Event: %s, invokeId %s, content %s, param %s",
@@ -103,7 +104,7 @@ public abstract class Tracer {
     /**
      * Called by FSM if an external event is sent
      */
-    public void event_external_sent(int fromSessionId, int toSessionId, Event what) {
+    public void event_external_sent(int fromSessionId, int toSessionId, @NotNull Event what) {
         if (StaticOptions.trace_event && this.is_trace(TraceMode.EVENTS)) {
             this.trace(fromSessionId, String.format("Send External Event: %s #%s to session #%d", what.name, what.invoke_id, toSessionId));
         }
@@ -112,7 +113,7 @@ public abstract class Tracer {
     /**
      * Called by FSM if an event is sent to a session of another program
      */
-    public void event_remote_sent(int fromSessionId, String target, Event what) {
+    public void event_remote_sent(int fromSessionId, @NotNull String target, @NotNull Event what) {
         if (StaticOptions.trace_event && this.is_trace(TraceMode.EVENTS)) {
             this.trace(fromSessionId, String.format("Send External Event: %s #%s to %s", what.name, what.invoke_id, target));
         }
@@ -121,7 +122,7 @@ public abstract class Tracer {
     /**
      * Called by FSM if an external event is received
      */
-    public void event_external_received(int sessionId, Event what) {
+    public void event_external_received(int sessionId, @NotNull Event what) {
         if (what.name.startsWith("trace.")) {
             var p = what.name.split("\\.");
             if (p.length == 3) {
@@ -144,7 +145,7 @@ public abstract class Tracer {
     /**
      * Helper for default implementations.
      */
-    protected void trace_state(int sessionId, String what, State s) {
+    protected void trace_state(int sessionId, @NotNull String what, @NotNull State s) {
         if (StaticOptions.trace_state && this.is_trace(TraceMode.STATES)) {
             if (s.name.isEmpty()) {
                 this.trace(sessionId, String.format("%s #%d", what, s.id));
@@ -157,7 +158,7 @@ public abstract class Tracer {
     /**
      * Called by FSM if a state is entered. Default implementation calls {@link Tracer#trace_state(int, String, State)}.
      */
-    public void trace_enter_state(int sessionId, State s) {
+    public void trace_enter_state(int sessionId, @NotNull State s) {
         if (StaticOptions.trace_state)
             this.trace_state(sessionId, "Enter", s);
     }
@@ -165,7 +166,7 @@ public abstract class Tracer {
     /**
      * Called by FSM if a state is left. Calls [Tracer::trace_state].
      */
-    public void trace_exit_state(int sessionId, State s) {
+    public void trace_exit_state(int sessionId, @NotNull State s) {
         if (StaticOptions.trace_state)
             this.trace_state(sessionId, "Exit", s);
     }
@@ -173,7 +174,7 @@ public abstract class Tracer {
     /**
      * Get trace mode
      */
-    public TraceMode trace_mode() {
+    public @NotNull TraceMode trace_mode() {
         if (is_trace(TraceMode.ALL)) {
             return TraceMode.ALL;
         } else if (is_trace(TraceMode.EVENTS)) {
@@ -201,11 +202,11 @@ public abstract class Tracer {
     /**
      * Creates the tracer for a new session.
      */
-    public static synchronized Tracer create_tracer() {
+    public static synchronized @NotNull Tracer create_tracer() {
         return tracer_factory.create();
     }
 
-    protected String value_to_string(Object d) {
+    protected @NotNull String value_to_string(@Nullable Object d) {
         if (d instanceof OrderedSet<?> os) {
             return "[" + os.data.stream().map(String::valueOf).collect(Collectors.joining(",")) + "]";
         } else if (d instanceof List<?> os) {
@@ -218,7 +219,7 @@ public abstract class Tracer {
         return String.valueOf(d);
     }
 
-    protected String executable_content_to_string(ExecutableContent ec) {
+    protected @NotNull String executable_content_to_string(@NotNull ExecutableContent ec) {
         StringBuilder sb = new StringBuilder(100);
         sb.append("{EC type:").append(ec.get_type());
         for (var a : ec.get_trace().entrySet()) {

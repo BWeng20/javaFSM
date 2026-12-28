@@ -1,5 +1,8 @@
 package com.bw.fsm.editor.document;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -19,7 +22,7 @@ final class IncludeReader {
      * @param path The file.
      * @param root Contains the elements of the file.
      */
-    record IncludedFile(Path path, XmlElement root) {
+    record IncludedFile(@NotNull Path path, @NotNull XmlElement root) {
     }
 
     private static final Pattern XML_DECLARATION = Pattern.compile("^\\s*<\\?xml\\s[^>]*\\?>");
@@ -32,7 +35,7 @@ final class IncludeReader {
      * @param containingFile The file that contains the element or null if this is unknown.
      * @throws DocumentException If this is not possible.
      */
-    IncludedFile read(XmlElement include, Path containingFile) throws DocumentException {
+    @NotNull IncludedFile read(@NotNull XmlElement include, @Nullable Path containingFile) throws DocumentException {
         String href = include.getValue("href");
         if (href == null) {
             throw new DocumentException("The include has no \"href\"");

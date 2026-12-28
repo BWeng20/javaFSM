@@ -3,6 +3,9 @@ package com.bw.fsm;
 import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.tracer.Tracer;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 /// Represents some external session.
 /// Holds thread-id and channel-sender to the external queue of the session.
 public class ScxmlSession {
@@ -18,15 +21,15 @@ public class ScxmlSession {
     /// Doc-id of the Invoke element that triggered this session.
     /// InvokeIds are generated if not specified, to identify the invoke element, the doc-id
     /// is used.
-    public Integer invoke_doc_id;
+    public @Nullable Integer invoke_doc_id;
 
     /// State of the invoke or null.
-    public State state;
+    public @Nullable State state;
 
     /// Number of the run this session belongs to. Null if it was not started by a FsmServer.
-    public Integer run_id;
+    public @Nullable Integer run_id;
 
-    public ScxmlSession(Integer id, BlockingQueue<Event> sender, Tracer tracer) {
+    public ScxmlSession(@NotNull Integer id, @NotNull BlockingQueue<Event> sender, @NotNull Tracer tracer) {
         this.session_id = id;
         this.sender = sender;
         this.global_data = new GlobalData(tracer);

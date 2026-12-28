@@ -2,6 +2,8 @@ package com.bw.fsm.editor.view;
 
 import com.bw.fsm.editor.document.StateType;
 
+import org.jetbrains.annotations.NotNull;
+
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -26,14 +28,14 @@ class StateForm extends JPanel {
     /**
      * @param types The possible types, the first one is selected.
      */
-    StateForm(List<StateType> types) {
+    StateForm(@NotNull List<StateType> types) {
         super(new GridBagLayout());
         type = new JComboBox<>(types.toArray(StateType[]::new));
         addRow(0, "Name", name);
         addRow(1, "Type", type);
     }
 
-    private void addRow(int row, String text, JComponent field) {
+    private void addRow(int row, @NotNull String text, @NotNull JComponent field) {
         JLabel label = new JLabel(text);
         label.setLabelFor(field);
         GridBagConstraints gc = new GridBagConstraints();
@@ -52,7 +54,7 @@ class StateForm extends JPanel {
      *
      * @return False if the dialog was cancelled.
      */
-    boolean showDialog(Component parent) {
+    boolean showDialog(@NotNull Component parent) {
         JOptionPane pane = new JOptionPane(this, JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION) {
             @Override
             public void selectInitialValue() {
@@ -66,11 +68,11 @@ class StateForm extends JPanel {
         return Integer.valueOf(JOptionPane.OK_OPTION).equals(pane.getValue());
     }
 
-    String getStateName() {
+    @NotNull String getStateName() {
         return name.getText().trim();
     }
 
-    StateType getType() {
+    @NotNull StateType getType() {
         return (StateType) type.getSelectedItem();
     }
 }

@@ -5,6 +5,8 @@ import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.expressionEngine.Expression;
 import com.bw.fsm.expressionEngine.ExpressionException;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,11 +18,11 @@ public class Array implements Expression {
         array = new ArrayList<>();
     }
 
-    public Array(List<Expression> list) {
+    public Array(@NotNull List<Expression> list) {
         array = list;
     }
 
-    public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
+    public @NotNull Data execute(@NotNull GlobalData context, boolean allow_undefined) throws ExpressionException {
         List<Data> v = new ArrayList<>(array.size());
         for (var item : this.array) {
             v.add(Expression.execute_part(item, context, allow_undefined));

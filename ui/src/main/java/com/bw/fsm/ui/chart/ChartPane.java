@@ -3,6 +3,8 @@ package com.bw.fsm.ui.chart;
 import com.bw.graph.GraphConfiguration;
 import com.bw.graph.editor.GraphPane;
 import com.bw.graph.visual.Visual;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Set;
@@ -12,7 +14,7 @@ import java.util.Set;
  */
 public class ChartPane extends GraphPane {
 
-    private transient ChartGraph graph;
+    private transient @Nullable ChartGraph graph;
     private transient Set<String> activeStates = Set.of();
     private transient Set<String> activeTransitions = Set.of();
 
@@ -27,7 +29,7 @@ public class ChartPane extends GraphPane {
      * @param chart The chart or null for none.
      * @throws IllegalArgumentException If names are not unique or if a transition uses an unknown state.
      */
-    public void setChart(StateChart chart) {
+    public void setChart(@Nullable StateChart chart) {
         graph = chart == null ? null : new ChartGraph(chart, getFont());
         activeStates = Set.of();
         activeTransitions = Set.of();
@@ -40,7 +42,7 @@ public class ChartPane extends GraphPane {
      * @param stateNames    Names of the active states.
      * @param transitionIds Ids of the active transitions.
      */
-    public void setActive(Collection<String> stateNames, Collection<String> transitionIds) {
+    public void setActive(@NotNull Collection<String> stateNames, @NotNull Collection<String> transitionIds) {
         Set<String> newStates = Set.copyOf(stateNames);
         Set<String> newTransitions = Set.copyOf(transitionIds);
         if (!newStates.equals(activeStates) || !newTransitions.equals(activeTransitions)) {
@@ -62,7 +64,7 @@ public class ChartPane extends GraphPane {
      * Without visuals below the mouse, nothing can be selected or moved.
      */
     @Override
-    protected Visual getVisualAt(float x, float y) {
+    protected @Nullable Visual getVisualAt(float x, float y) {
         return null;
     }
 }

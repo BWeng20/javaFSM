@@ -77,7 +77,7 @@ public class State {
     /**
      * The initial transition id (if the state has sub-states).
      */
-    public Transition initial;
+    public @Nullable Transition initial;
 
     /**
      * The sub-states of this state.
@@ -151,7 +151,7 @@ public class State {
      *
      * @param name The name.
      */
-    public State(String name) {
+    public State(@Nullable String name) {
         id = 0;
         doc_id = 0;
         this.name = name;

@@ -1,5 +1,7 @@
 package com.bw.graph.editor.action;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.List;
 
 /**
@@ -7,5 +9,5 @@ import java.util.List;
  *
  * @param actions The actions.
  */
-public record MultiAction(List<EditAction> actions) implements EditAction {
+public record MultiAction(@NotNull List<EditAction> actions) implements EditAction {
 }

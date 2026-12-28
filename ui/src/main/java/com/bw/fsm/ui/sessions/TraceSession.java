@@ -1,6 +1,8 @@
 package com.bw.fsm.ui.sessions;
 
 import com.bw.fsm.ui.chart.StateChart;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -41,20 +43,20 @@ public final class TraceSession {
 
     private final int id;
     private final String name;
-    private final Integer parentId;
-    private FsmRun run;
+    private final @Nullable Integer parentId;
+    private @Nullable FsmRun run;
     private final Set<String> activeStates = new LinkedHashSet<>();
     private final Set<String> lastTransitions = new LinkedHashSet<>();
     private final Deque<TraceEntry> traces = new ArrayDeque<>();
     private Phase phase = Phase.RUNNING;
     private boolean inTransitions;
-    private StateChart chart;
+    private @Nullable StateChart chart;
     private Map<String, List<String>> eventsByState = Map.of();
 
     /**
      * @param parentId Id of the session that invoked this one or null.
      */
-    TraceSession(int id, String name, Integer parentId) {
+    TraceSession(int id, @NotNull String name, @Nullable Integer parentId) {
         this.id = id;
         this.name = name;
         this.parentId = parentId;
@@ -64,42 +66,42 @@ public final class TraceSession {
         return id;
     }
 
-    public Integer getParentId() {
+    public @Nullable Integer getParentId() {
         return parentId;
     }
 
     /**
      * Gets the run this session belongs to or null if there is none.
      */
-    public FsmRun getRun() {
+    public @Nullable FsmRun getRun() {
         return run;
     }
 
-    void setRun(FsmRun run) {
+    void setRun(@NotNull FsmRun run) {
         this.run = run;
     }
 
-    public Phase getPhase() {
+    public @NotNull Phase getPhase() {
         return phase;
     }
 
-    void setPhase(Phase phase) {
+    void setPhase(@NotNull Phase phase) {
         this.phase = phase;
     }
 
     /**
      * Gets the names of the active states in the order they were entered.
      */
-    public Collection<String> getActiveStates() {
+    public @NotNull Collection<String> getActiveStates() {
         return Collections.unmodifiableCollection(activeStates);
     }
 
-    void enterState(String state) {
+    void enterState(@NotNull String state) {
         activeStates.add(state);
         inTransitions = false;
     }
 
-    void exitState(String state) {
+    void exitState(@NotNull String state) {
         activeStates.remove(state);
         inTransitions = false;
     }
@@ -107,11 +109,11 @@ public final class TraceSession {
     /**
      * Gets the ids of the transitions that were taken last. In parallel states several transitions are possible.
      */
-    public Collection<String> getLastTransitions() {
+    public @NotNull Collection<String> getLastTransitions() {
         return Collections.unmodifiableCollection(lastTransitions);
     }
 
-    void takeTransition(String transition) {
+    void takeTransition(@NotNull String transition) {
         // Transitions that are taken together are traced directly one after the other.
         if (!inTransitions) {
             lastTransitions.clear();
@@ -130,11 +132,11 @@ public final class TraceSession {
     /**
      * Gets the last traces, the oldest first.
      */
-    public List<TraceEntry> getTraces() {
+    public @NotNull List<TraceEntry> getTraces() {
         return new ArrayList<>(traces);
     }
 
-    void addTrace(TraceEntry entry) {
+    void addTrace(@NotNull TraceEntry entry) {
         if (traces.size() == MAX_TRACES) {
             traces.removeFirst();
         }
@@ -144,14 +146,14 @@ public final class TraceSession {
     /**
      * Gets the chart or null if it is not loaded yet.
      */
-    public StateChart getChart() {
+    public @Nullable StateChart getChart() {
         return chart;
     }
 
     /**
      * @param eventsByState The names of the events that are used by the transitions of each state.
      */
-    void setChart(StateChart chart, Map<String, List<String>> eventsByState) {
+    void setChart(@NotNull StateChart chart, @NotNull Map<String, List<String>> eventsByState) {
         this.chart = chart;
         this.eventsByState = eventsByState;
     }
@@ -159,7 +161,7 @@ public final class TraceSession {
     /**
      * Gets the events that are used by the transitions of the active states. The innermost states are first.
      */
-    public List<String> getExpectedEvents() {
+    public @NotNull List<String> getExpectedEvents() {
         List<String> states = new ArrayList<>(activeStates);
         Collections.reverse(states);
         return states.stream().flatMap(state -> eventsByState.getOrDefault(state, List.of()).stream()).distinct()

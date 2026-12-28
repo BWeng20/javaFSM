@@ -7,6 +7,8 @@ import com.bw.layout.LayoutNode;
 import com.bw.layout.LayoutOptions;
 import com.bw.layout.StateLayouter;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -38,7 +40,8 @@ class LevelLayout {
     /**
      * A transition to one of its targets.
      */
-    private record Connection(TransitionNode transition, int targetIndex, StateVisual source, StateVisual target) {
+    private record Connection(@NotNull TransitionNode transition, int targetIndex, @NotNull StateVisual source,
+                              @NotNull StateVisual target) {
     }
 
     private final Map<StateVisual, Rectangle2D.Float> boxes = new LinkedHashMap<>();
@@ -51,14 +54,15 @@ class LevelLayout {
      * @param width  The needed width, including everything that belongs to the state.
      * @param height The needed height.
      */
-    void addState(StateVisual state, float width, float height) {
+    void addState(@NotNull StateVisual state, float width, float height) {
         boxes.put(state, new Rectangle2D.Float(0, 0, width, height));
     }
 
     /**
      * Adds a transition. Ignored if it doesn't connect two different states of this layout.
      */
-    void addTransition(TransitionNode transition, int targetIndex, StateVisual source, StateVisual target) {
+    void addTransition(@NotNull TransitionNode transition, int targetIndex, @NotNull StateVisual source,
+                       @NotNull StateVisual target) {
         if (source != target && boxes.containsKey(source) && boxes.containsKey(target)) {
             connections.add(new Connection(transition, targetIndex, source, target));
         }
@@ -115,14 +119,14 @@ class LevelLayout {
         return top + graph.getRoot().getWidth() + GAP_Y;
     }
 
-    private boolean isConnected(StateVisual state) {
+    private boolean isConnected(@NotNull StateVisual state) {
         return connections.stream().anyMatch(connection -> connection.source() == state || connection.target() == state);
     }
 
     /**
      * Checks if the direct line between two states passes another one.
      */
-    private boolean isBlocked(Connection connection) {
+    private boolean isBlocked(@NotNull Connection connection) {
         Rectangle2D.Float source = boxes.get(connection.source());
         Rectangle2D.Float target = boxes.get(connection.target());
         boolean isForward = source.x < target.x;
@@ -165,7 +169,7 @@ class LevelLayout {
      *
      * @return The points in the direction of the transition, possibly empty.
      */
-    List<Point2D.Float> getRoute(TransitionNode transition, int targetIndex) {
+    @NotNull List<Point2D.Float> getRoute(@NotNull TransitionNode transition, int targetIndex) {
         return routes.getOrDefault(transition, Map.of()).getOrDefault(targetIndex, List.of());
     }
 }

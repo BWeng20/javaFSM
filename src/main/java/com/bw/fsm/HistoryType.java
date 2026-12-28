@@ -1,5 +1,7 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.Locale;
 
 public enum HistoryType {
@@ -10,7 +12,7 @@ public enum HistoryType {
     /**
      * Case invariant converter. Returns "None" for unknown values.
      */
-    public static HistoryType fromString(String e) {
+    public static @NotNull HistoryType fromString(@NotNull String e) {
         return switch (e.toLowerCase(Locale.CANADA)) {
             case "deep" -> Deep;
             case "shallow" -> Shallow;
@@ -26,7 +28,7 @@ public enum HistoryType {
     /**
      * Serializer Ordinal handling (possibly other values than Enum.Ordinal).
      */
-    public static HistoryType from_ordinal(int ordinal) {
+    public static @NotNull HistoryType from_ordinal(int ordinal) {
         return switch (ordinal) {
             case 1 -> Shallow;
             case 2 -> Deep;

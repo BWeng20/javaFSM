@@ -1,5 +1,7 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.Nullable;
+
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -11,14 +13,14 @@ public class ExecutableContentBlock {
     final List<ExecutableContent> content;
     public String tag;
 
-    public ExecutableContentBlock(ExecutableContent content, String tag) {
+    public ExecutableContentBlock(@Nullable ExecutableContent content, @NotNull String tag) {
         this.content = new ArrayList<>(1);
         if (content != null)
             this.content.add(content);
         this.tag = tag;
     }
 
-    public ExecutableContentBlock(@NotNull List<ExecutableContent> content, String tag) {
+    public ExecutableContentBlock(@NotNull List<ExecutableContent> content, @NotNull String tag) {
         this.content = new ArrayList<>(content);
         this.tag = tag;
     }

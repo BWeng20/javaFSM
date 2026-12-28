@@ -1,5 +1,7 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
+
 public enum TransitionType {
     Internal,
 
@@ -8,7 +10,7 @@ public enum TransitionType {
      */
     External;
 
-    public static TransitionType map_transition_type(String ts) {
+    public static @NotNull TransitionType map_transition_type(@NotNull String ts) {
         return switch (ts.toLowerCase()) {
             case "internal" -> TransitionType.Internal;
             case "external", "" -> TransitionType.External;
@@ -23,7 +25,7 @@ public enum TransitionType {
     /**
      * Serializer Ordinal handling (possibly other values than Enum.Ordinal).
      */
-    public static TransitionType from_ordinal(int ordinal) {
+    public static @NotNull TransitionType from_ordinal(int ordinal) {
         return switch (ordinal) {
             case 0 -> Internal;
             case 1 -> External;

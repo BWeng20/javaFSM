@@ -1,5 +1,7 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Iterator;
@@ -21,7 +23,7 @@ public class OrderedSet<E> {
         this(new ArrayList<>(capacity));
     }
 
-    public OrderedSet(java.util.List<E> data) {
+    public OrderedSet(@NotNull java.util.List<E> data) {
         this.data = data;
     }
 
@@ -36,7 +38,7 @@ public class OrderedSet<E> {
      * <b>W3C says</b>:<br>
      * Adds e to the set if it is not already a member
      */
-    public void add(E e) {
+    public void add(@NotNull E e) {
         if (!data.contains(e)) {
             data.add(e);
         }
@@ -46,7 +48,7 @@ public class OrderedSet<E> {
      * <b>W3C says</b>:<br>
      * Deletes e from the set
      */
-    public void delete(E e) {
+    public void delete(@NotNull E e) {
         data.remove(e);
     }
 
@@ -55,7 +57,7 @@ public class OrderedSet<E> {
      * Adds all members of s that are not already members of the set
      * (s must also be an OrderedSet)
      */
-    public void union(OrderedSet<E> s) {
+    public void union(@NotNull OrderedSet<E> s) {
         for (var si : s.data) {
             add(si);
         }
@@ -65,7 +67,7 @@ public class OrderedSet<E> {
      * <b>W3C says</b>:<br>
      * Is e a member of set?
      */
-    public boolean isMember(E e) {
+    public boolean isMember(@NotNull E e) {
         return this.data.contains(e);
     }
 
@@ -75,7 +77,7 @@ public class OrderedSet<E> {
      * <p>
      * Returns false for an empty set.
      */
-    public boolean some(Predicate<E> f) {
+    public boolean some(@NotNull Predicate<E> f) {
         for (var si : data) {
             if (f.test(si)) {
                 return true;
@@ -90,7 +92,7 @@ public class OrderedSet<E> {
      * <p>
      * Returns true for an empty set.
      */
-    public boolean every(Predicate<E> f) {
+    public boolean every(@NotNull Predicate<E> f) {
         for (var si : data) {
             if (!f.test(si)) {
                 return false;
@@ -103,7 +105,7 @@ public class OrderedSet<E> {
      * <b>W3C says</b>:<br>
      * Returns true if this set and set s have at least one member in common
      */
-    public boolean hasIntersection(OrderedSet<E> s) {
+    public boolean hasIntersection(@NotNull OrderedSet<E> s) {
         for (var si : data) {
             if (s.isMember(si)) {
                 return true;
@@ -140,17 +142,17 @@ public class OrderedSet<E> {
      * was called) retain their original ordering while any members belonging to the second set only
      * are placed after, retaining their ordering in their original set.
      */
-    public List<E> toList() {
+    public @NotNull List<E> toList() {
         return new List<>(new ArrayList<>(data));
     }
 
-    public OrderedSet<E> sort(Comparator<E> compare) {
+    public @NotNull OrderedSet<E> sort(@NotNull Comparator<E> compare) {
         OrderedSet<E> t = new OrderedSet<>(new ArrayList<>(data));
         t.data.sort(compare);
         return t;
     }
 
-    public Iterator<E> iterator() {
+    public @NotNull Iterator<E> iterator() {
         return data.iterator();
     }
 

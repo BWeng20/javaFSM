@@ -1,5 +1,8 @@
 package com.bw.fsm.editor.document;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +19,7 @@ final class XmlElement {
     /**
      * Null for the root.
      */
-    final XmlElement parent;
+    final @Nullable XmlElement parent;
     final List<XmlElement> children = new ArrayList<>();
     final List<XmlAttribute> attributes = new ArrayList<>();
 
@@ -41,7 +44,7 @@ final class XmlElement {
      */
     int end;
 
-    XmlElement(String name, XmlElement parent, int start, int nameEnd) {
+    XmlElement(@NotNull String name, @Nullable XmlElement parent, int start, int nameEnd) {
         this.name = name;
         this.parent = parent;
         this.start = start;
@@ -55,7 +58,7 @@ final class XmlElement {
         return contentEnd == end;
     }
 
-    XmlAttribute getAttribute(String attributeName) {
+    @Nullable XmlAttribute getAttribute(@NotNull String attributeName) {
         for (XmlAttribute attribute : attributes) {
             if (attribute.name().equals(attributeName)) {
                 return attribute;
@@ -64,7 +67,7 @@ final class XmlElement {
         return null;
     }
 
-    String getValue(String attributeName) {
+    @Nullable String getValue(@NotNull String attributeName) {
         XmlAttribute attribute = getAttribute(attributeName);
         return attribute == null ? null : attribute.value();
     }
@@ -72,7 +75,7 @@ final class XmlElement {
     /**
      * Gets the attribute of a namespace. All prefixes of the namespace are accepted.
      */
-    XmlAttribute getAttribute(String namespace, String localName) {
+    @Nullable XmlAttribute getAttribute(@NotNull String namespace, @NotNull String localName) {
         for (XmlAttribute attribute : attributes) {
             int colon = attribute.name().indexOf(':');
             if (colon > 0 && attribute.name().substring(colon + 1).equals(localName)
@@ -83,12 +86,12 @@ final class XmlElement {
         return null;
     }
 
-    String getPrefix() {
+    @NotNull String getPrefix() {
         int colon = name.indexOf(':');
         return colon < 0 ? "" : name.substring(0, colon);
     }
 
-    String getLocalName() {
+    @NotNull String getLocalName() {
         return name.substring(name.indexOf(':') + 1);
     }
 
@@ -98,7 +101,7 @@ final class XmlElement {
      * @param prefix The prefix or an empty string for the default namespace.
      * @return null if the prefix is unknown.
      */
-    String getNamespace(String prefix) {
+    @Nullable String getNamespace(@NotNull String prefix) {
         String declaration = prefix.isEmpty() ? XMLNS : XMLNS + ':' + prefix;
         for (XmlElement element = this; element != null; element = element.parent) {
             String namespace = element.getValue(declaration);
@@ -112,7 +115,7 @@ final class XmlElement {
     /**
      * Gets all namespaces that are valid in this element, by prefix.
      */
-    Map<String, String> getNamespaces() {
+    @NotNull Map<String, String> getNamespaces() {
         Map<String, String> namespaces = parent == null ? new TreeMap<>() : parent.getNamespaces();
         for (XmlAttribute attribute : attributes) {
             if (attribute.name().equals(XMLNS)) {
@@ -129,7 +132,7 @@ final class XmlElement {
      *
      * @return null if there is none.
      */
-    String findPrefix(String namespace) {
+    @Nullable String findPrefix(@NotNull String namespace) {
         for (XmlElement element = this; element != null; element = element.parent) {
             for (XmlAttribute attribute : element.attributes) {
                 if (attribute.name().startsWith(XMLNS + ':') && attribute.value().equals(namespace)) {

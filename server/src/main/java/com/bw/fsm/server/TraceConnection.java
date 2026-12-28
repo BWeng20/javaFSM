@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
@@ -68,8 +69,8 @@ public final class TraceConnection implements AutoCloseable {
      * @param fsm_server      Used to upload and start packages.
      * @param result_listener Called if {@link #next_message()} possibly returns a new message, by any thread.
      */
-    public TraceConnection(TraceHistory history, @Nullable String token, @Nullable FsmServer fsm_server,
-                           Runnable result_listener) {
+    public TraceConnection(@NotNull TraceHistory history, @Nullable String token, @Nullable FsmServer fsm_server,
+                           @NotNull Runnable result_listener) {
         this.history = history;
         this.token = token;
         this.fsm_server = fsm_server;
@@ -89,11 +90,11 @@ public final class TraceConnection implements AutoCloseable {
             server_requests.shutdown();
     }
 
-    private static ObjectNode create_message(String type) {
+    private static @NotNull ObjectNode create_message(@NotNull String type) {
         return JsonNodeFactory.instance.objectNode().put("type", type);
     }
 
-    private static ObjectNode create_error(String message, List<String> errors) {
+    private static @NotNull ObjectNode create_error(@Nullable String message, @NotNull List<String> errors) {
         final ObjectNode error = create_message("error").put("message", message);
         if (!errors.isEmpty()) {
             final ArrayNode list = error.putArray("errors");
@@ -102,7 +103,7 @@ public final class TraceConnection implements AutoCloseable {
         return error;
     }
 
-    private static String to_text(ObjectNode message, @Nullable JsonNode id) {
+    private static @NotNull String to_text(@NotNull ObjectNode message, @Nullable JsonNode id) {
         if (id != null)
             message.set("id", id);
         return JsonTool.to_text(message);
@@ -111,7 +112,7 @@ public final class TraceConnection implements AutoCloseable {
     /**
      * The first message, has to be sent without a request.
      */
-    public String hello() {
+    public @NotNull String hello() {
         final String version = TraceConnection.class.getPackage().getImplementationVersion();
         return to_text(create_message("hello")
                 .put("protocol", PROTOCOL_VERSION)
@@ -126,7 +127,7 @@ public final class TraceConnection implements AutoCloseable {
      *
      * @return null if the response is not available yet, see {@link #next_message()}.
      */
-    public @Nullable String handle(String text) {
+    public @Nullable String handle(@NotNull String text) {
         JsonNode id = null;
         try {
             final JsonNode request = JsonTool.parse(text);
@@ -143,7 +144,7 @@ public final class TraceConnection implements AutoCloseable {
         }
     }
 
-    private @Nullable ObjectNode handle(JsonNode request, @Nullable JsonNode id) throws RequestException {
+    private @Nullable ObjectNode handle(@NotNull JsonNode request, @Nullable JsonNode id) throws RequestException {
         final String type = get_text(request, "request");
         if (type.equals("login")) {
             final String client_token = get_text(request, "token");
@@ -197,7 +198,7 @@ public final class TraceConnection implements AutoCloseable {
         return create_message("ok");
     }
 
-    private static ObjectNode create_result(Data data) {
+    private static @NotNull ObjectNode create_result(@NotNull Data data) {
         if (data instanceof Data.Error)
             return create_error(data.toString(), List.of());
         final ObjectNode result = create_message("result");
@@ -205,7 +206,7 @@ public final class TraceConnection implements AutoCloseable {
         return result;
     }
 
-    private void add_result(ObjectNode message, @Nullable JsonNode id) {
+    private void add_result(@NotNull ObjectNode message, @Nullable JsonNode id) {
         results.add(to_text(message, id));
         result_listener.run();
     }
@@ -213,7 +214,8 @@ public final class TraceConnection implements AutoCloseable {
     /**
      * Reading documents and waiting for the end of a run needs some time, so it's done by another thread.
      */
-    private void use_server(String type, JsonNode request, @Nullable JsonNode id) throws RequestException {
+    private void use_server(@NotNull String type, @NotNull JsonNode request, @Nullable JsonNode id)
+            throws RequestException {
         if (fsm_server == null)
             throw new RequestException("This program can't start uploaded FSMs");
         if (server_requests == null) {
@@ -233,7 +235,8 @@ public final class TraceConnection implements AutoCloseable {
         });
     }
 
-    private static ObjectNode handle_server_request(FsmServer server, String type, JsonNode request)
+    private static @NotNull ObjectNode handle_server_request(@NotNull FsmServer server, @NotNull String type,
+                                                             @NotNull JsonNode request)
             throws RequestException {
         return switch (type) {
             case "upload" -> {
@@ -273,7 +276,7 @@ public final class TraceConnection implements AutoCloseable {
         };
     }
 
-    private static ObjectNode add_run(ObjectNode node, RunInfo info) {
+    private static @NotNull ObjectNode add_run(@NotNull ObjectNode node, @NotNull RunInfo info) {
         node.put("run", info.run());
         if (info.name() != null)
             node.put("name", info.name());
@@ -281,33 +284,33 @@ public final class TraceConnection implements AutoCloseable {
                 .put("session", info.session()).put("phase", info.phase().name());
     }
 
-    private static RequestException illegal_member(String name, String expected) {
+    private static @NotNull RequestException illegal_member(@NotNull String name, @NotNull String expected) {
         return new RequestException(String.format("Illegal request: '%s' has to be %s", name, expected));
     }
 
-    private static String get_text(JsonNode request, String name) throws RequestException {
+    private static @NotNull String get_text(@NotNull JsonNode request, @NotNull String name) throws RequestException {
         final JsonNode value = request.path(name);
         if (!value.isTextual())
             throw illegal_member(name, "a text");
         return value.textValue();
     }
 
-    private static long get_long(JsonNode request, String name, long max) throws RequestException {
+    private static long get_long(@NotNull JsonNode request, @NotNull String name, long max) throws RequestException {
         final JsonNode value = request.path(name);
         if (!value.isIntegralNumber() || !value.canConvertToLong() || value.longValue() < 0 || value.longValue() > max)
             throw illegal_member(name, "a number, starting with 0");
         return value.longValue();
     }
 
-    private static int get_int(JsonNode request, String name) throws RequestException {
+    private static int get_int(@NotNull JsonNode request, @NotNull String name) throws RequestException {
         return (int) get_long(request, name, Integer.MAX_VALUE);
     }
 
-    private static @Nullable Integer get_version(JsonNode request) throws RequestException {
+    private static @Nullable Integer get_version(@NotNull JsonNode request) throws RequestException {
         return request.path("version").isNull() || !request.has("version") ? null : get_int(request, "version");
     }
 
-    private static Map<String, String> get_files(JsonNode request) throws RequestException {
+    private static @NotNull Map<String, String> get_files(@NotNull JsonNode request) throws RequestException {
         final JsonNode files = request.path("files");
         if (!files.isObject())
             throw illegal_member("files", "an object");
@@ -320,7 +323,7 @@ public final class TraceConnection implements AutoCloseable {
         return contents;
     }
 
-    private static List<ParamPair> get_parameters(JsonNode request) throws RequestException {
+    private static @NotNull List<ParamPair> get_parameters(@NotNull JsonNode request) throws RequestException {
         final List<ParamPair> parameters = new ArrayList<>();
         final JsonNode data = request.path("data");
         if (data.isObject()) {
@@ -332,7 +335,7 @@ public final class TraceConnection implements AutoCloseable {
         return parameters;
     }
 
-    private static Data to_data(JsonNode node) throws RequestException {
+    private static @NotNull Data to_data(@NotNull JsonNode node) throws RequestException {
         try {
             return Json.to_data(node, Long.MAX_VALUE);
         } catch (IllegalArgumentException e) {
@@ -340,7 +343,7 @@ public final class TraceConnection implements AutoCloseable {
         }
     }
 
-    private static Event create_event(JsonNode request) throws RequestException {
+    private static @NotNull Event create_event(@NotNull JsonNode request) throws RequestException {
         final String name = get_text(request, "event");
         if (name.isEmpty() || name.chars().anyMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c)))
             throw new RequestException(String.format("Illegal event name '%s'", name));
@@ -354,7 +357,7 @@ public final class TraceConnection implements AutoCloseable {
     /**
      * The duration doesn't depend on the number of matching characters.
      */
-    private static boolean is_same_token(String expected, String token) {
+    private static boolean is_same_token(@NotNull String expected, @NotNull String token) {
         return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8));
     }
 

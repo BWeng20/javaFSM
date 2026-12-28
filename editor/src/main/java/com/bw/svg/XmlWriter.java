@@ -1,5 +1,8 @@
 package com.bw.svg;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.io.PrintWriter;
 import java.io.Writer;
 import java.util.Stack;
@@ -30,7 +33,7 @@ public class XmlWriter extends PrintWriter {
      *
      * @param out The output writer
      */
-    public XmlWriter(Writer out) {
+    public XmlWriter(@NotNull Writer out) {
         super(out);
         _lineIndent.append("\n ");
     }
@@ -40,7 +43,7 @@ public class XmlWriter extends PrintWriter {
      *
      * @param tag A element tag name.
      */
-    public void startElement(String tag) {
+    public void startElement(@NotNull String tag) {
         if ((!_tagStack.empty()) && !_elementHasContent)
             write(">");
         _tagStack.push(tag);
@@ -88,7 +91,7 @@ public class XmlWriter extends PrintWriter {
      * @param attribute The name of the attribute (without '=').
      * @param value     The value.
      */
-    public void writeAttribute(String attribute, String value) {
+    public void writeAttribute(@NotNull String attribute, @Nullable String value) {
         if (value != null) {
             writeAttributeProlog();
             write(attribute);
@@ -105,7 +108,7 @@ public class XmlWriter extends PrintWriter {
      * @param attribute The name of the attribute (without ':').
      * @param value     The value.
      */
-    public void writeAttribute(String attribute, float value) {
+    public void writeAttribute(@NotNull String attribute, float value) {
         writeAttributeProlog();
         write(attribute);
         writeAssign();
@@ -119,7 +122,7 @@ public class XmlWriter extends PrintWriter {
      *
      * @param text The unescaped text.
      */
-    public void writeEscaped(CharSequence text) {
+    public void writeEscaped(@NotNull CharSequence text) {
         final int N = text.length();
         for (int i = 0; i < N; ++i) {
             final char c = text.charAt(i);
@@ -138,7 +141,7 @@ public class XmlWriter extends PrintWriter {
      *
      * @param text The unescaped attribute text.
      */
-    public void writeEscapedAttributeValue(CharSequence text) {
+    public void writeEscapedAttributeValue(@NotNull CharSequence text) {
         final int N = text.length();
         for (int i = 0; i < N; ++i) {
             final char c = text.charAt(i);
@@ -167,7 +170,7 @@ public class XmlWriter extends PrintWriter {
      * @param precisionFactor The precision factor. E.g. 1000 for 3 digits
      * @return The string representation.
      */
-    public static String floatToString(float value, float precisionFactor) {
+    public static @NotNull String floatToString(float value, float precisionFactor) {
         value = (float) Math.floor(0.5f + (value * precisionFactor)) / precisionFactor;
         return (value == Math.ceil(value)) ? Long.toString((long) value) : Float.toString(value);
     }

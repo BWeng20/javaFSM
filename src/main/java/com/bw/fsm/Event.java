@@ -1,5 +1,8 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 /**
  * <b>W3C says</b>:<p>
  * <b>The Internal Structure of Events.</b><p>
@@ -45,27 +48,28 @@ public class Event {
 
     public String name;
     public EventType etype;
-    public String sendid;
-    public String origin;
-    public String origin_type;
-    public String invoke_id;
+    public @Nullable String sendid;
+    public @Nullable String origin;
+    public @Nullable String origin_type;
+    public @Nullable String invoke_id;
 
     /**
      * Name-Value pairs from &lt;param> elements.
      */
-    public java.util.List<ParamPair> param_values;
+    public @Nullable java.util.List<ParamPair> param_values;
 
     /**
      * Content from &lt;content> element.
      */
-    public Data content;
+    public @Nullable Data content;
 
     public Event() {
         this.name = "";
         this.etype = EventType.external;
     }
 
-    public Event(String prefix, String id, java.util.List<ParamPair> data_params, Data data_content, EventType event_type) {
+    public Event(@NotNull String prefix, @Nullable String id, @Nullable java.util.List<ParamPair> data_params,
+                 @Nullable Data data_content, @NotNull EventType event_type) {
         this.name = String.format("%s%s", prefix, id);
         this.etype = event_type;
         this.sendid = null;
@@ -76,14 +80,15 @@ public class Event {
         this.origin_type = null;
     }
 
-    public static Event new_simple(String name) {
+    public static @NotNull Event new_simple(@NotNull String name) {
         Event event = new Event();
         event.name = name;
         return event;
     }
 
-    public static Event new_event(String prefix, String id, java.util.List<ParamPair> dataParams,
-                                  Data dataContent, EventType eventType) {
+    public static @NotNull Event new_event(@NotNull String prefix, @NotNull String id,
+                                           @Nullable java.util.List<ParamPair> dataParams, @Nullable Data dataContent,
+                                           @NotNull EventType eventType) {
         Event event = new Event();
         event.name = prefix + id;
         event.etype = eventType;
@@ -92,14 +97,14 @@ public class Event {
         return event;
     }
 
-    public static Event error(String name) {
+    public static @NotNull Event error(@NotNull String name) {
         Event event = new Event();
         event.name = "error." + name;
         event.etype = EventType.platform;
         return event;
     }
 
-    public static Event error_execution_with_event(Event event) {
+    public static @NotNull Event error_execution_with_event(@NotNull Event event) {
         Event err = new Event();
         err.name = ERROR_EXECUTION;
         err.etype = EventType.platform;
@@ -110,7 +115,7 @@ public class Event {
         return err;
     }
 
-    public static Event error_execution(String sendId, String invokeId) {
+    public static @NotNull Event error_execution(@Nullable String sendId, @Nullable String invokeId) {
         Event err = new Event();
         err.name = ERROR_EXECUTION;
         err.etype = EventType.platform;
@@ -119,7 +124,7 @@ public class Event {
         return err;
     }
 
-    public static Event error_communication(Event event) {
+    public static @NotNull Event error_communication(@NotNull Event event) {
         Event err = new Event();
         err.name = "error.communication";
         err.etype = EventType.platform;
@@ -137,7 +142,7 @@ public class Event {
         return Fsm.EVENT_CANCEL_SESSION.equals(name) || Fsm.EVENT_WAKE_UP.equals(name);
     }
 
-    public Event get_copy() {
+    public @NotNull Event get_copy() {
         Event copy = new Event();
         copy.name = this.name;
         copy.etype = this.etype;

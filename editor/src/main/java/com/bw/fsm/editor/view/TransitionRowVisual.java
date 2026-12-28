@@ -9,6 +9,8 @@ import com.bw.graph.primitive.Text;
 import com.bw.graph.visual.GenericPrimitiveVisual;
 import com.bw.graph.visual.VisualFlags;
 import com.bw.svg.SVGWriter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
@@ -34,8 +36,8 @@ class TransitionRowVisual extends GenericPrimitiveVisual {
     private final float _textWidth;
     private final float _height;
 
-    TransitionRowVisual(StateVisual source, TransitionNode transition, String text, float distance,
-                        GraphConfiguration configuration, FsmStyles styles) {
+    TransitionRowVisual(@NotNull StateVisual source, @NotNull TransitionNode transition, @NotNull String text,
+                        float distance, @NotNull GraphConfiguration configuration, @NotNull FsmStyles styles) {
         super(null, configuration, styles.edge());
         _source = source;
         _transition = transition;
@@ -55,22 +57,22 @@ class TransitionRowVisual extends GenericPrimitiveVisual {
         followSource();
     }
 
-    private static float getTextWidth(String text, FsmStyles styles) {
+    private static float getTextWidth(@NotNull String text, @NotNull FsmStyles styles) {
         return styles.edge().getFontMetrics().stringWidth(text);
     }
 
-    static float getHeight(FsmStyles styles) {
+    static float getHeight(@NotNull FsmStyles styles) {
         return styles.edge().getFontMetrics().getHeight();
     }
 
     /**
      * Gets the needed width, from the left border of the source.
      */
-    static float getWidth(String text, FsmStyles styles) {
+    static float getWidth(@NotNull String text, @NotNull FsmStyles styles) {
         return TEXT_X + getTextWidth(text, styles) + TEXT_MARGIN;
     }
 
-    TransitionNode getTransition() {
+    @NotNull TransitionNode getTransition() {
         return _transition;
     }
 
@@ -80,19 +82,19 @@ class TransitionRowVisual extends GenericPrimitiveVisual {
     }
 
     @Override
-    public void draw(Graphics2D g2) {
+    public void draw(@NotNull Graphics2D g2) {
         followSource();
         super.draw(g2);
     }
 
     @Override
-    public Rectangle2D.Float getAbsoluteBounds2D(Graphics2D g2) {
+    public @NotNull Rectangle2D.Float getAbsoluteBounds2D(@Nullable Graphics2D g2) {
         followSource();
         return super.getAbsoluteBounds2D(g2);
     }
 
     @Override
-    public void toSVG(SVGWriter sw, Graphics2D g2) {
+    public void toSVG(@NotNull SVGWriter sw, @NotNull Graphics2D g2) {
         followSource();
         super.toSVG(sw, g2);
     }
@@ -108,7 +110,7 @@ class TransitionRowVisual extends GenericPrimitiveVisual {
     }
 
     @Override
-    public DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
+    public @Nullable DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
         return null;
     }
 

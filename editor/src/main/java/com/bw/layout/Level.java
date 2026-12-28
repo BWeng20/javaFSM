@@ -1,5 +1,8 @@
 package com.bw.layout;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -30,7 +33,7 @@ final class Level {
         /**
          * The child or null for a waypoint.
          */
-        final LayoutNode node;
+        final @Nullable LayoutNode node;
         final int width;
         final int height;
 
@@ -46,7 +49,7 @@ final class Level {
         final List<Item> below = new ArrayList<>();
         final List<Link> links = new ArrayList<>();
 
-        Item(LayoutNode node, int width, int height) {
+        Item(@Nullable LayoutNode node, int width, int height) {
             this.node = node;
             this.width = width;
             this.height = height;
@@ -66,7 +69,7 @@ final class Level {
         Item lower;
         final List<Item> waypoints = new ArrayList<>();
 
-        Link(LayoutEdge edge, Item from, Item to) {
+        Link(@NotNull LayoutEdge edge, @NotNull Item from, @NotNull Item to) {
             this.edge = edge;
             this.upper = from;
             this.lower = to;
@@ -88,7 +91,7 @@ final class Level {
     private int[] rowTop;
     private int[] rowBottom;
 
-    Level(LayoutNode parent, LayoutOptions options) {
+    Level(@NotNull LayoutNode parent, @NotNull LayoutOptions options) {
         this.parent = parent;
         this.options = options;
     }
@@ -98,7 +101,7 @@ final class Level {
      *
      * @param edges The edges between different children or between nodes inside of them.
      */
-    void layout(List<LayoutEdge> edges) {
+    void layout(@NotNull List<LayoutEdge> edges) {
         for (LayoutNode child : parent.getChildren()) {
             items.add(new Item(child, child.width, child.height));
         }
@@ -114,7 +117,7 @@ final class Level {
         assignY();
     }
 
-    private Item getItem(LayoutNode inner) {
+    private @NotNull Item getItem(@NotNull LayoutNode inner) {
         return items.get(parent.childOnPathTo(inner).index);
     }
 
@@ -123,7 +126,7 @@ final class Level {
      *
      * @return All items, sorted so that all edges lead to a later item.
      */
-    private List<Item> turnLoops() {
+    private @NotNull List<Item> turnLoops() {
         List<Item> sorted = new ArrayList<>(items.size());
         // Without recursion, as the number of items is not limited.
         List<Item> path = new ArrayList<>();
@@ -169,7 +172,7 @@ final class Level {
         return sorted;
     }
 
-    private void createRows(List<Item> sorted) {
+    private void createRows(@NotNull List<Item> sorted) {
         boolean[] hasUpper = new boolean[items.size()];
         int last = 0;
         for (Item item : sorted) {
@@ -212,7 +215,7 @@ final class Level {
         }
     }
 
-    private static void connect(Item upper, Item lower) {
+    private static void connect(@NotNull Item upper, @NotNull Item lower) {
         upper.below.add(lower);
         lower.above.add(upper);
     }
@@ -254,7 +257,7 @@ final class Level {
         }
     }
 
-    private List<List<Item>> copyRows() {
+    private @NotNull List<List<Item>> copyRows() {
         List<List<Item>> copy = new ArrayList<>(rows.size());
         for (List<Item> row : rows) {
             copy.add(new ArrayList<>(row));
@@ -262,7 +265,7 @@ final class Level {
         return copy;
     }
 
-    private static void updatePositions(List<Item> row) {
+    private static void updatePositions(@NotNull List<Item> row) {
         for (int i = 0; i < row.size(); i++) {
             row.get(i).position = i;
         }
@@ -359,7 +362,7 @@ final class Level {
     /**
      * Gets the distance between the center of an item and the previous one.
      */
-    private double getDistance(List<Item> row, int index) {
+    private double getDistance(@NotNull List<Item> row, int index) {
         Item previous = row.get(index - 1);
         Item item = row.get(index);
         int gap;
@@ -414,11 +417,11 @@ final class Level {
         }
     }
 
-    int getTop(Item item) {
+    int getTop(@NotNull Item item) {
         return rowTop[item.row];
     }
 
-    int getBottom(Item item) {
+    int getBottom(@NotNull Item item) {
         return rowBottom[item.row];
     }
 

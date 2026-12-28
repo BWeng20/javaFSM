@@ -1,5 +1,8 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.HashMap;
 
 /// *W3C says*:
@@ -19,19 +22,19 @@ public class HashTable<K, T> {
         this.data.clear();
     }
 
-    public void put(K k, T v) {
+    public void put(@NotNull K k, @Nullable T v) {
         this.data.put(k, v);
     }
 
-    public void put_all(HashTable<K, T> t) {
+    public void put_all(@NotNull HashTable<K, T> t) {
         this.data.putAll(t.data);
     }
 
-    public boolean has(K k) {
+    public boolean has(@NotNull K k) {
         return this.data.containsKey(k);
     }
 
-    public T get(K k) {
+    public @Nullable T get(@NotNull K k) {
         return this.data.get(k);
     }
 }

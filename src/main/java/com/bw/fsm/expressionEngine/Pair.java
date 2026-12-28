@@ -1,11 +1,13 @@
 package com.bw.fsm.expressionEngine;
 
+import org.jetbrains.annotations.NotNull;
+
 public final class Pair {
 
     public Expression key;
     public Expression value;
 
-    public Pair(Expression key, Expression value) {
+    public Pair(@NotNull Expression key, @NotNull Expression value) {
         this.key = key;
         this.value = value;
     }

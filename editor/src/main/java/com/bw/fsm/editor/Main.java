@@ -6,6 +6,8 @@ import com.bw.fsm.editor.document.ScxmlFile;
 import com.bw.fsm.editor.document.StateNode;
 import com.bw.fsm.editor.view.SvgExport;
 import com.formdev.flatlaf.FlatDarkLaf;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.swing.SwingUtilities;
 import java.io.IOException;
@@ -27,7 +29,7 @@ public final class Main {
     private Main() {
     }
 
-    public static void main(String[] args) {
+    public static void main(String @NotNull [] args) {
         if (args.length > 0 && args[0].startsWith("-")) {
             if (args[0].equals("-export") && (args.length == 3 || args.length == 4)) {
                 try {
@@ -58,7 +60,8 @@ public final class Main {
         });
     }
 
-    static void export(Path svgFile, Path scxmlFile, String stateId) throws IOException, DocumentException {
+    static void export(@NotNull Path svgFile, @NotNull Path scxmlFile, @Nullable String stateId)
+            throws IOException, DocumentException {
         ScxmlDocument document = new ScxmlDocument(new ScxmlFile(scxmlFile).getText(), scxmlFile);
         StateNode level = stateId == null ? document.getRoot() : document.getState(stateId);
         if (level == null) {

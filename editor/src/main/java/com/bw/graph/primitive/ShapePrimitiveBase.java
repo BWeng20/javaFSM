@@ -4,6 +4,8 @@ import com.bw.graph.DrawStyle;
 import com.bw.graph.GraphConfiguration;
 import com.bw.graph.util.Dimension2DFloat;
 import com.bw.graph.visual.VisualFlags;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Graphics2D;
 import java.awt.Shape;
@@ -34,13 +36,15 @@ public abstract class ShapePrimitiveBase extends DrawPrimitive<JComponent> {
      * @param style  The local style or null if parent style shall be used.
      * @param flags  The initial flags. @see {@link VisualFlags}
      */
-    protected ShapePrimitiveBase(float x, float y, GraphConfiguration config, DrawStyle style, int flags) {
+    protected ShapePrimitiveBase(float x, float y, @NotNull GraphConfiguration config, @NotNull DrawStyle style,
+                                 int flags) {
         super(x, y, config, style, flags);
         this._fill = false;
     }
 
     @Override
-    public Rectangle2D.Float getBounds2D(float basePositionX, float basePositionY, Graphics2D graphics) {
+    public @NotNull Rectangle2D.Float getBounds2D(float basePositionX, float basePositionY,
+                                                  @Nullable Graphics2D graphics) {
         final Rectangle2D bounds = _shape.getBounds2D();
         final var relPos = getRelativePosition();
         return new Rectangle2D.Float(
@@ -55,7 +59,7 @@ public abstract class ShapePrimitiveBase extends DrawPrimitive<JComponent> {
      * @param g2 The graphics context, translates to target position.
      */
     @Override
-    protected void drawRelative(Graphics2D g2) {
+    protected void drawRelative(@NotNull Graphics2D g2) {
         if (_shape != null) {
             if (_fill && _style.getFillPaint() != null) {
                 g2.setPaint(_style.getFillPaint());
@@ -74,7 +78,7 @@ public abstract class ShapePrimitiveBase extends DrawPrimitive<JComponent> {
      * @return The dimension.
      */
     @Override
-    protected Dimension2DFloat getInnerDimension(Graphics2D graphics) {
+    protected @NotNull Dimension2DFloat getInnerDimension(@Nullable Graphics2D graphics) {
         if (_shape != null) {
             Rectangle2D bounds = _shape.getBounds2D();
             return new Dimension2DFloat((float) bounds.getWidth(), (float) bounds.getHeight());
@@ -105,7 +109,7 @@ public abstract class ShapePrimitiveBase extends DrawPrimitive<JComponent> {
      *
      * @return The shape.
      */
-    public Shape getShape() {
+    public @NotNull Shape getShape() {
         return _shape;
     }
 

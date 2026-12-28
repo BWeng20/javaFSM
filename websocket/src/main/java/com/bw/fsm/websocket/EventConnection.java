@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.crypto.Mac;
@@ -78,16 +79,16 @@ final class EventConnection {
     /**
      * The event has to be sent to a local session, the result has to be passed to {@link #answer(long, String)}.
      */
-    record ReceivedEvent(long id, RemoteTarget target, Event event) implements Received {
+    record ReceivedEvent(long id, @NotNull RemoteTarget target, @NotNull Event event) implements Received {
     }
 
     /**
      * The other program rejected an event. The handler must not be called as long as the connection is locked.
      */
-    record Failed(Consumer<String> on_failure, String message) implements Received {
+    record Failed(@NotNull Consumer<String> on_failure, @NotNull String message) implements Received {
     }
 
-    private record Unconfirmed(int size, Consumer<String> on_failure) {
+    private record Unconfirmed(int size, @NotNull Consumer<String> on_failure) {
     }
 
     /**
@@ -113,7 +114,7 @@ final class EventConnection {
     private int unconfirmed_size = 0;
     private long last_id = 0;
 
-    private EventConnection(String program, @Nullable String token, Phase phase) {
+    private EventConnection(@NotNull String program, @Nullable String token, @NotNull Phase phase) {
         this.program = program;
         this.token = token;
         this.phase = phase;
@@ -122,7 +123,7 @@ final class EventConnection {
     /**
      * A connection that was opened by this program.
      */
-    static EventConnection opened(String program, @Nullable String token) {
+    static @NotNull EventConnection opened(@NotNull String program, @Nullable String token) {
         return new EventConnection(program, token, Phase.wait_for_hello);
     }
 
@@ -131,7 +132,7 @@ final class EventConnection {
      *
      * @param token If set, the other program needs to know it.
      */
-    static EventConnection accepted(String program, @Nullable String token) {
+    static @NotNull EventConnection accepted(@NotNull String program, @Nullable String token) {
         final var connection = new EventConnection(program, token, Phase.wait_for_login);
         final ObjectNode hello = create_message("hello").put("protocol", PROTOCOL_NAME)
                 .put("version", PROTOCOL_VERSION).put("program", program);
@@ -146,7 +147,7 @@ final class EventConnection {
     /**
      * Gets random bytes as hexadecimal text.
      */
-    static String random_text(int size) {
+    static @NotNull String random_text(int size) {
         final byte[] bytes = new byte[size];
         RANDOM.nextBytes(bytes);
         return HexFormat.of().formatHex(bytes);
@@ -155,7 +156,7 @@ final class EventConnection {
     /**
      * The proof to know the token. The token itself is never sent.
      */
-    static String create_proof(String token, String challenge, String program) {
+    static @NotNull String create_proof(@NotNull String token, @Nullable String challenge, @NotNull String program) {
         try {
             final Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(token.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
@@ -167,11 +168,11 @@ final class EventConnection {
         }
     }
 
-    private static ObjectNode create_message(String type) {
+    private static @NotNull ObjectNode create_message(@NotNull String type) {
         return JsonNodeFactory.instance.objectNode().put("type", type);
     }
 
-    private static String to_text(ObjectNode message) {
+    private static @NotNull String to_text(@NotNull ObjectNode message) {
         try {
             return MAPPER.writeValueAsString(message);
         } catch (JsonProcessingException e) {
@@ -179,7 +180,7 @@ final class EventConnection {
         }
     }
 
-    private void add_answer(ObjectNode message) {
+    private void add_answer(@NotNull ObjectNode message) {
         answers.add(to_text(message));
     }
 
@@ -217,7 +218,7 @@ final class EventConnection {
      * @return false if the connection is closed, another one can be used.
      * @throws IOException If the event can't be sent by any connection.
      */
-    boolean send(ObjectNode message, Consumer<String> on_failure) throws IOException {
+    boolean send(@NotNull ObjectNode message, @NotNull Consumer<String> on_failure) throws IOException {
         if (phase == Phase.closed)
             return false;
         final long id = last_id + 1;
@@ -240,7 +241,7 @@ final class EventConnection {
      * @return null if there is nothing to do.
      * @throws ProtocolException The connection can't be used anymore.
      */
-    @Nullable Received receive(String text) throws ProtocolException {
+    @Nullable Received receive(@NotNull String text) throws ProtocolException {
         final JsonNode message;
         final String type;
         try {
@@ -295,7 +296,7 @@ final class EventConnection {
         throw new ProtocolException(String.format("Unexpected message '%s' in phase '%s'", type, phase));
     }
 
-    private void handle_hello(JsonNode message) throws ProtocolException {
+    private void handle_hello(@NotNull JsonNode message) throws ProtocolException {
         final String protocol = RemoteEvents.get_text(message, "protocol");
         if (!protocol.equals(PROTOCOL_NAME))
             throw new ProtocolException(String.format("Unknown protocol '%s'", protocol));
@@ -311,7 +312,7 @@ final class EventConnection {
         add_answer(login);
     }
 
-    private void handle_login(JsonNode message) throws ProtocolException {
+    private void handle_login(@NotNull JsonNode message) throws ProtocolException {
         check_version(message);
         final String other_program = RemoteEvents.get_text(message, "program");
         if (!PROGRAM_PATTERN.matcher(other_program).matches())
@@ -328,14 +329,14 @@ final class EventConnection {
         add_answer(create_message("welcome"));
     }
 
-    private static void check_version(JsonNode message) throws ProtocolException {
+    private static void check_version(@NotNull JsonNode message) throws ProtocolException {
         final JsonNode version = message.get("version");
         if (version == null || !version.isInt() || version.intValue() != PROTOCOL_VERSION)
             throw new ProtocolException(String.format(
                     "Version %s of the protocol is not supported, %d is expected", version, PROTOCOL_VERSION));
     }
 
-    private @Nullable Received handle_event(JsonNode message) throws IllegalArgumentException {
+    private @Nullable Received handle_event(@NotNull JsonNode message) throws IllegalArgumentException {
         final long id = get_id(message);
         try {
             final RemoteTarget target = RemoteTarget.parse(RemoteEvents.get_text(message, "target"));
@@ -346,7 +347,7 @@ final class EventConnection {
         }
     }
 
-    private static long get_id(JsonNode message) throws IllegalArgumentException {
+    private static long get_id(@NotNull JsonNode message) throws IllegalArgumentException {
         final JsonNode id = message.get("id");
         if (id == null || !id.isIntegralNumber() || !id.canConvertToLong())
             throw new IllegalArgumentException("Illegal message: 'id' is missing or no number");
@@ -374,7 +375,7 @@ final class EventConnection {
     /**
      * Creates the message to inform the other program that the connection can't be used anymore.
      */
-    static String create_failure(String message) {
+    static @NotNull String create_failure(@Nullable String message) {
         return to_text(create_message("error").put("message", message));
     }
 
@@ -383,7 +384,7 @@ final class EventConnection {
      *
      * @return The handlers of all events that are not confirmed.
      */
-    List<Consumer<String>> close() {
+    @NotNull List<Consumer<String>> close() {
         phase = Phase.closed;
         answers.clear();
         events.clear();

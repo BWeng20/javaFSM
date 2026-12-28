@@ -3,6 +3,9 @@ package com.bw.graph.visual;
 import com.bw.graph.DrawStyle;
 import com.bw.graph.GraphConfiguration;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 
 /**
@@ -14,7 +17,7 @@ public abstract class VisualContainer extends Visual {
      *
      * @param id The identification. Can be null.
      */
-    protected VisualContainer(Object id, GraphConfiguration configuration, DrawStyle style) {
+    protected VisualContainer(@Nullable Object id, @NotNull GraphConfiguration configuration, @NotNull DrawStyle style) {
         super(id, configuration, style);
     }
 
@@ -24,10 +27,10 @@ public abstract class VisualContainer extends Visual {
      *
      * @return Collection of visuals.
      */
-    public abstract List<Visual> getVisuals();
+    public abstract @NotNull List<Visual> getVisuals();
 
     @Override
-    public Visual getVisualAt(float x, float y) {
+    public @NotNull Visual getVisualAt(float x, float y) {
         Visual match = this;
         int bestZ = -1;
         for (Visual v : getVisuals()) {

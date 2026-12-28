@@ -1,5 +1,7 @@
 package com.bw.fsm.expressionEngine;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
  * Lexer for Expressions. <br>
  * Generates tokens from text.
@@ -30,14 +32,14 @@ public class ExpressionLexer {
      */
     private final boolean reject_assignments;
 
-    public ExpressionLexer(CharSequence text) {
+    public ExpressionLexer(@NotNull CharSequence text) {
         this(text, false);
     }
 
     /**
      * @param is_condition If true, assignments are illegal.
      */
-    public ExpressionLexer(CharSequence text, boolean is_condition) {
+    public ExpressionLexer(@NotNull CharSequence text, boolean is_condition) {
         chars = text.toString();
         reject_assignments = is_condition;
     }
@@ -45,14 +47,14 @@ public class ExpressionLexer {
     /**
      * Get the location of the last token.
      */
-    public Location token_location() {
+    public @NotNull Location token_location() {
         return new Location(token_start, pos);
     }
 
     /**
      * Get the text at the location for messages. Strings have their own delimiters.
      */
-    public String quoted_text_at(Location location) {
+    public @NotNull String quoted_text_at(@NotNull Location location) {
         String text = chars.substring(location.start(), location.end());
         boolean is_string = !text.isEmpty() && is_string_delimiter(text.charAt(0));
         if (text.length() > MAX_QUOTED_LENGTH)
@@ -63,7 +65,7 @@ public class ExpressionLexer {
     /**
      * Creates an exception, the start of the location is added to the message.
      */
-    public ExpressionException error_at(String message, Location location) {
+    public @NotNull ExpressionException error_at(@NotNull String message, @NotNull Location location) {
         final int column = location.start() - chars.lastIndexOf('\n', location.start() - 1);
         if (chars.indexOf('\n') >= 0) {
             final long line = chars.substring(0, location.start()).chars().filter(c -> c == '\n').count() + 1;
@@ -113,7 +115,7 @@ public class ExpressionLexer {
     /// Read a String.\
     /// delimiter - The delimiter\
     /// Escape sequences see String state-chart on JSON.org.
-    public Token<?> read_string(char delimiter) throws ExpressionException {
+    public @NotNull Token<?> read_string(char delimiter) throws ExpressionException {
         boolean escape = false;
         char c;
         while (true) {
@@ -155,7 +157,7 @@ public class ExpressionLexer {
     }
 
     /// Read (possible combined) operators
-    public Token<?> read_operator(char first) throws ExpressionException {
+    public @NotNull Token<?> read_operator(char first) throws ExpressionException {
         Operator op =
                 switch (first) {
                     case '-' -> Operator.Minus;
@@ -203,7 +205,7 @@ public class ExpressionLexer {
 
     /// Read a JSON Number (see state chart at JSON.org).
     /// c - The starting character.
-    public Token<?> read_number(char c) throws ExpressionException {
+    public @NotNull Token<?> read_number(char c) throws ExpressionException {
         // States:
         // 0: Init
         // 1: In fix-point part
@@ -323,11 +325,11 @@ public class ExpressionLexer {
     private static final char[] no_stops = new char[0];
 
     /// Parse and return the next token.
-    public Token<?> next_token() throws ExpressionException {
+    public @NotNull Token<?> next_token() throws ExpressionException {
         return next_token_with_stop(no_stops);
     }
 
-    public Token<?> next_token_with_stop(char[] hard_stops) throws ExpressionException {
+    public @NotNull Token<?> next_token_with_stop(char @NotNull [] hard_stops) throws ExpressionException {
         return next_token_in_context(hard_stops, false);
     }
 
@@ -337,7 +339,8 @@ public class ExpressionLexer {
      * @param after_operand True if the previous token was an operand. In this case
      *                      '-' and '.' can't be the start of a number ("a-1", "a.b").
      */
-    public Token<?> next_token_in_context(char[] hard_stops, boolean after_operand) throws ExpressionException {
+    public @NotNull Token<?> next_token_in_context(char @NotNull [] hard_stops, boolean after_operand)
+            throws ExpressionException {
         // at start of new symbol, eat all spaces
         eat_space();
         token_start = pos;
@@ -401,7 +404,7 @@ public class ExpressionLexer {
     }
 
     /// Return the next token as a number, otherwise throw.
-    public Token.NumericToken<?> next_number() throws ExpressionException {
+    public @NotNull Token.NumericToken<?> next_number() throws ExpressionException {
         var t = next_token();
         if (t instanceof Token.NumericToken<?> nb) {
             return nb;
@@ -410,7 +413,7 @@ public class ExpressionLexer {
     }
 
     /// Return the next token to an Identifier, otherwise return Error.
-    public String next_name() throws ExpressionException {
+    public @NotNull String next_name() throws ExpressionException {
         var t = next_token();
         if (t instanceof Token.Identifier id) {
             return id.value;
@@ -431,7 +434,7 @@ public class ExpressionLexer {
         }
     }
 
-    private boolean is_stop(char c, char[] stops) {
+    private boolean is_stop(char c, char @NotNull [] stops) {
         for (char x : stops)
             if (c == x)
                 return true;

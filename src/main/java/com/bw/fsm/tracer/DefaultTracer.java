@@ -3,6 +3,8 @@ package com.bw.fsm.tracer;
 import com.bw.fsm.Log;
 import com.bw.fsm.StaticOptions;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.HashSet;
 import java.util.Set;
 
@@ -29,14 +31,14 @@ public class DefaultTracer extends Tracer {
     }
 
     @Override
-    public void trace(int sessionId, String msg) {
+    public void trace(int sessionId, @NotNull String msg) {
         if (StaticOptions.trace) {
             Log.info("Trace #%d >%" + get_indent() + "s%s", sessionId, "", msg);
         }
     }
 
     @Override
-    public void enter_method(int sessionId, String what, TraceArgument... arguments) {
+    public void enter_method(int sessionId, @NotNull String what, @NotNull TraceArgument... arguments) {
         if (this.is_trace(TraceMode.METHODS)) {
             final StringBuilder sb = new StringBuilder(30);
             sb.append(">>> ").append(what).append('(');
@@ -58,7 +60,7 @@ public class DefaultTracer extends Tracer {
     }
 
     @Override
-    public void exit_method(int sessionId, String what, TraceArgument... results) {
+    public void exit_method(int sessionId, @NotNull String what, @NotNull TraceArgument... results) {
         if (this.is_trace(TraceMode.METHODS)) {
             this.leave();
             final StringBuilder sb = new StringBuilder(30);
@@ -93,17 +95,17 @@ public class DefaultTracer extends Tracer {
     }
 
     @Override
-    public void enable_trace(TraceMode flag) {
+    public void enable_trace(@NotNull TraceMode flag) {
         this.trace_flags.add(flag);
     }
 
     @Override
-    public void disable_trace(TraceMode flag) {
+    public void disable_trace(@NotNull TraceMode flag) {
         this.trace_flags.remove(flag);
     }
 
     @Override
-    public boolean is_trace(TraceMode flag) {
+    public boolean is_trace(@NotNull TraceMode flag) {
         return StaticOptions.trace && (this.trace_flags.contains(flag) || this.trace_flags.contains(TraceMode.ALL));
     }
 

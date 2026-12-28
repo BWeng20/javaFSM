@@ -1,5 +1,8 @@
 package com.bw.fsm.ui.client;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
@@ -48,7 +51,7 @@ public final class PackageFiles {
      *
      * @throws IOException If the main file can't be read. Problems with other files are only noted.
      */
-    public PackageFiles(Path mainFile) throws IOException {
+    public PackageFiles(@NotNull Path mainFile) throws IOException {
         main = normalize(mainFile);
         readWithReferences(main);
     }
@@ -67,7 +70,7 @@ public final class PackageFiles {
         }
     }
 
-    private static Path normalize(Path file) {
+    private static @NotNull Path normalize(@NotNull Path file) {
         return file.toAbsolutePath().normalize();
     }
 
@@ -76,13 +79,13 @@ public final class PackageFiles {
      *
      * @throws IOException If the file can't be read or if it is on another drive.
      */
-    public void add(Path file) throws IOException {
+    public void add(@NotNull Path file) throws IOException {
         Path path = normalize(file);
         readWithReferences(path);
         added.add(path);
     }
 
-    private void readWithReferences(Path path) throws IOException {
+    private void readWithReferences(@NotNull Path path) throws IOException {
         if (!path.getRoot().equals(main.getRoot())) {
             throw new IOException(path + " has to be on the same drive as " + main);
         }
@@ -95,7 +98,7 @@ public final class PackageFiles {
         }
     }
 
-    private static String read(Path file) throws IOException {
+    private static @NotNull String read(@NotNull Path file) throws IOException {
         try {
             return Files.readString(file);
         } catch (CharacterCodingException e) {
@@ -105,12 +108,12 @@ public final class PackageFiles {
         }
     }
 
-    private boolean isXml(Path file) {
+    private boolean isXml(@NotNull Path file) {
         String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
         return file.equals(main) || name.endsWith(".scxml") || name.endsWith(".xml");
     }
 
-    private void addReferences(Path file, String content) {
+    private void addReferences(@NotNull Path file, @NotNull String content) {
         String xml = content.startsWith("\uFEFF") ? content.substring(1) : content;
         if (!xml.startsWith("<?") && !xml.startsWith("<!DOCTYPE")) {
             // Included files are possibly fragments without a single root element.
@@ -135,7 +138,7 @@ public final class PackageFiles {
         }
     }
 
-    private void addReferences(Path file, XMLStreamReader reader) {
+    private void addReferences(@NotNull Path file, @NotNull XMLStreamReader reader) {
         String element = reader.getLocalName();
         element = element.substring(element.indexOf(':') + 1);
         switch (element) {
@@ -153,7 +156,7 @@ public final class PackageFiles {
         }
     }
 
-    private void addReference(Path file, String element, String reference) {
+    private void addReference(@NotNull Path file, @NotNull String element, @Nullable String reference) {
         if (reference == null || reference.isBlank()) {
             return;
         }
@@ -188,7 +191,7 @@ public final class PackageFiles {
         }
     }
 
-    private void note(Path file, String text) {
+    private void note(@NotNull Path file, @NotNull String text) {
         String note = file.getFileName() + ": " + text;
         if (!notes.contains(note)) {
             notes.add(note);
@@ -198,11 +201,11 @@ public final class PackageFiles {
     /**
      * Gets hints about files that are not part of the package.
      */
-    public List<String> getNotes() {
+    public @NotNull List<String> getNotes() {
         return Collections.unmodifiableList(notes);
     }
 
-    private Path getFolder() {
+    private @NotNull Path getFolder() {
         Path folder = main.getParent();
         for (String file : files.keySet()) {
             while (!Path.of(file).startsWith(folder)) {
@@ -212,28 +215,28 @@ public final class PackageFiles {
         return folder;
     }
 
-    private static String getName(Path folder, Path file) {
+    private static @NotNull String getName(@NotNull Path folder, @NotNull Path file) {
         return folder.relativize(file).toString().replace('\\', '/');
     }
 
     /**
      * Gets the local folder that contains the file with the FSM to start.
      */
-    public Path getMainFolder() {
+    public @NotNull Path getMainFolder() {
         return main.getParent();
     }
 
     /**
      * Gets the name of the file with the FSM to start.
      */
-    public String getMainName() {
+    public @NotNull String getMainName() {
         return getName(getFolder(), main);
     }
 
     /**
      * Gets all contents by name. Names are relative to the innermost folder that contains all files.
      */
-    public Map<String, String> getContents() {
+    public @NotNull Map<String, String> getContents() {
         Path folder = getFolder();
         Map<String, String> contents = new TreeMap<>();
         files.forEach((file, content) -> contents.put(getName(folder, Path.of(file)), content));

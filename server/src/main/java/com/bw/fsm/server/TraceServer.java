@@ -13,6 +13,7 @@ import org.java_websocket.framing.CloseFrame;
 import org.java_websocket.handshake.ClientHandshake;
 import org.java_websocket.handshake.ServerHandshakeBuilder;
 import org.java_websocket.server.WebSocketServer;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
@@ -64,7 +65,8 @@ public final class TraceServer implements AutoCloseable {
      *
      * @param fsm_server If set, clients can upload and start packages.
      */
-    public TraceServer(TraceHistory history, TraceServerOptions options, @Nullable FsmServer fsm_server) throws IOException {
+    public TraceServer(@NotNull TraceHistory history, @NotNull TraceServerOptions options,
+                       @Nullable FsmServer fsm_server) throws IOException {
         if (options.token() != null && options.token().isEmpty())
             throw new IllegalArgumentException("The token of the trace server must not be empty");
         if (options.address().isUnresolved())
@@ -95,7 +97,7 @@ public final class TraceServer implements AutoCloseable {
     /**
      * The used address, contains the real port if port 0 was specified.
      */
-    public InetSocketAddress get_address() {
+    public @NotNull InetSocketAddress get_address() {
         return new InetSocketAddress(options.address().getAddress(), socket_server.getPort());
     }
 
@@ -113,7 +115,7 @@ public final class TraceServer implements AutoCloseable {
 
         final CompletableFuture<Void> started = new CompletableFuture<>();
 
-        SocketServer(InetSocketAddress address) {
+        SocketServer(@NotNull InetSocketAddress address) {
             super(address, 1, List.of(new Draft_6455(List.of(), MAX_REQUEST_SIZE)));
             setWebSocketFactory(new ServerSocketFactory());
             setDaemon(true);
@@ -185,11 +187,11 @@ public final class TraceServer implements AutoCloseable {
         private volatile boolean changed = false;
         private volatile boolean ended = false;
 
-        Client(WebSocketImpl socket) {
+        Client(@NotNull WebSocketImpl socket) {
             this.socket = socket;
         }
 
-        void add_request(String request) {
+        void add_request(@NotNull String request) {
             if (pending_requests.addAndGet(get_size(request)) > MAX_PENDING_REQUESTS) {
                 socket.close(CloseFrame.POLICY_VALIDATION, "Too many requests");
                 return;
@@ -201,7 +203,7 @@ public final class TraceServer implements AutoCloseable {
         /**
          * Small requests need some memory too.
          */
-        private static long get_size(String request) {
+        private static long get_size(@NotNull String request) {
             return request.length() + 100L;
         }
 
@@ -249,7 +251,7 @@ public final class TraceServer implements AutoCloseable {
             }
         }
 
-        private void send(String message) {
+        private void send(@NotNull String message) {
             // The socket has an unlimited queue, but no notification.
             while (socket.outQueue.size() >= MAX_PENDING_MESSAGES && !ended)
                 LockSupport.parkNanos(this, 1_000_000);

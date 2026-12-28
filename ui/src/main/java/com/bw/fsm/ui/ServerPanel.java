@@ -3,6 +3,8 @@ package com.bw.fsm.ui;
 import com.bw.fsm.ui.client.PackageFiles;
 import com.bw.fsm.ui.client.PackageInfo;
 import com.bw.fsm.ui.sessions.FsmRun;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
 import javax.swing.event.PopupMenuEvent;
@@ -32,22 +34,23 @@ class ServerPanel extends JPanel {
         /**
          * @param resultListener Gets all errors, the list is empty if the package was accepted.
          */
-        void upload(String packageName, PackageFiles files, Consumer<List<String>> resultListener);
+        void upload(@NotNull String packageName, @NotNull PackageFiles files,
+                    @NotNull Consumer<List<String>> resultListener);
 
         /**
          * @param name Name of the run, can be empty.
          * @param data JSON object, can be empty.
          */
-        void startPackage(String name, String packageName, String data);
+        void startPackage(@NotNull String name, @NotNull String packageName, @NotNull String data);
 
-        void stopRun(FsmRun run);
+        void stopRun(@NotNull FsmRun run);
 
-        void restartRun(FsmRun run);
+        void restartRun(@NotNull FsmRun run);
 
         /**
          * Gets the active runs of a package, the newest one first.
          */
-        List<FsmRun> getActiveRuns(String packageName);
+        @NotNull List<FsmRun> getActiveRuns(@NotNull String packageName);
 
         /**
          * Requests the packages, as other clients can add some.
@@ -57,7 +60,7 @@ class ServerPanel extends JPanel {
         /**
          * @param message The error or a blank text if there is none.
          */
-        void showError(String message);
+        void showError(@NotNull String message);
     }
 
     private final transient Listener listener;
@@ -70,10 +73,10 @@ class ServerPanel extends JPanel {
     private final JButton stop = new JButton("Stop");
     private final transient Map<File, String> uploadedNames = new HashMap<>();
     private transient List<PackageInfo> shownPackages = List.of();
-    private transient FsmRun run;
-    private File lastFile;
+    private transient @Nullable FsmRun run;
+    private @Nullable File lastFile;
 
-    ServerPanel(Listener listener) {
+    ServerPanel(@NotNull Listener listener) {
         super(new GridLayout(0, 1));
         this.listener = listener;
 
@@ -137,7 +140,7 @@ class ServerPanel extends JPanel {
     /**
      * Shows the packages of the server. The selection is kept if possible.
      */
-    void setPackages(List<PackageInfo> newPackages) {
+    void setPackages(@NotNull List<PackageInfo> newPackages) {
         if (!newPackages.equals(shownPackages)) {
             PackageInfo selected = (PackageInfo) packages.getSelectedItem();
             boolean isOpen = packages.isPopupVisible();
@@ -153,7 +156,7 @@ class ServerPanel extends JPanel {
         start.setEnabled(!shownPackages.isEmpty());
     }
 
-    private void selectPackage(String name) {
+    private void selectPackage(@NotNull String name) {
         shownPackages.stream().filter(info -> info.name().equals(name)).findFirst()
                 .ifPresent(packages::setSelectedItem);
     }
@@ -163,7 +166,7 @@ class ServerPanel extends JPanel {
      *
      * @param newRun Null if there is none.
      */
-    void setRun(FsmRun newRun, boolean isActive) {
+    void setRun(@Nullable FsmRun newRun, boolean isActive) {
         run = newRun;
         runLabel.setText(run == null ? "No run selected" : "Run " + run);
         restart.setEnabled(run != null && (isActive || run.isKnown()));
@@ -184,7 +187,7 @@ class ServerPanel extends JPanel {
         }
     }
 
-    private void execute(Runnable command) {
+    private void execute(@NotNull Runnable command) {
         listener.showError(" ");
         try {
             command.run();
@@ -208,7 +211,7 @@ class ServerPanel extends JPanel {
     /**
      * Shows the files that are needed by an FSM and uploads them if the user agrees.
      */
-    void openUpload(File file) {
+    void openUpload(@NotNull File file) {
         lastFile = file;
         listener.showError(" ");
         PackageFiles files;

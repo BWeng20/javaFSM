@@ -1,5 +1,8 @@
 package com.bw.fsm.editor.document;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -26,15 +29,15 @@ public final class StateNode {
     final XmlElement element;
     final List<StateNode> children = new ArrayList<>();
     final List<TransitionNode> transitions = new ArrayList<>();
-    TransitionNode initial;
+    @Nullable TransitionNode initial;
     /**
      * The include element in the document that contains this state. Null if it is part of the document itself.
      */
-    final XmlElement include;
-    private final StateNode parent;
+    final @Nullable XmlElement include;
+    private final @Nullable StateNode parent;
     private final Kind kind;
 
-    StateNode(XmlElement element, Kind kind, StateNode parent, XmlElement include) {
+    StateNode(@NotNull XmlElement element, @NotNull Kind kind, @Nullable StateNode parent, @Nullable XmlElement include) {
         this.element = element;
         this.include = include;
         this.kind = kind;
@@ -53,14 +56,14 @@ public final class StateNode {
      *
      * @return null if this is part of the document itself.
      */
-    public String getIncludedFile() {
+    public @Nullable String getIncludedFile() {
         return include == null ? null : include.getValue("href");
     }
 
     /**
      * Gets the element that represents this state in the document.
      */
-    XmlElement getOwnElement() {
+    @NotNull XmlElement getOwnElement() {
         return include == null ? element : include;
     }
 
@@ -69,26 +72,26 @@ public final class StateNode {
      *
      * @return The id or null.
      */
-    public String getId() {
+    public @Nullable String getId() {
         return kind == Kind.SCXML ? null : element.getValue("id");
     }
 
     /**
      * Gets the text to show.
      */
-    public String getDisplayName() {
+    public @NotNull String getDisplayName() {
         String name = kind == Kind.SCXML ? element.getValue("name") : getId();
         return name == null ? "" : name;
     }
 
-    public Kind getKind() {
+    public @NotNull Kind getKind() {
         return kind;
     }
 
     /**
      * Gets the type. Null for the document itself.
      */
-    public StateType getType() {
+    public @Nullable StateType getType() {
         return switch (kind) {
             case SCXML -> null;
             case STATE -> StateType.STATE;
@@ -122,14 +125,14 @@ public final class StateNode {
     /**
      * Gets the parent. Null for the document itself.
      */
-    public StateNode getParent() {
+    public @Nullable StateNode getParent() {
         return parent;
     }
 
     /**
      * Gets the indices of this state and its parents in their parents, from outside to inside.
      */
-    public List<Integer> getPath() {
+    public @NotNull List<Integer> getPath() {
         List<Integer> path = new ArrayList<>();
         for (StateNode node = this; node.parent != null; node = node.parent) {
             path.addFirst(node.parent.children.indexOf(node));
@@ -142,7 +145,7 @@ public final class StateNode {
      *
      * @return null if there is no such state.
      */
-    public StateNode find(List<Integer> path) {
+    public @Nullable StateNode find(@NotNull List<Integer> path) {
         StateNode state = this;
         for (int index : path) {
             if (index >= state.children.size()) {
@@ -156,7 +159,7 @@ public final class StateNode {
     /**
      * Gets the inner states in document order.
      */
-    public List<StateNode> getChildren() {
+    public @NotNull List<StateNode> getChildren() {
         return Collections.unmodifiableList(children);
     }
 
@@ -165,7 +168,7 @@ public final class StateNode {
      *
      * @return null if the other state is outside of this one or null.
      */
-    public StateNode getChildWith(StateNode target) {
+    public @Nullable StateNode getChildWith(@Nullable StateNode target) {
         StateNode child = target;
         while (child != null && child.parent != this) {
             child = child.parent;
@@ -176,7 +179,7 @@ public final class StateNode {
     /**
      * Gets the transitions of this state, without the initial one.
      */
-    public List<TransitionNode> getTransitions() {
+    public @NotNull List<TransitionNode> getTransitions() {
         return Collections.unmodifiableList(transitions);
     }
 
@@ -185,14 +188,14 @@ public final class StateNode {
      *
      * @return null if there is no such element.
      */
-    public TransitionNode getInitial() {
+    public @Nullable TransitionNode getInitial() {
         return initial;
     }
 
     /**
      * Gets the ids of the "initial" attribute.
      */
-    public List<String> getInitialIds() {
+    public @NotNull List<String> getInitialIds() {
         return ScxmlDocument.split(element.getValue("initial"));
     }
 
@@ -208,7 +211,7 @@ public final class StateNode {
      *
      * @return null if nothing is stored.
      */
-    public PosAndBounds getPosition() {
+    public @Nullable PosAndBounds getPosition() {
         return getLayout(GraphExtension.ATTR_POS);
     }
 
@@ -217,11 +220,11 @@ public final class StateNode {
      *
      * @return null if nothing is stored.
      */
-    public PosAndBounds getStartPosition() {
+    public @Nullable PosAndBounds getStartPosition() {
         return getLayout(GraphExtension.ATTR_START_POS);
     }
 
-    private PosAndBounds getLayout(String attribute) {
+    private @Nullable PosAndBounds getLayout(@NotNull String attribute) {
         XmlAttribute value = element.getAttribute(GraphExtension.NAMESPACE, attribute);
         return value == null ? null : PosAndBounds.parse(value.value());
     }

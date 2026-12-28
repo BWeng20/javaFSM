@@ -1,5 +1,6 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.LinkedBlockingDeque;
@@ -15,7 +16,7 @@ public final class BlockingQueue<T> {
      * <b>W3C says</b>:<br>
      * Puts e last in the queue
      */
-    public void enqueue(T e) {
+    public void enqueue(@NotNull T e) {
         data.add(e);
     }
 

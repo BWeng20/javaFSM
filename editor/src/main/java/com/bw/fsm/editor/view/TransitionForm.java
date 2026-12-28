@@ -2,6 +2,8 @@ package com.bw.fsm.editor.view;
 
 import com.bw.fsm.editor.document.TransitionData;
 
+import org.jetbrains.annotations.NotNull;
+
 import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -41,7 +43,7 @@ class TransitionForm extends JPanel {
      * @param xml      The initial executable content.
      * @param stateIds All possible targets.
      */
-    TransitionForm(TransitionData data, String xml, Collection<String> stateIds) {
+    TransitionForm(@NotNull TransitionData data, @NotNull String xml, @NotNull Collection<String> stateIds) {
         super(new GridBagLayout());
         original = data;
 
@@ -66,7 +68,8 @@ class TransitionForm extends JPanel {
         addRow(4, "Actions", content, new JScrollPane(content), 2);
     }
 
-    private void addRow(int row, String text, JComponent field, JComponent component, double weightY) {
+    private void addRow(int row, @NotNull String text, @NotNull JComponent field, @NotNull JComponent component,
+                        double weightY) {
         JLabel label = new JLabel(text);
         label.setLabelFor(field);
         GridBagConstraints gc = new GridBagConstraints();
@@ -84,11 +87,11 @@ class TransitionForm extends JPanel {
     /**
      * Gets the XML text of the executable content.
      */
-    String getContent() {
+    @NotNull String getContent() {
         return content.getText();
     }
 
-    TransitionData getData() {
+    @NotNull TransitionData getData() {
         String eventText = events.getText().trim();
         List<String> selected = targets.getSelectedValuesList();
         // The list is sorted, but the order in the file is only changed if it is necessary.

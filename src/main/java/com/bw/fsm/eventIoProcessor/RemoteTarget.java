@@ -21,14 +21,14 @@ public record RemoteTarget(@Nullable String name, @Nullable String program, long
     private static final String SESSION_PATH = "_scxml/";
     private static final Pattern SESSION_PATTERN = Pattern.compile(SESSION_PATH + "([^/]+)/(\\d{1,18})");
 
-    public static RemoteTarget of_session(@NotNull String program, long session) {
+    public static @NotNull RemoteTarget of_session(@NotNull String program, long session) {
         return new RemoteTarget(null, program, session);
     }
 
     /**
      * Converts the decoded path of an address, without the first "/".
      */
-    public static RemoteTarget parse(String path) throws IllegalArgumentException {
+    public static @NotNull RemoteTarget parse(@NotNull String path) throws IllegalArgumentException {
         if (path.isEmpty())
             throw new IllegalArgumentException("The address contains no session or package");
         if (!path.startsWith(SESSION_PATH))

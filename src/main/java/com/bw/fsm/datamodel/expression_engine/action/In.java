@@ -5,6 +5,8 @@ import com.bw.fsm.State;
 import com.bw.fsm.actions.Action;
 import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.expressionEngine.ExpressionException;
+
+import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
@@ -13,7 +15,7 @@ import java.util.List;
 public class In implements Action {
 
     @Override
-    public Data execute(List<Data> arguments, GlobalData global) throws ExpressionException {
+    public @NotNull Data execute(@NotNull List<Data> arguments, @NotNull GlobalData global) throws ExpressionException {
         if (arguments.size() != 1)
             throw new ExpressionException("Wrong number of arguments for 'In'.");
         if (arguments.get(0) instanceof Data.Error error)

@@ -8,6 +8,7 @@ import com.bw.fsm.eventIoProcessor.ScxmlEventIOProcessor;
 import com.bw.fsm.serializer.DefaultProtocolReader;
 import com.bw.fsm.serializer.FsmReader;
 import com.bw.fsm.tracer.TraceMode;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.BufferedInputStream;
@@ -31,7 +32,7 @@ public class FsmExecutor {
 
     public ExecutorState state = new ExecutorState();
 
-    public void add_processor(EventIOProcessor processor) {
+    public void add_processor(@NotNull EventIOProcessor processor) {
         this.state.processors.add(processor);
     }
 
@@ -51,7 +52,7 @@ public class FsmExecutor {
      * Sessions can exchange events with sessions of other programs by addresses like "ws://127.0.0.1:5600/light".<br>
      * Has to be called before sessions are started. Sessions that are already active are not affected.
      */
-    public void set_remote_endpoint(RemoteEndpoint endpoint) {
+    public void set_remote_endpoint(@NotNull RemoteEndpoint endpoint) {
         final var processor = new ScxmlEventIOProcessor(endpoint);
         final var processors = this.state.processors;
         processors.removeIf(p -> p instanceof ScxmlEventIOProcessor);
@@ -64,7 +65,7 @@ public class FsmExecutor {
      * By default, {@link #execute(String, ActionWrapper, TraceMode)} uses the file name without the extension.
      * Invoked sessions have no name.
      */
-    public void set_session_name(Integer session_id, String name) {
+    public void set_session_name(@NotNull Integer session_id, @NotNull String name) {
         synchronized (this.state.sessions) {
             // Otherwise the session has already ended.
             if (this.state.sessions.containsKey(session_id))
@@ -75,7 +76,7 @@ public class FsmExecutor {
     /**
      * Returns true if some active session has this name.
      */
-    boolean is_name_used(String name) {
+    boolean is_name_used(@NotNull String name) {
         return !get_sessions_by_name(name).isEmpty();
     }
 
@@ -84,7 +85,7 @@ public class FsmExecutor {
      *
      * @throws IOException If there is none or if there are several.
      */
-    public int get_session_by_name(String name) throws IOException {
+    public int get_session_by_name(@NotNull String name) throws IOException {
         final List<Integer> ids = get_sessions_by_name(name);
         if (ids.size() == 1)
             return ids.getFirst();
@@ -92,7 +93,7 @@ public class FsmExecutor {
                 ? "There is no session with the name '%s'" : "Several sessions have the name '%s'", name));
     }
 
-    private List<Integer> get_sessions_by_name(String name) {
+    private @NotNull List<Integer> get_sessions_by_name(@NotNull String name) {
         synchronized (this.state.sessions) {
             return this.state.session_names.entrySet().stream()
                     .filter(e -> name.equals(e.getValue())
@@ -104,7 +105,7 @@ public class FsmExecutor {
     /**
      * Returns true if the session is not ended.
      */
-    public boolean has_session(Integer session_id) {
+    public boolean has_session(@NotNull Integer session_id) {
         synchronized (this.state.sessions) {
             return this.state.sessions.containsKey(session_id);
         }
@@ -120,13 +121,13 @@ public class FsmExecutor {
     /**
      * Creates an executor for a run. The state is shared with the source.
      */
-    FsmExecutor(FsmExecutor source, Run run) {
+    FsmExecutor(@NotNull FsmExecutor source, @NotNull Run run) {
         this.state = source.state;
         this.include_paths = source.include_paths;
         this.run = run;
     }
 
-    public void set_global_options_from_arguments(Map<String, String> named_arguments) {
+    public void set_global_options_from_arguments(@NotNull Map<String, String> named_arguments) {
         final String error_limit = named_arguments.get(ERROR_LIMIT_OPTION);
         if (error_limit != null)
             this.state.error_limit = parse_error_limit(error_limit);
@@ -141,7 +142,7 @@ public class FsmExecutor {
         }
     }
 
-    private static int parse_error_limit(String value) {
+    private static int parse_error_limit(@NotNull String value) {
         try {
             final int limit = Integer.parseInt(value.trim());
             if (limit >= 0)
@@ -153,7 +154,7 @@ public class FsmExecutor {
                 "Illegal value '%s' for option '%s', a number of errors is expected", value, ERROR_LIMIT_OPTION));
     }
 
-    public void set_include_paths(IncludePaths include_path) {
+    public void set_include_paths(@NotNull IncludePaths include_path) {
         this.include_paths.add(include_path);
     }
 
@@ -177,10 +178,10 @@ public class FsmExecutor {
     /**
      * Loads and starts the specified FSM.
      */
-    public ScxmlSession execute(
-            String uri,
-            ActionWrapper actions,
-            TraceMode trace
+    public @NotNull ScxmlSession execute(
+            @NotNull String uri,
+            @Nullable ActionWrapper actions,
+            @NotNull TraceMode trace
     ) {
         final ScxmlSession session = this.execute_with_data(
                 uri,
@@ -202,13 +203,13 @@ public class FsmExecutor {
      * @param invoke_id The id of the invocation or null.
      * @throws RuntimeException If the FSM can't be loaded.
      */
-    public ScxmlSession execute_with_data(
-            String uri,
-            ActionWrapper actions,
-            java.util.List<ParamPair> data,
-            Integer parent,
-            String invoke_id,
-            TraceMode trace
+    public @NotNull ScxmlSession execute_with_data(
+            @NotNull String uri,
+            @Nullable ActionWrapper actions,
+            @NotNull java.util.List<ParamPair> data,
+            @Nullable Integer parent,
+            @Nullable String invoke_id,
+            @NotNull TraceMode trace
     ) {
         return execute_with_data(uri, actions, data, parent, invoke_id, trace, null);
     }
@@ -219,13 +220,13 @@ public class FsmExecutor {
      *
      * @param containing_file The file of the parent FSM or null. Relative paths start there.
      */
-    ScxmlSession execute_with_data(
-            String uri,
-            ActionWrapper actions,
-            java.util.List<ParamPair> data,
-            Integer parent,
-            String invoke_id,
-            TraceMode trace,
+    @NotNull ScxmlSession execute_with_data(
+            @NotNull String uri,
+            @Nullable ActionWrapper actions,
+            @NotNull java.util.List<ParamPair> data,
+            @Nullable Integer parent,
+            @Nullable String invoke_id,
+            @NotNull TraceMode trace,
             @Nullable SourceFile containing_file
     ) {
         final Fsm fsm;
@@ -241,20 +242,20 @@ public class FsmExecutor {
     /**
      * Creates a reader that uses the include paths of this executor.
      */
-    ScxmlReader create_reader() {
+    @NotNull ScxmlReader create_reader() {
         return new ScxmlReader().withIncludePaths(this.include_paths);
     }
 
     /**
      * Loads an FSM without starting it.
      */
-    Fsm load(String uri, @Nullable SourceFile containing_file) throws IOException {
+    @NotNull Fsm load(@NotNull String uri, @Nullable SourceFile containing_file) throws IOException {
         final Fsm fsm = read(uri, containing_file);
         fsm.file = uri;
         return fsm;
     }
 
-    private Fsm read(String uri, @Nullable SourceFile containing_file) throws IOException {
+    private @NotNull Fsm read(@NotNull String uri, @Nullable SourceFile containing_file) throws IOException {
         final ScxmlReader reader = create_reader();
         final String extension = IOTool.getFileExtension(uri);
         if ("scxml".equalsIgnoreCase(extension) || "xml".equalsIgnoreCase(extension)) {
@@ -277,39 +278,39 @@ public class FsmExecutor {
         throw new IOException(String.format("Files of type '%s' are not supported", extension));
     }
 
-    private ScxmlSession start(
-            Fsm fsm,
-            ActionWrapper actions,
-            java.util.List<ParamPair> data,
-            Integer parent,
-            String invoke_id,
-            TraceMode trace) {
+    private @NotNull ScxmlSession start(
+            @NotNull Fsm fsm,
+            @Nullable ActionWrapper actions,
+            @NotNull java.util.List<ParamPair> data,
+            @Nullable Integer parent,
+            @Nullable String invoke_id,
+            @NotNull TraceMode trace) {
         fsm.caller_invoke_id = invoke_id == null || invoke_id.isEmpty() ? null : invoke_id;
         fsm.parent_session_id = parent;
         return fsm.start_fsm_with_data(actions == null ? new ActionWrapper() : actions, this, data, trace);
     }
 
     /// Loads and starts the specified FSM with some data set.
-    public ScxmlSession execute_with_data_from_xml(
-            String xml,
-            ActionWrapper actions,
-            java.util.List<ParamPair> data,
-            Integer parent,
-            String invoke_id,
-            TraceMode trace
+    public @NotNull ScxmlSession execute_with_data_from_xml(
+            @NotNull String xml,
+            @Nullable ActionWrapper actions,
+            @NotNull java.util.List<ParamPair> data,
+            @Nullable Integer parent,
+            @Nullable String invoke_id,
+            @NotNull TraceMode trace
     ) throws IOException {
         return execute_with_data_from_xml(xml, actions, data, parent, invoke_id, trace, null);
     }
 
     /// Loads and starts the specified FSM with some data set.\
     /// Used if a child-FSM is started from a parent FSM, in this case via inline content.
-    ScxmlSession execute_with_data_from_xml(
-            String xml,
-            ActionWrapper actions,
-            java.util.List<ParamPair> data,
-            Integer parent,
-            String invoke_id,
-            TraceMode trace,
+    @NotNull ScxmlSession execute_with_data_from_xml(
+            @NotNull String xml,
+            @Nullable ActionWrapper actions,
+            @NotNull java.util.List<ParamPair> data,
+            @Nullable Integer parent,
+            @Nullable String invoke_id,
+            @NotNull TraceMode trace,
             @Nullable SourceFile containing_file
     ) throws IOException {
         if (StaticOptions.debug)
@@ -321,7 +322,7 @@ public class FsmExecutor {
     /**
      * Called by FSM after session ends and FinishMode.DISPOSE.
      */
-    public void remove_session(Integer session_id) {
+    public void remove_session(@NotNull Integer session_id) {
         synchronized (this.state.sessions) {
             this.state.sessions.remove(session_id);
             this.state.session_names.remove(session_id);
@@ -332,7 +333,7 @@ public class FsmExecutor {
     /**
      * Adds a new session. It is cancelled if its run was already stopped.
      */
-    void add_session(ScxmlSession session) {
+    void add_session(@NotNull ScxmlSession session) {
         synchronized (this.state.sessions) {
             session.run_id = run_id();
             if (this.run != null && this.run.stopped)
@@ -348,7 +349,7 @@ public class FsmExecutor {
     /**
      * Sessions can only send events to sessions of the same run.
      */
-    public boolean is_accessible(Integer session_id) {
+    public boolean is_accessible(@NotNull Integer session_id) {
         synchronized (this.state.sessions) {
             final ScxmlSession session = this.state.sessions.get(session_id);
             return session == null || Objects.equals(session.run_id, run_id());
@@ -360,7 +361,7 @@ public class FsmExecutor {
      *
      * @return false if the run is already stopped or ended.
      */
-    boolean stop_run(Run run) {
+    boolean stop_run(@NotNull Run run) {
         synchronized (this.state.sessions) {
             if (run.stopped || !is_active(run))
                 return false;
@@ -376,7 +377,7 @@ public class FsmExecutor {
     /**
      * Returns true if some session of the run is not ended.
      */
-    boolean is_active(Run run) {
+    boolean is_active(@NotNull Run run) {
         synchronized (this.state.sessions) {
             return this.state.sessions.values().stream().anyMatch(session -> Objects.equals(session.run_id, run.id));
         }
@@ -391,7 +392,7 @@ public class FsmExecutor {
     /**
      * Returns false if the timeout is exceeded.
      */
-    boolean wait_for_end(Run run, long timeout_ms) throws InterruptedException {
+    boolean wait_for_end(@NotNull Run run, long timeout_ms) throws InterruptedException {
         final long end = System.nanoTime() + timeout_ms * 1_000_000;
         synchronized (this.state.sessions) {
             while (is_active(run)) {
@@ -409,7 +410,7 @@ public class FsmExecutor {
      *
      * @return False if there is no such session.
      */
-    public boolean send_to_session(Integer session_id, Event event) {
+    public boolean send_to_session(@NotNull Integer session_id, @NotNull Event event) {
         ScxmlSession session;
         synchronized (this.state.sessions) {
             session = this.state.sessions.get(session_id);

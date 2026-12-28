@@ -2,6 +2,7 @@ package com.bw.fsm;
 
 import com.bw.fsm.datamodel.Datamodel;
 import com.bw.fsm.executableContent.Parameter;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -17,7 +18,7 @@ public class DoneData {
      */
     public @Nullable List<Parameter> params;
 
-    public void push_param(Parameter param) {
+    public void push_param(@NotNull Parameter param) {
         if (params == null)
             params = new ArrayList<>(1);
         params.add(param);
@@ -26,7 +27,7 @@ public class DoneData {
     /**
      * Creates the "done" event with the evaluated parameters or the content as "_event.data".
      */
-    Event create_event(String prefix, String id, Datamodel datamodel) {
+    @NotNull Event create_event(@NotNull String prefix, @Nullable String id, @NotNull Datamodel datamodel) {
         List<ParamPair> values = new ArrayList<>();
         datamodel.evaluate_params(this.params, values);
         Data data = this.content == null ? null : datamodel.evaluate_event_content(this.content);

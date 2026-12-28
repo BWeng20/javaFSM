@@ -8,6 +8,8 @@ import com.bw.graph.editor.action.MoveAction;
 import com.bw.graph.primitive.DrawPrimitive;
 import com.bw.graph.util.Dimension2DFloat;
 import com.bw.svg.SVGWriter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Graphics2D;
 import java.awt.Shape;
@@ -24,7 +26,7 @@ public abstract class Visual {
     /**
      * Identification object from caller. Can be null.
      */
-    protected Object _id;
+    protected @Nullable Object _id;
 
     /**
      * Name for UI. If null, string-representation of {@link #_id} is used.<br>
@@ -32,7 +34,7 @@ public abstract class Visual {
      *
      * @see #getDisplayName()
      */
-    protected String _displayName;
+    protected @Nullable String _displayName;
 
     /**
      * Combination of flag bits.
@@ -42,7 +44,7 @@ public abstract class Visual {
     /**
      * The preferred dimension of the visual.
      */
-    protected Dimension2DFloat _dimension;
+    protected @Nullable Dimension2DFloat _dimension;
 
     /**
      * Absolute base position of the visual.
@@ -75,7 +77,7 @@ public abstract class Visual {
     /**
      * The main editor for this visual.
      */
-    protected Editor<JComponent> _editor;
+    protected @Nullable Editor<JComponent> _editor;
 
     /**
      * True if offscreen buffers needs to be updated.
@@ -85,7 +87,7 @@ public abstract class Visual {
     /**
      * In case the visual is bound to some other visual.
      */
-    protected Visual _parent;
+    protected @Nullable Visual _parent;
 
     /**
      * Visual priority (higher values: nearer to user).
@@ -97,7 +99,7 @@ public abstract class Visual {
      *
      * @param id The identification. Can be null.
      */
-    protected Visual(Object id, GraphConfiguration configuration, DrawStyle style) {
+    protected Visual(@Nullable Object id, @NotNull GraphConfiguration configuration, @NotNull DrawStyle style) {
         Objects.requireNonNull(configuration);
         this._id = id;
         this._configuration = configuration;
@@ -110,7 +112,7 @@ public abstract class Visual {
      *
      * @param parent The parent or null
      */
-    public void setParentVisual(Visual parent) {
+    public void setParentVisual(@Nullable Visual parent) {
         _parent = parent;
     }
 
@@ -119,7 +121,7 @@ public abstract class Visual {
      *
      * @return The parent visual or null.
      */
-    public Visual getParentVisual() {
+    public @Nullable Visual getParentVisual() {
         return _parent;
     }
 
@@ -130,7 +132,7 @@ public abstract class Visual {
      * @param displayName The display-name or null to restore default behaviour.
      * @see #getDisplayName()
      */
-    public void setDisplayName(String displayName) {
+    public void setDisplayName(@Nullable String displayName) {
         this._displayName = displayName;
     }
 
@@ -139,7 +141,7 @@ public abstract class Visual {
      *
      * @param g2 The Graphics context
      */
-    public void draw(Graphics2D g2) {
+    public void draw(@NotNull Graphics2D g2) {
         g2.translate(_absolutePosition.x, _absolutePosition.y);
         try {
             drawRelative(g2);
@@ -157,7 +159,7 @@ public abstract class Visual {
      *
      * @param g2 The Graphics context
      */
-    protected abstract void drawRelative(Graphics2D g2);
+    protected abstract void drawRelative(@NotNull Graphics2D g2);
 
     /**
      * Checks if a point is inside the area of the visual.
@@ -182,7 +184,7 @@ public abstract class Visual {
      *
      * @param graphics The graphics context to use for calculations.
      */
-    protected abstract void updateBounds(Graphics2D graphics);
+    protected abstract void updateBounds(@Nullable Graphics2D graphics);
 
     /**
      * Starts drag. Base implementations handles undo action.
@@ -200,7 +202,7 @@ public abstract class Visual {
      *
      * @return Edit Action of null.
      */
-    public EditAction endDrag() {
+    public @Nullable EditAction endDrag() {
         if (_startDragAbsolutePosition.x != _absolutePosition.x ||
                 _startDragAbsolutePosition.y != _absolutePosition.y) {
 
@@ -223,7 +225,7 @@ public abstract class Visual {
      *
      * @param g2 The graphics context for calculations.
      */
-    public Point2D.Float getDragSpace(Graphics2D g2) {
+    public @NotNull Point2D.Float getDragSpace(@NotNull Graphics2D g2) {
         Rectangle2D.Float bounds = getAbsoluteBounds2D(g2);
         return new Point2D.Float(bounds.x, bounds.y);
     }
@@ -258,7 +260,7 @@ public abstract class Visual {
      * @param g2 The Graphic context to use for calculations. Will not be modified.
      * @return The bounds in absolute coordinates, never null.
      */
-    public Rectangle2D.Float getAbsoluteBounds2D(Graphics2D g2) {
+    public @NotNull Rectangle2D.Float getAbsoluteBounds2D(@Nullable Graphics2D g2) {
         if (_absoluteBounds.width < 0 && g2 != null) {
             updateBounds(g2);
         }
@@ -314,7 +316,7 @@ public abstract class Visual {
      *
      * @return The style or null.
      */
-    public DrawStyle getStyle() {
+    public @NotNull DrawStyle getStyle() {
         return _style;
     }
 
@@ -325,7 +327,7 @@ public abstract class Visual {
      * @param pt     The point.
      * @param bounds The absolute bounds to set or null.
      */
-    public void setAbsolutePosition(Point2D.Float pt, Rectangle2D.Float bounds) {
+    public void setAbsolutePosition(@NotNull Point2D.Float pt, @Nullable Rectangle2D.Float bounds) {
         setAbsolutePosition(pt.x, pt.y, bounds);
     }
 
@@ -336,7 +338,7 @@ public abstract class Visual {
      * @param y      The new Y ordinate.
      * @param bounds The new absolute bounds or null.
      */
-    public void setAbsolutePosition(float x, float y, Rectangle2D.Float bounds) {
+    public void setAbsolutePosition(float x, float y, @Nullable Rectangle2D.Float bounds) {
         if (_absolutePosition.x != x || _absolutePosition.y != y ||
                 (bounds != null && !_absoluteBounds.equals(bounds))) {
             setModified();
@@ -356,7 +358,7 @@ public abstract class Visual {
      *
      * @return pt The base Point in absolute coordinates.
      */
-    public Point2D.Float getAbsolutePosition() {
+    public @NotNull Point2D.Float getAbsolutePosition() {
         return new Point2D.Float(_absolutePosition.x, _absolutePosition.y);
     }
 
@@ -365,7 +367,7 @@ public abstract class Visual {
      *
      * @param pt The Point to set.
      */
-    public void getAbsolutePosition(Point2D.Float pt) {
+    public void getAbsolutePosition(@NotNull Point2D.Float pt) {
         pt.x = _absolutePosition.x;
         pt.y = _absolutePosition.y;
     }
@@ -376,7 +378,7 @@ public abstract class Visual {
      *
      * @return The editor or null.
      */
-    public Editor<JComponent> getEditor() {
+    public @Nullable Editor<JComponent> getEditor() {
         return _editor;
     }
 
@@ -385,7 +387,7 @@ public abstract class Visual {
      *
      * @param editor The Editor ot null.
      */
-    public void setEditor(Editor<JComponent> editor) {
+    public void setEditor(@Nullable Editor<JComponent> editor) {
         _editor = editor;
     }
 
@@ -396,7 +398,7 @@ public abstract class Visual {
      * @param y The y ordinate.
      * @return The found primitive or null.
      */
-    public abstract DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y);
+    public abstract @Nullable DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y);
 
     /**
      * Get bounds of primitive according to style and alignment.
@@ -405,7 +407,7 @@ public abstract class Visual {
      * @param primitive The primitive to measure.
      * @return The bounds or null.
      */
-    public Rectangle2D.Float getAbsoluteBoundsOfPrimitive(Graphics2D g2, DrawPrimitive<JComponent> primitive) {
+    public @Nullable Rectangle2D.Float getAbsoluteBoundsOfPrimitive(@Nullable Graphics2D g2, @Nullable DrawPrimitive<JComponent> primitive) {
         if (_absoluteBounds.width < 0)
             updateBounds(g2);
 
@@ -429,8 +431,9 @@ public abstract class Visual {
      * @return The aligned base point or null if {@link com.bw.graph.Alignment#Hidden}. Always same as pt if not null.
      * @see DrawPrimitive#getAlignment()
      */
-    protected Point2D.Float getAlignmentOffset(Graphics2D g2, DrawPrimitive<JComponent> primitive,
-                                               Dimension2DFloat dimension, Point2D.Float pt) {
+    protected @Nullable Point2D.Float getAlignmentOffset(@Nullable Graphics2D g2,
+                                                         @NotNull DrawPrimitive<JComponent> primitive,
+                                                         @NotNull Dimension2DFloat dimension, @NotNull Point2D.Float pt) {
         switch (primitive.getAlignment()) {
             case Left:
                 pt.x = 0;
@@ -467,14 +470,14 @@ public abstract class Visual {
      * @param sw The Writer to write to.
      * @param g2 The graphics context - only for calculation. Must not be modified in any way.
      */
-    public abstract void toSVG(SVGWriter sw, Graphics2D g2);
+    public abstract void toSVG(@NotNull SVGWriter sw, @NotNull Graphics2D g2);
 
     /**
      * Gets the Id of the visual
      *
      * @return The id.
      */
-    public Object getId() {
+    public @Nullable Object getId() {
         return _id;
     }
 
@@ -483,7 +486,7 @@ public abstract class Visual {
      *
      * @param id The identification Object.
      */
-    public void setId(Object id) {
+    public void setId(@Nullable Object id) {
         this._id = id;
     }
 
@@ -502,7 +505,7 @@ public abstract class Visual {
      *
      * @param dimension The dimension or null to reset to calculated dimension.
      */
-    public void setPreferredDimension(Dimension2DFloat dimension) {
+    public void setPreferredDimension(@Nullable Dimension2DFloat dimension) {
         if (dimension == null) {
             if (this._dimension != null) {
                 this._dimension = null;
@@ -533,7 +536,7 @@ public abstract class Visual {
      *
      * @return The dimension or null.
      */
-    public Dimension2DFloat getPreferredDimension() {
+    public @Nullable Dimension2DFloat getPreferredDimension() {
         return _dimension;
     }
 
@@ -542,7 +545,7 @@ public abstract class Visual {
      *
      * @return the GraphConfiguration
      */
-    public GraphConfiguration getConfiguration() {
+    public @NotNull GraphConfiguration getConfiguration() {
         return _configuration;
     }
 
@@ -551,7 +554,7 @@ public abstract class Visual {
      *
      * @return The style.
      */
-    public DrawStyle getDrawStyle() {
+    public @NotNull DrawStyle getDrawStyle() {
         return _style;
     }
 
@@ -584,7 +587,7 @@ public abstract class Visual {
      * @param <T>            The type of the class.
      * @return The primitive or null.
      */
-    public <T extends DrawPrimitive<JComponent>> T getPrimitiveOf(Class<T> primitiveClass) {
+    public <T extends DrawPrimitive<JComponent>> @Nullable T getPrimitiveOf(@NotNull Class<T> primitiveClass) {
         for (DrawPrimitive<JComponent> primitive : getPrimitives()) {
             if (primitiveClass.isInstance(primitive))
                 return primitiveClass.cast(primitive);
@@ -597,7 +600,7 @@ public abstract class Visual {
      *
      * @return The list of primitives. Possibly empty but never null.
      */
-    public abstract List<DrawPrimitive<JComponent>> getPrimitives();
+    public abstract @NotNull List<DrawPrimitive<JComponent>> getPrimitives();
 
     /**
      * Gets the display name.
@@ -607,7 +610,7 @@ public abstract class Visual {
      * @see #setDisplayName(String)
      * @see #_displayName
      */
-    public String getDisplayName() {
+    public @NotNull String getDisplayName() {
         return _displayName == null ? String.valueOf(getId()) : _displayName;
     }
 
@@ -617,7 +620,7 @@ public abstract class Visual {
      *
      * @return The shape or null.
      */
-    public Shape getConnectorShape() {
+    public @Nullable Shape getConnectorShape() {
         return null;
     }
 
@@ -628,7 +631,7 @@ public abstract class Visual {
      * @param y Model absolut y
      * @return The visual.
      */
-    public Visual getVisualAt(float x, float y) {
+    public @NotNull Visual getVisualAt(float x, float y) {
         return this;
     }
 

@@ -10,6 +10,8 @@ import com.bw.graph.visual.VisualFlags;
 import com.bw.svg.SVGAttribute;
 import com.bw.svg.SVGElement;
 import com.bw.svg.SVGWriter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
@@ -24,12 +26,12 @@ public class ModelPrimitive extends DrawPrimitive<JComponent> {
     /**
      * A sub-model.
      */
-    protected VisualModel _childModel;
+    protected @Nullable VisualModel _childModel;
 
     /**
      * Size of the box with the image or null for the configured one.
      */
-    private Dimension2DFloat _boxSize;
+    private @Nullable Dimension2DFloat _boxSize;
 
     /**
      * Creates a new ModelPrimitive.
@@ -40,7 +42,7 @@ public class ModelPrimitive extends DrawPrimitive<JComponent> {
      * @param style  The local style or null if parent style shall be used.
      * @param flags  The initial flags. @see {@link VisualFlags}
      */
-    public ModelPrimitive(float x, float y, GraphConfiguration config, DrawStyle style, int flags) {
+    public ModelPrimitive(float x, float y, @NotNull GraphConfiguration config, @NotNull DrawStyle style, int flags) {
         super(x, y, config, style, flags);
     }
 
@@ -67,7 +69,7 @@ public class ModelPrimitive extends DrawPrimitive<JComponent> {
     /**
      * Sets the size of the box with the image.
      */
-    public void setBoxSize(Dimension2DFloat size) {
+    public void setBoxSize(@NotNull Dimension2DFloat size) {
         _boxSize = size;
     }
 
@@ -76,7 +78,7 @@ public class ModelPrimitive extends DrawPrimitive<JComponent> {
      *
      * @param model The model or null
      */
-    public void setChildModel(VisualModel model) {
+    public void setChildModel(@Nullable VisualModel model) {
         _childModel = model;
     }
 
@@ -92,14 +94,14 @@ public class ModelPrimitive extends DrawPrimitive<JComponent> {
      *
      * @return The model or null
      */
-    public VisualModel getChildModel() {
+    public @Nullable VisualModel getChildModel() {
         return _childModel;
     }
 
     /**
      * Calculates the transformation of the child model into the box of this primitive.
      */
-    private AffineTransform getChildTransform(Rectangle2D.Float subModelBox, Graphics2D g2) {
+    private @NotNull AffineTransform getChildTransform(@NotNull Rectangle2D.Float subModelBox, @NotNull Graphics2D g2) {
         final Rectangle2D.Float subBounds = _childModel.getBounds2D(g2);
         final float innerInset2 = 10;
 
@@ -116,7 +118,7 @@ public class ModelPrimitive extends DrawPrimitive<JComponent> {
     }
 
     @Override
-    protected void drawRelative(Graphics2D g2) {
+    protected void drawRelative(@NotNull Graphics2D g2) {
         if (_childModel != null) {
             Rectangle2D.Float subModelBox = getInnerDimension(g2).getBounds();
 
@@ -138,7 +140,7 @@ public class ModelPrimitive extends DrawPrimitive<JComponent> {
     }
 
     @Override
-    protected Dimension2DFloat getInnerDimension(Graphics2D g2) {
+    protected @NotNull Dimension2DFloat getInnerDimension(@Nullable Graphics2D g2) {
         if (_childModel != null) {
             return new Dimension2DFloat(_boxSize == null ? _config._innerModelBoxMinDimension : _boxSize);
         }
@@ -146,7 +148,7 @@ public class ModelPrimitive extends DrawPrimitive<JComponent> {
     }
 
     @Override
-    protected void toSVGIntern(SVGWriter sw, Graphics2D g2, Point2D.Float basePos) {
+    protected void toSVGIntern(@NotNull SVGWriter sw, @NotNull Graphics2D g2, @NotNull Point2D.Float basePos) {
         if (_childModel != null) {
             Rectangle2D.Float subModelBox = getInnerDimension(g2).getBounds();
 
@@ -187,7 +189,7 @@ public class ModelPrimitive extends DrawPrimitive<JComponent> {
      * @param visual The visual to check.
      * @return True if the visual contains a child model.
      */
-    public static boolean hasChildModel(Visual visual) {
+    public static boolean hasChildModel(@NotNull Visual visual) {
         return getChildModel(visual) != null;
     }
 
@@ -197,7 +199,7 @@ public class ModelPrimitive extends DrawPrimitive<JComponent> {
      * @param visual The visual.
      * @return The child model or null.
      */
-    public static VisualModel getChildModel(Visual visual) {
+    public static @Nullable VisualModel getChildModel(@Nullable Visual visual) {
         if (visual != null) {
             ModelPrimitive modelPrimitive = visual.getPrimitiveOf(ModelPrimitive.class);
             if (modelPrimitive != null)

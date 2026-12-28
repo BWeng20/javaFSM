@@ -1,5 +1,8 @@
 package com.bw.fsm.ui.sessions;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import org.netbeans.swing.outline.DefaultOutlineModel;
 import org.netbeans.swing.outline.Outline;
 
@@ -24,13 +27,13 @@ public class SessionTree extends Outline {
     private final transient Map<Integer, DefaultMutableTreeNode> nodes = new HashMap<>();
     private final DefaultMutableTreeNode root = new DefaultMutableTreeNode();
     private final DefaultTreeModel treeModel = new DefaultTreeModel(root);
-    private transient TraceSession selected;
-    private Integer awaitedId;
+    private transient @Nullable TraceSession selected;
+    private @Nullable Integer awaitedId;
 
     /**
      * @param selectionListener Gets the selected session or null.
      */
-    public SessionTree(Consumer<TraceSession> selectionListener) {
+    public SessionTree(@NotNull Consumer<TraceSession> selectionListener) {
         setModel(DefaultOutlineModel.createOutlineModel(treeModel, new SessionRowModel(), false, "Session"));
         setRootVisible(false);
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -43,7 +46,7 @@ public class SessionTree extends Outline {
         });
     }
 
-    private TraceSession findSelected() {
+    private @Nullable TraceSession findSelected() {
         int row = getSelectedRow();
         return row >= 0 && getValueAt(row, 0) instanceof DefaultMutableTreeNode node
                 && node.getUserObject() instanceof TraceSession session ? session : null;
@@ -52,14 +55,14 @@ public class SessionTree extends Outline {
     /**
      * Gets the selected session or null.
      */
-    public TraceSession getSelected() {
+    public @Nullable TraceSession getSelected() {
         return selected;
     }
 
     /**
      * Shows other sessions. The selection is kept if there is still a session with the same id.
      */
-    public void setSessions(Collection<TraceSession> sessions) {
+    public void setSessions(@NotNull Collection<TraceSession> sessions) {
         Integer selectedId = selected == null ? null : selected.getId();
         root.removeAllChildren();
         nodes.clear();
@@ -88,7 +91,7 @@ public class SessionTree extends Outline {
     /**
      * Adds a session. It is selected if it is the first one or if it was awaited.
      */
-    public void addSession(TraceSession session) {
+    public void addSession(@NotNull TraceSession session) {
         DefaultMutableTreeNode node = insert(session);
         if (selected == null || Integer.valueOf(session.getId()).equals(awaitedId)) {
             awaitedId = null;
@@ -96,7 +99,7 @@ public class SessionTree extends Outline {
         }
     }
 
-    private DefaultMutableTreeNode insert(TraceSession session) {
+    private @NotNull DefaultMutableTreeNode insert(@NotNull TraceSession session) {
         DefaultMutableTreeNode node = new DefaultMutableTreeNode(session);
         // The parent is possibly already removed.
         DefaultMutableTreeNode parent = nodes.getOrDefault(session.getParentId(), root);
@@ -109,7 +112,7 @@ public class SessionTree extends Outline {
     /**
      * Removes a session. Its children are kept as top-level sessions.
      */
-    public void removeSession(TraceSession session) {
+    public void removeSession(@NotNull TraceSession session) {
         DefaultMutableTreeNode node = nodes.remove(session.getId());
         if (node != null) {
             while (node.getChildCount() > 0) {
@@ -121,7 +124,7 @@ public class SessionTree extends Outline {
         }
     }
 
-    private void select(DefaultMutableTreeNode node) {
+    private void select(@NotNull DefaultMutableTreeNode node) {
         for (int row = 0; row < getRowCount(); row++) {
             if (getValueAt(row, 0) == node) {
                 setRowSelectionInterval(row, row);

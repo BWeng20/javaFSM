@@ -6,15 +6,17 @@ import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.expressionEngine.Expression;
 import com.bw.fsm.expressionEngine.ExpressionException;
 
+import org.jetbrains.annotations.NotNull;
+
 public class Not implements Expression {
     public Expression right;
 
-    public Not(Expression right) {
+    public Not(@NotNull Expression right) {
         this.right = right;
     }
 
     @Override
-    public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
+    public @NotNull Data execute(@NotNull GlobalData context, boolean allow_undefined) throws ExpressionException {
         Data r = Expression.execute_part(right, context, allow_undefined);
 
         if (r.type == DataType.Boolean) {

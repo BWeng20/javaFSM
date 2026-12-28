@@ -1,17 +1,19 @@
 package com.bw.fsm.datamodel;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.Objects;
 
 public class SourceCode {
 
-    public SourceCode(String source, int id) {
+    public SourceCode(@NotNull String source, int id) {
         this(source, id, false);
     }
 
     /**
      * @param is_text See {@link #is_text}
      */
-    public SourceCode(String source, int id, boolean is_text) {
+    public SourceCode(@NotNull String source, int id, boolean is_text) {
         this.source = source;
         this.source_id = id;
         this.is_text = is_text;

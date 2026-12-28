@@ -1,5 +1,8 @@
 package com.bw.layout;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -25,7 +28,7 @@ public final class LayoutGraph {
      * @param width  Width of the own content, e.g. of the title.
      * @param height Height of the own content. If the node has children, they are placed below this content.
      */
-    public LayoutNode addNode(String id, LayoutNode parent, int width, int height) {
+    public @NotNull LayoutNode addNode(@NotNull String id, @Nullable LayoutNode parent, int width, int height) {
         if (id == null) {
             throw new IllegalArgumentException("A node needs an id");
         }
@@ -47,7 +50,7 @@ public final class LayoutGraph {
     /**
      * Adds an edge. Several edges between the same nodes and edges from a node to itself are possible.
      */
-    public LayoutEdge addEdge(LayoutNode from, LayoutNode to) {
+    public @NotNull LayoutEdge addEdge(@Nullable LayoutNode from, @Nullable LayoutNode to) {
         checkNode(from);
         checkNode(to);
         if (from == root || to == root) {
@@ -58,7 +61,7 @@ public final class LayoutGraph {
         return edge;
     }
 
-    private void checkNode(LayoutNode node) {
+    private void checkNode(@Nullable LayoutNode node) {
         if (node == null || (node != root && nodesById.get(node.getId()) != node)) {
             throw new IllegalArgumentException("Node " + node + " is not part of this graph");
         }
@@ -67,7 +70,7 @@ public final class LayoutGraph {
     /**
      * Gets the invisible node that contains all others. After the layout its size is the size of the graph.
      */
-    public LayoutNode getRoot() {
+    public @NotNull LayoutNode getRoot() {
         return root;
     }
 
@@ -76,21 +79,21 @@ public final class LayoutGraph {
      *
      * @return The node or null.
      */
-    public LayoutNode getNode(String id) {
+    public @Nullable LayoutNode getNode(@NotNull String id) {
         return nodesById.get(id);
     }
 
     /**
      * Gets all nodes, except the root, in the order they were added. Parents are always before their children.
      */
-    public List<LayoutNode> getNodes() {
+    public @NotNull List<LayoutNode> getNodes() {
         return Collections.unmodifiableList(nodes);
     }
 
     /**
      * Gets all edges in the order they were added.
      */
-    public List<LayoutEdge> getEdges() {
+    public @NotNull List<LayoutEdge> getEdges() {
         return Collections.unmodifiableList(edges);
     }
 }

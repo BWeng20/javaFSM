@@ -8,6 +8,9 @@ import com.bw.svg.SVGAttribute;
 import com.bw.svg.SVGElement;
 import com.bw.svg.SVGWriter;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import javax.swing.JComponent;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -23,7 +26,7 @@ public class Text extends DrawPrimitive<JComponent> {
      */
     protected String _text;
 
-    private Dimension2DFloat _lastStringDimension;
+    private @Nullable Dimension2DFloat _lastStringDimension;
 
     /**
      * Creates a new Primitive.
@@ -35,13 +38,14 @@ public class Text extends DrawPrimitive<JComponent> {
      * @param style  The style or null if default style shall be used.
      * @param flags  The initial flags. @see {@link VisualFlags}
      */
-    public Text(float x, float y, String text, GraphConfiguration config, DrawStyle style, int flags) {
+    public Text(float x, float y, @NotNull String text, @NotNull GraphConfiguration config, @NotNull DrawStyle style,
+                int flags) {
         super(x, y, config, style, flags);
         this._text = text;
     }
 
     @Override
-    protected void drawRelative(Graphics2D g2) {
+    protected void drawRelative(@NotNull Graphics2D g2) {
         g2.setFont(_style.getFont());
         g2.setPaint(_style.getTextPaint());
         g2.drawString(_text, 0, g2.getFontMetrics()
@@ -49,7 +53,7 @@ public class Text extends DrawPrimitive<JComponent> {
     }
 
     @Override
-    protected Dimension2DFloat getInnerDimension(Graphics2D graphics) {
+    protected @NotNull Dimension2DFloat getInnerDimension(@Nullable Graphics2D graphics) {
         if (graphics != null) {
             Rectangle2D r = _style.getFontMetrics()
                     .getStringBounds(_text, graphics);
@@ -60,7 +64,7 @@ public class Text extends DrawPrimitive<JComponent> {
     }
 
     @Override
-    protected void toSVGIntern(SVGWriter sw, Graphics2D g2, Point2D.Float pos) {
+    protected void toSVGIntern(@NotNull SVGWriter sw, @NotNull Graphics2D g2, @NotNull Point2D.Float pos) {
         sw.startElement(SVGElement.text);
         sw.writeAttribute(SVGAttribute.X, pos.x);
         sw.writeAttribute(SVGAttribute.Y, pos.y + _style.getFontMetrics()
@@ -81,7 +85,7 @@ public class Text extends DrawPrimitive<JComponent> {
      *
      * @param text The new text
      */
-    public void setText(String text) {
+    public void setText(@Nullable String text) {
         _text = text == null ? "" : text;
     }
 
@@ -90,7 +94,7 @@ public class Text extends DrawPrimitive<JComponent> {
      *
      * @return The text.
      */
-    public String getText() {
+    public @NotNull String getText() {
         return _text;
     }
 }

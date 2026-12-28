@@ -6,15 +6,18 @@ import com.bw.fsm.Fsm;
 import com.bw.fsm.datamodel.Datamodel;
 import com.bw.fsm.expressionEngine.ExpressionException;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.Map;
 
 public class Log implements ExecutableContent {
 
-    public String label;
+    public @Nullable String label;
     public Data expression;
 
     @Override
-    public boolean execute(Datamodel datamodel, Fsm fsm) {
+    public boolean execute(@NotNull Datamodel datamodel, @NotNull Fsm fsm) {
         final String message;
         try {
             message = this.get_message(datamodel);
@@ -31,7 +34,7 @@ public class Log implements ExecutableContent {
      *
      * @throws ExpressionException If the evaluation of the expression fails.
      */
-    public String get_message(Datamodel datamodel) throws ExpressionException {
+    public @NotNull String get_message(@NotNull Datamodel datamodel) throws ExpressionException {
         String text = this.label == null ? "" : this.label.trim();
         // Without an expression, there is no value to log.
         if (!this.expression.is_empty() || text.isEmpty()) {
@@ -56,7 +59,7 @@ public class Log implements ExecutableContent {
     }
 
     @Override
-    public Map<String, Object> get_trace() {
+    public @NotNull Map<String, Object> get_trace() {
         return ExecutableContent.toMap("expression", this.expression);
     }
 
@@ -71,7 +74,7 @@ public class Log implements ExecutableContent {
         return stringBuilder.append('}').toString();
     }
 
-    public Log(String label, Data expression) {
+    public Log(@Nullable String label, @Nullable Data expression) {
         this.label = label;
         this.expression = expression == null ? Data.None.NONE : expression;
     }

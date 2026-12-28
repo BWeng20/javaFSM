@@ -1,5 +1,7 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.ArrayDeque;
 import java.util.Deque;
 
@@ -23,7 +25,7 @@ public class Queue<T> {
      * <b>W3C says</b>:<br>
      * Puts e last in the queue
      */
-    public synchronized void enqueue(T e) {
+    public synchronized void enqueue(@NotNull T e) {
         this.data.add(e);
     }
 
@@ -31,7 +33,7 @@ public class Queue<T> {
      * <b>W3C says</b>:<br>
      * Removes and returns first element in queue
      */
-    public synchronized T dequeue() {
+    public synchronized @NotNull T dequeue() {
         return this.data.pop();
     }
 

@@ -21,6 +21,7 @@ import org.java_websocket.handshake.ClientHandshake;
 import org.java_websocket.handshake.ServerHandshake;
 import org.java_websocket.handshake.ServerHandshakeBuilder;
 import org.java_websocket.server.WebSocketServer;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
@@ -98,13 +99,14 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
      * Starts to receive events if the options contain an address. All sessions that are started later by the executor can
      * exchange events with other programs. {@link FsmExecutor#shutdown()} ends the endpoint.
      */
-    public static WebSocketEndpoint start(WebSocketOptions options, FsmExecutor executor) throws IOException {
+    public static @NotNull WebSocketEndpoint start(@NotNull WebSocketOptions options, @NotNull FsmExecutor executor)
+            throws IOException {
         final var endpoint = new WebSocketEndpoint(options, executor);
         executor.set_remote_endpoint(endpoint);
         return endpoint;
     }
 
-    private WebSocketEndpoint(WebSocketOptions options, FsmExecutor executor) throws IOException {
+    private WebSocketEndpoint(@NotNull WebSocketOptions options, @NotNull FsmExecutor executor) throws IOException {
         this.options = options;
         this.executor = executor;
         if (options.token() != null && options.token().isEmpty())
@@ -120,7 +122,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
             Log.info("Events are received by %s/", server);
     }
 
-    private Server start_server(InetSocketAddress address) throws IOException {
+    private @NotNull Server start_server(@NotNull InetSocketAddress address) throws IOException {
         if (address.isUnresolved())
             throw new IOException("Unknown address " + address);
         if (options.token() == null && !address.getAddress().isLoopbackAddress())
@@ -150,7 +152,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
         return socket_server;
     }
 
-    private ServerSocketChannel start_domain_server(Path path) throws IOException {
+    private @NotNull ServerSocketChannel start_domain_server(@NotNull Path path) throws IOException {
         final ServerSocketChannel server;
         try {
             server = DomainSocket.bind(path);
@@ -167,7 +169,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
     /**
      * Accepts connections by the domain socket until it is closed.
      */
-    private void accept_local_programs(ServerSocketChannel server) {
+    private void accept_local_programs(@NotNull ServerSocketChannel server) {
         while (server.isOpen()) {
             try {
                 final SocketChannel channel = server.accept();
@@ -189,7 +191,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
         }
     }
 
-    private void start(DomainSocket socket, Peer peer) {
+    private void start(@NotNull DomainSocket socket, @NotNull Peer peer) {
         socket.start(message -> handle_message(peer, message), reason -> fail(peer, reason));
         peer.flush();
         // Possibly the endpoint was closed or the time was over in the meantime.
@@ -200,7 +202,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
     /**
      * Adds a connection that was opened by another program.
      */
-    private Peer accept(Transport transport) {
+    private @NotNull Peer accept(@NotNull Transport transport) {
         final Peer peer = new Peer(null, EventConnection.accepted(program, options.token()));
         peer.transport = transport;
         synchronized (peers) {
@@ -219,19 +221,20 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
     }
 
     @Override
-    public String get_location(int session_id) {
+    public @NotNull String get_location(int session_id) {
         return new RemoteAddress(servers.isEmpty() ? null : servers.getFirst(),
                 RemoteTarget.of_session(program, session_id)).toString();
     }
 
     @Override
-    public boolean is_local(RemoteAddress address) {
+    public boolean is_local(@NotNull RemoteAddress address) {
         return address.target().name() == null ? program.equals(address.target().program())
                 : servers.contains(address.server());
     }
 
     @Override
-    public void send(RemoteAddress address, Event event, GlobalData global) throws IOException {
+    public void send(@NotNull RemoteAddress address, @NotNull Event event, @NotNull GlobalData global)
+            throws IOException {
         final ObjectNode message = RemoteEvents.create_message(address.target(), event);
         final Consumer<String> on_failure = create_failure_handler(event, global);
         while (true) {
@@ -249,7 +252,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
         }
     }
 
-    private static Consumer<String> create_failure_handler(Event event, GlobalData global) {
+    private static @NotNull Consumer<String> create_failure_handler(@NotNull Event event, @NotNull GlobalData global) {
         final Event error = Event.error_communication(event);
         final String name = event.name;
         return reason -> {
@@ -264,7 +267,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
     /**
      * Gets the connection to use for an address, a new one is opened if needed.
      */
-    private Peer get_peer(RemoteAddress address) throws IOException {
+    private @NotNull Peer get_peer(@NotNull RemoteAddress address) throws IOException {
         synchronized (peers) {
             if (closed)
                 throw new IOException("The program ends");
@@ -305,7 +308,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
     /**
      * Connects to a domain socket.
      */
-    private void connect(Peer peer) {
+    private void connect(@NotNull Peer peer) {
         try {
             final DomainSocket socket = new DomainSocket(DomainSocket.connect(Path.of(peer.server.name())));
             peer.transport = socket;
@@ -315,7 +318,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
         }
     }
 
-    private static URI create_uri(RemoteServer server) throws IOException {
+    private static @NotNull URI create_uri(@NotNull RemoteServer server) throws IOException {
         try {
             final URI uri = URI.create(server + "/");
             // Java doesn't support all names, e.g. with "_".
@@ -330,19 +333,19 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
     /**
      * The peers have to be locked.
      */
-    private void add(Peer peer) {
+    private void add(@NotNull Peer peer) {
         peers.add(peer);
         if (watcher == null)
             watcher = Thread.ofVirtual().name("events_watcher").start(this::watch);
     }
 
-    private void remove(Peer peer) {
+    private void remove(@NotNull Peer peer) {
         synchronized (peers) {
             peers.remove(peer);
         }
     }
 
-    private List<Peer> get_peers() {
+    private @NotNull List<Peer> get_peers() {
         synchronized (peers) {
             return List.copyOf(peers);
         }
@@ -369,7 +372,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
     /**
      * Informs the other program, closes the connection and informs the sessions about lost events.
      */
-    private void fail(Peer peer, String reason) {
+    private void fail(@NotNull Peer peer, @Nullable String reason) {
         // Has no effect if the other program already closed it or was never connected.
         peer.transport.send(EventConnection.create_failure(reason));
         finish(peer, reason);
@@ -379,7 +382,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
     /**
      * Informs the sessions about lost events after the end of a connection. Has no effect if it is called again.
      */
-    private void finish(Peer peer, String reason) {
+    private void finish(@NotNull Peer peer, @Nullable String reason) {
         remove(peer);
         final List<Consumer<String>> handlers;
         synchronized (peer.connection) {
@@ -389,7 +392,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
         handlers.forEach(handler -> handler.accept(message));
     }
 
-    private void handle_message(Peer peer, String text) {
+    private void handle_message(@NotNull Peer peer, @NotNull String text) {
         final EventConnection.Received received;
         try {
             if (peer.transport.get_pending() > MAX_PENDING_MESSAGES)
@@ -415,7 +418,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
     /**
      * Adds a received event to the queue of the session. Returns the error or null.
      */
-    private @Nullable String deliver(RemoteTarget target, Event event) {
+    private @Nullable String deliver(@NotNull RemoteTarget target, @NotNull Event event) {
         final long session;
         if (target.name() == null) {
             if (!program.equals(target.program()))
@@ -484,7 +487,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
             stop(socket_server);
     }
 
-    private static void stop(Server server) {
+    private static void stop(@NotNull Server server) {
         try {
             server.stop(1000);
         } catch (InterruptedException e) {
@@ -492,7 +495,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
         }
     }
 
-    private static Draft create_draft() {
+    private static @NotNull Draft create_draft() {
         return new Draft_6455(List.of(), EventConnection.MAX_MESSAGE_SIZE);
     }
 
@@ -501,7 +504,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
      */
     private static final Transport NO_TRANSPORT = new Transport() {
         @Override
-        public void send(String message) {
+        public void send(@NotNull String message) {
         }
 
         @Override
@@ -515,17 +518,17 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
         }
 
         @Override
-        public void close(int code, String reason) {
+        public void close(int code, @NotNull String reason) {
         }
     };
 
     /**
      * Sends messages by a WebSocket.
      */
-    private record SocketTransport(WebSocketImpl socket) implements Transport {
+    private record SocketTransport(@NotNull WebSocketImpl socket) implements Transport {
 
         @Override
-        public void send(String message) {
+        public void send(@NotNull String message) {
             try {
                 socket.send(message);
             } catch (WebsocketNotConnectedException e) {
@@ -544,7 +547,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
         }
 
         @Override
-        public void close(int code, String reason) {
+        public void close(int code, @NotNull String reason) {
             socket.close(code, reason);
         }
     }
@@ -569,7 +572,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
         private @Nullable Long oldest;
         private long since = System.nanoTime();
 
-        Peer(@Nullable RemoteServer server, EventConnection connection) {
+        Peer(@Nullable RemoteServer server, @NotNull EventConnection connection) {
             this.server = server;
             this.connection = connection;
         }
@@ -608,7 +611,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
         }
     }
 
-    private String get_end_reason(int code, String reason) {
+    private @NotNull String get_end_reason(int code, @Nullable String reason) {
         return reason != null && !reason.isEmpty() ? reason
                 : String.format("The other program closed the connection (%d)", code);
     }
@@ -620,7 +623,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
 
         private final Peer peer;
 
-        Client(URI uri, Peer peer) {
+        Client(@NotNull URI uri, @NotNull Peer peer) {
             super(uri, create_draft(), Map.of(), (int) Math.min(options.timeout().toMillis(), Integer.MAX_VALUE));
             this.peer = peer;
             setDaemon(true);
@@ -657,7 +660,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
 
         final CompletableFuture<Void> started = new CompletableFuture<>();
 
-        Server(InetSocketAddress address) {
+        Server(@NotNull InetSocketAddress address) {
             super(address, 1, List.of(create_draft()));
             setWebSocketFactory(new ServerSocketFactory());
             setDaemon(true);

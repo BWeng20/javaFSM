@@ -1,5 +1,7 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.List;
 
 /**
@@ -12,16 +14,16 @@ public final class RequestException extends Exception {
     /**
      * @param errors All errors of a rejected package.
      */
-    public RequestException(String message, List<String> errors) {
+    public RequestException(@NotNull String message, @NotNull List<String> errors) {
         super(message);
         this.errors = List.copyOf(errors);
     }
 
-    public RequestException(String message) {
+    public RequestException(@NotNull String message) {
         this(message, List.of());
     }
 
-    public List<String> get_errors() {
+    public @NotNull List<String> get_errors() {
         return errors;
     }
 }

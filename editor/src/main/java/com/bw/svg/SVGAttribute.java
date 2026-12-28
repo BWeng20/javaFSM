@@ -1,5 +1,8 @@
 package com.bw.svg;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.HashMap;
 
 /**
@@ -99,15 +102,15 @@ public enum SVGAttribute {
 
     private final String xmlName_;
 
-    SVGAttribute(String xmlName) {
+    SVGAttribute(@NotNull String xmlName) {
         xmlName_ = xmlName;
     }
 
-    public static SVGAttribute valueFrom(String attributeName) {
+    public static @Nullable SVGAttribute valueFrom(@NotNull String attributeName) {
         return attributes_.get(attributeName);
     }
 
-    public String xmlName() {
+    public @NotNull String xmlName() {
         return xmlName_;
     }
 

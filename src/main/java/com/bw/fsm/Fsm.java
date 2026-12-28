@@ -72,34 +72,34 @@ public class Fsm {
      */
     public State pseudo_root;
 
-    public ExecutableContentBlock script;
+    public @Nullable ExecutableContentBlock script;
 
     /**
      * Set if this FSM was created as result of some invoke.
      * See also Global.caller_invoke_id
      */
-    public String caller_invoke_id;
-    public Integer parent_session_id;
+    public @Nullable String caller_invoke_id;
+    public @Nullable Integer parent_session_id;
 
     /**
      * Executes delayed actions, created with the first one.
      */
-    private ScheduledThreadPoolExecutor timer;
+    private @Nullable ScheduledThreadPoolExecutor timer;
 
     public int generate_id_count = 0;
 
     /**
      * Starts the FSM inside a worker thread.
      */
-    public @NotNull ScxmlSession start_fsm(ActionWrapper actions, FsmExecutor executor) {
+    public @NotNull ScxmlSession start_fsm(@NotNull ActionWrapper actions, @NotNull FsmExecutor executor) {
         return start_fsm_with_data(actions, executor, new ArrayList<>(), TraceMode.NONE);
     }
 
     public @NotNull ScxmlSession start_fsm_with_data(
-            ActionWrapper actions,
-            FsmExecutor executor,
-            java.util.List<ParamPair> data,
-            TraceMode trace) {
+            @NotNull ActionWrapper actions,
+            @NotNull FsmExecutor executor,
+            @NotNull java.util.List<ParamPair> data,
+            @NotNull TraceMode trace) {
         BlockingQueue<Event> externalQueue = new BlockingQueue<>();
 
         tracer = Tracer.create_tracer();
@@ -182,7 +182,7 @@ public class Fsm {
     }
 
     /// Implements variant "initializeDataModel(datamodel, doc)" from W3C.
-    protected void initialize_data_models_recursive(Datamodel datamodel, State state, boolean set_data) {
+    protected void initialize_data_models_recursive(@NotNull Datamodel datamodel, @NotNull State state, boolean set_data) {
         // The root is never entered, so its data can't be set later.
         if (state == this.pseudo_root) {
             datamodel.initializeDataModel(this, state, true);
@@ -231,7 +231,7 @@ public class Fsm {
      *     ...
      * </pre>
      */
-    public void interpret(Datamodel datamodel) {
+    public void interpret(@NotNull Datamodel datamodel) {
         final var gd = datamodel.global();
         final var session_id = gd.session_id;
 
@@ -277,7 +277,7 @@ public class Fsm {
         }
     }
 
-    private boolean validateState(State state) {
+    private boolean validateState(@NotNull State state) {
         if (state.doc_id == 0) {
             Log.error("Referenced state '%s' is not declared", state.name);
             return false;
@@ -309,7 +309,7 @@ public class Fsm {
     /**
      * <b>#Actual implementation</b>:* Throws a runtime error
      */
-    protected void failWithError(Datamodel datamodel) {
+    protected void failWithError(@NotNull Datamodel datamodel) {
         if (StaticOptions.trace)
             this.tracer.trace(datamodel.global().session_id, "SM has failed");
         throw new RuntimeException("SM has failed");
@@ -322,7 +322,7 @@ public class Fsm {
     protected void expandScxmlSource() {
     }
 
-    protected void executeGlobalScriptElement(Datamodel datamodel) {
+    protected void executeGlobalScriptElement(@NotNull Datamodel datamodel) {
         final int sessionId = datamodel.global().session_id;
         if (StaticOptions.trace_method) {
             this.tracer.enter_method(sessionId, "executeGlobalScriptElement");
@@ -413,7 +413,7 @@ public class Fsm {
      *     exitInterpreter()
      * </pre>
      */
-    protected void mainEventLoop(Datamodel datamodel) {
+    protected void mainEventLoop(@NotNull Datamodel datamodel) {
         final var gd = datamodel.global();
 
         if (StaticOptions.trace_method) {
@@ -568,7 +568,8 @@ public class Fsm {
      *
      * @return null if there are internal events, e.g. added by a timer. They have to be handled before.
      */
-    private @Nullable Event next_external_event(Datamodel datamodel, Deque<Event> waiting, String caller_invoke_id) {
+    private @Nullable Event next_external_event(@NotNull Datamodel datamodel, @NotNull Deque<Event> waiting,
+                                                @NotNull String caller_invoke_id) {
         final GlobalData gd = datamodel.global();
         final SessionControl control = gd.control;
         while (true) {
@@ -595,7 +596,7 @@ public class Fsm {
     /**
      * Evaluates an expression that was entered by a user. Errors have no effect on the session.
      */
-    private static Data evaluate(Datamodel datamodel, String expression) {
+    private static @NotNull Data evaluate(@NotNull Datamodel datamodel, @NotNull String expression) {
         try {
             return datamodel.execute_expression(new Data.Source(expression));
         } catch (Exception | StackOverflowError e) {
@@ -611,7 +612,8 @@ public class Fsm {
      * Other unknown ids are legal: If the sender was invoked by some other session, the event
      * contains the id of that invocation.
      */
-    private static boolean is_ignored_event(GlobalData gd, Event event, String caller_invoke_id) {
+    private static boolean is_ignored_event(@NotNull GlobalData gd, @NotNull Event event,
+                                            @NotNull String caller_invoke_id) {
         if (event.invoke_id == null
                 || event.name.startsWith(EVENT_DONE_INVOKE_PREFIX)
                 || event.invoke_id.equals(caller_invoke_id)
@@ -645,7 +647,7 @@ public class Fsm {
      *             returnDoneEvent(s.donedata)
      * </pre>
      */
-    protected void exitInterpreter(Datamodel datamodel) {
+    protected void exitInterpreter(@NotNull Datamodel datamodel) {
         final var gd = datamodel.global();
 
         gd.final_configuration.clear();
@@ -686,7 +688,7 @@ public class Fsm {
      * done.invoke.&lt;id> to be placed in the external event queue of that session, where &lt;id> is
      * the id generated in that session when the &lt;invoke> was executed.
      */
-    protected void returnDoneEvent(DoneData done_data, Datamodel datamodel) {
+    protected void returnDoneEvent(@Nullable DoneData done_data, @NotNull Datamodel datamodel) {
         final var gd = datamodel.global();
 
         var caller_invoke_id = gd.caller_invoke_id;
@@ -735,7 +737,7 @@ public class Fsm {
      *     return enabledTransitions;
      * </pre>
      */
-    protected OrderedSet<Transition> selectEventlessTransitions(Datamodel datamodel) {
+    protected @NotNull OrderedSet<Transition> selectEventlessTransitions(@NotNull Datamodel datamodel) {
         final var gd = datamodel.global();
         var atomicStates = gd.configuration
                 .toList()
@@ -807,7 +809,7 @@ public class Fsm {
      *     return enabledTransitions;
      * </pre>
      */
-    protected OrderedSet<Transition> selectTransitions(Datamodel datamodel, Event event) {
+    protected @NotNull OrderedSet<Transition> selectTransitions(@NotNull Datamodel datamodel, @NotNull Event event) {
         final GlobalData gd = datamodel.global();
 
         if (StaticOptions.trace_method) {
@@ -900,8 +902,8 @@ public class Fsm {
      *     return filteredTransitions;
      * </pre>
      */
-    protected OrderedSet<Transition> removeConflictingTransitions(
-            Datamodel datamodel, OrderedSet<Transition> enabledTransitions) {
+    protected @NotNull OrderedSet<Transition> removeConflictingTransitions(
+            @NotNull Datamodel datamodel, @NotNull OrderedSet<Transition> enabledTransitions) {
 
         OrderedSet<Transition> filteredTransitions = new OrderedSet<>();
         //toList sorts the transitions in the order of the states that selected them
@@ -950,7 +952,7 @@ public class Fsm {
      *      enterStates(enabledTransitions)
      * </pre>
      */
-    protected void microstep(Datamodel datamodel, List<Transition> enabledTransitions) {
+    protected void microstep(@NotNull Datamodel datamodel, @NotNull List<Transition> enabledTransitions) {
         if (StaticOptions.trace_method)
             this.tracer.enter_method(datamodel.global().session_id, "microstep");
         if (StaticOptions.debug) {
@@ -1014,7 +1016,7 @@ public class Fsm {
      *         configuration.delete(s)
      * </pre>
      */
-    protected void exitStates(Datamodel datamodel, List<Transition> enabledTransitions) {
+    protected void exitStates(@NotNull Datamodel datamodel, @NotNull List<Transition> enabledTransitions) {
         final GlobalData gd = datamodel.global();
 
         if (StaticOptions.trace_method)
@@ -1119,7 +1121,7 @@ public class Fsm {
      *                       internalQueue.enqueue(new Event("done.state." + grandparent.id))
      * </pre>
      */
-    protected void enterStates(Datamodel datamodel, List<Transition> enabledTransitions) {
+    protected void enterStates(@NotNull Datamodel datamodel, @NotNull List<Transition> enabledTransitions) {
         final var gd = datamodel.global();
 
         if (StaticOptions.trace_method)
@@ -1185,7 +1187,7 @@ public class Fsm {
     /**
      * Puts an event into the internal queue.
      */
-    public void enqueue_internal(Datamodel datamodel, Event event) {
+    public void enqueue_internal(@NotNull Datamodel datamodel, @NotNull Event event) {
         datamodel.global().enqueue_internal(event);
     }
 
@@ -1226,15 +1228,15 @@ public class Fsm {
         }
     }
 
-    protected boolean isSCXMLElement(State state) {
+    protected boolean isSCXMLElement(@Nullable State state) {
         return state == this.pseudo_root;
     }
 
-    protected boolean isFinalState(State state) {
+    protected boolean isFinalState(@Nullable State state) {
         return state != null && state.is_final;
     }
 
-    protected boolean isAtomicState(State state) {
+    protected boolean isAtomicState(@Nullable State state) {
         return state != null && state.states.isEmpty();
     }
 
@@ -1257,7 +1259,8 @@ public class Fsm {
      *     return statesToExit;
      * </pre>
      */
-    protected OrderedSet<State> computeExitSet(Datamodel datamodel, List<Transition> transitions) {
+    protected @NotNull OrderedSet<State> computeExitSet(@NotNull Datamodel datamodel,
+                                                        @NotNull List<Transition> transitions) {
         final var gd = datamodel.global();
         if (StaticOptions.trace_method) {
             this.tracer.enter_method(gd.session_id, "computeExitSet",
@@ -1290,7 +1293,7 @@ public class Fsm {
      *         executeContent(t)
      * </pre>
      */
-    protected void executeTransitionContent(Datamodel datamodel, List<Transition> enabledTransitions) {
+    protected void executeTransitionContent(@NotNull Datamodel datamodel, @NotNull List<Transition> enabledTransitions) {
         for (Transition t : enabledTransitions.data) {
             this.executeContent(datamodel, t.content);
         }
@@ -1317,11 +1320,11 @@ public class Fsm {
      * </pre>
      */
     protected void computeEntrySet(
-            Datamodel datamodel,
-            List<Transition> transitions,
-            OrderedSet<State> statesToEnter,
-            OrderedSet<State> statesForDefaultEntry,
-            HashTable<State, ExecutableContentBlock> defaultHistoryContent
+            @NotNull Datamodel datamodel,
+            @NotNull List<Transition> transitions,
+            @NotNull OrderedSet<State> statesToEnter,
+            @NotNull OrderedSet<State> statesForDefaultEntry,
+            @NotNull HashTable<State, ExecutableContentBlock> defaultHistoryContent
     ) {
         int session_id = datamodel.global().session_id;
         if (StaticOptions.trace_method) {
@@ -1401,11 +1404,11 @@ public class Fsm {
      * </pre>
      */
     protected void addDescendantStatesToEnter(
-            Datamodel datamodel,
-            State state,
-            OrderedSet<State> statesToEnter,
-            OrderedSet<State> statesForDefaultEntry,
-            HashTable<State, ExecutableContentBlock> defaultHistoryContent
+            @NotNull Datamodel datamodel,
+            @NotNull State state,
+            @NotNull OrderedSet<State> statesToEnter,
+            @NotNull OrderedSet<State> statesForDefaultEntry,
+            @NotNull HashTable<State, ExecutableContentBlock> defaultHistoryContent
     ) {
         final var gd = datamodel.global();
         if (StaticOptions.trace_method) {
@@ -1518,11 +1521,11 @@ public class Fsm {
      * </pre>
      */
     protected void addAncestorStatesToEnter(
-            Datamodel datamodel,
-            State state, State ancestor,
-            OrderedSet<State> statesToEnter,
-            OrderedSet<State> statesForDefaultEntry,
-            HashTable<State, ExecutableContentBlock> defaultHistoryContent
+            @NotNull Datamodel datamodel,
+            @NotNull State state, @Nullable State ancestor,
+            @NotNull OrderedSet<State> statesToEnter,
+            @NotNull OrderedSet<State> statesForDefaultEntry,
+            @NotNull HashTable<State, ExecutableContentBlock> defaultHistoryContent
     ) {
         final int trace_sessionId = StaticOptions.trace_method ? datamodel.global().session_id : -1;
         if (StaticOptions.trace_method) {
@@ -1565,7 +1568,7 @@ public class Fsm {
      *         return false;
      * </pre>
      */
-    protected boolean isInFinalState(Datamodel datamodel, State s) {
+    protected boolean isInFinalState(@NotNull Datamodel datamodel, @NotNull State s) {
         if (this.isCompoundState(s)) {
             final GlobalData gd = datamodel.global();
             return this.getChildStates(s).some(cs -> this.isFinalState(cs) && gd.configuration.isMember(cs));
@@ -1596,7 +1599,7 @@ public class Fsm {
      * </pre>
      */
     @Nullable
-    protected State getTransitionDomain(@NotNull Datamodel datamodel, Transition t) {
+    protected State getTransitionDomain(@NotNull Datamodel datamodel, @NotNull Transition t) {
         final int trace_sessionId = StaticOptions.trace_method ? datamodel.global().session_id : -1;
 
         if (StaticOptions.trace_method) {
@@ -1637,7 +1640,7 @@ public class Fsm {
      *             return anc;
      * </pre>
      */
-    protected State findLCCA(List<State> stateList) {
+    protected @Nullable State findLCCA(@NotNull List<State> stateList) {
 
         State lcca = null;
         for (var anc : this.getProperAncestors(stateList.head(), null).toList()
@@ -1668,7 +1671,8 @@ public class Fsm {
      *     return targets;
      * </pre>
      */
-    protected OrderedSet<State> getEffectiveTargetStates(Datamodel datamodel, Transition transition) {
+    protected @NotNull OrderedSet<State> getEffectiveTargetStates(@NotNull Datamodel datamodel,
+                                                                  @NotNull Transition transition) {
         final var gd = datamodel.global();
         if (StaticOptions.trace_method) {
             this.tracer.enter_method(gd.session_id, "getEffectiveTargetStates",
@@ -1704,7 +1708,7 @@ public class Fsm {
      * or the parent's parent's parent, etc.))<br>
      * If state2 is state1's parent, or equal to state1, or a descendant of state1, this returns the empty set.
      */
-    protected OrderedSet<State> getProperAncestors(@NotNull State state1, @Nullable State state2) {
+    protected @NotNull OrderedSet<State> getProperAncestors(@NotNull State state1, @Nullable State state2) {
         OrderedSet<State> properAncestors = new OrderedSet<>();
         if (!this.isDescendant(state2, state1)) {
             State currState = state1.parent;
@@ -1721,7 +1725,7 @@ public class Fsm {
      * function isDescendant(state1, state2)
      * Returns 'true' if state1 is a descendant of state2 (a child, or a child of a child, or a child of a child of a child, etc.) Otherwise returns 'false'.
      */
-    protected boolean isDescendant(State state1, State state2) {
+    protected boolean isDescendant(@Nullable State state1, @Nullable State state2) {
         boolean result;
         if (state1 == null || state2 == null || state1 == state2) {
             result = false;
@@ -1739,7 +1743,7 @@ public class Fsm {
      * <b>W3C says</b>:<br>
      * A Compound State: A state of type &lt;state\> with at least one child state.
      */
-    protected boolean isCompoundState(State state) {
+    protected boolean isCompoundState(@Nullable State state) {
         if (state != null) {
             return !(state.is_final || state.is_parallel || state.states.isEmpty());
         } else {
@@ -1747,7 +1751,7 @@ public class Fsm {
         }
     }
 
-    protected boolean isCompoundStateOrScxmlElement(State state) {
+    protected boolean isCompoundStateOrScxmlElement(@NotNull State state) {
         if (state == this.pseudo_root) {
             return true;
         } else {
@@ -1755,11 +1759,11 @@ public class Fsm {
         }
     }
 
-    protected boolean isHistoryState(State state) {
+    protected boolean isHistoryState(@Nullable State state) {
         return state != null && state.history_type != HistoryType.None;
     }
 
-    protected boolean isCancelEvent(Event event) {
+    protected boolean isCancelEvent(@Nullable Event event) {
         // Cancel-Events (outer fsm cancels a fsm instance that was started by some invoke)
         // are platform specific.
         return event != null && EVENT_CANCEL_SESSION.equals(event.name);
@@ -1770,13 +1774,13 @@ public class Fsm {
      * <b>function getChildStates(state1)</b><br>
      * Returns a list containing all &lt;state\>, &lt;final\>, and &lt;parallel\> children of state1.
      */
-    protected List<State> getChildStates(State state1) {
+    protected @NotNull List<State> getChildStates(@NotNull State state1) {
         List<State> l = new List<>();
         l.data.addAll(state1.states);
         return l;
     }
 
-    protected void invoke(Datamodel datamodel, State state, Invoke inv) {
+    protected void invoke(@NotNull Datamodel datamodel, @NotNull State state, @NotNull Invoke inv) {
 
         final var gd = datamodel.global();
 
@@ -1930,7 +1934,7 @@ public class Fsm {
         }
     }
 
-    protected void cancelInvoke(Datamodel datamodel, String invokeId, ScxmlSession session) {
+    protected void cancelInvoke(@NotNull Datamodel datamodel, @NotNull String invokeId, @NotNull ScxmlSession session) {
         final var gd = datamodel.global();
         if (StaticOptions.trace_method) {
             this.tracer.enter_method(gd.session_id, "cancelInvoke");
@@ -1957,7 +1961,7 @@ public class Fsm {
      * <br>
      * See {@link Datamodel#execute_condition(Data)}
      */
-    protected boolean conditionMatch(Datamodel datamodel, Transition t) {
+    protected boolean conditionMatch(@NotNull Datamodel datamodel, @NotNull Transition t) {
         try {
             if (t.cond == null || t.cond.is_empty()) {
                 return true;
@@ -1990,7 +1994,7 @@ public class Fsm {
         return new FsmTimer(timer, delay_ms, r);
     }
 
-    private ScheduledThreadPoolExecutor create_timer() {
+    private @NotNull ScheduledThreadPoolExecutor create_timer() {
         final var executor = new ScheduledThreadPoolExecutor(1, action -> {
             final Thread thread = new Thread(action, "timer_" + this.name);
             thread.setDaemon(true);
@@ -2034,7 +2038,7 @@ public class Fsm {
         return messages.isEmpty() ? null : String.join(". ", messages);
     }
 
-    private static boolean has_target(@Nullable Transition transition, State state) {
+    private static boolean has_target(@Nullable Transition transition, @NotNull State state) {
         return transition != null && transition.target.contains(state);
     }
 

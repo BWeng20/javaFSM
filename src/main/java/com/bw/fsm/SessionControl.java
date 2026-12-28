@@ -1,5 +1,6 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -20,7 +21,7 @@ public final class SessionControl {
     /**
      * An expression that has to be evaluated by the session.
      */
-    record Evaluation(String expression, Consumer<Data> callback) {
+    record Evaluation(@NotNull String expression, @NotNull Consumer<Data> callback) {
     }
 
     private final ScxmlSession session;
@@ -37,14 +38,14 @@ public final class SessionControl {
     private final Deque<Evaluation> evaluations = new ArrayDeque<>();
     private boolean closed = false;
 
-    SessionControl(ScxmlSession session) {
+    SessionControl(@NotNull ScxmlSession session) {
         this.session = session;
     }
 
     /**
      * Returns false if the session has ended.
      */
-    public synchronized boolean send_event(Event event) {
+    public synchronized boolean send_event(@NotNull Event event) {
         if (closed)
             return false;
         session.sender.enqueue(event);
@@ -75,7 +76,7 @@ public final class SessionControl {
      * @param owner Any object, see {@link #release(Object)}
      * @return false if the session was already paused.
      */
-    public synchronized boolean pause(Object owner) {
+    public synchronized boolean pause(@NotNull Object owner) {
         steps = 0;
         final boolean was_running = pause_owners.isEmpty();
         pause_owners.add(owner);
@@ -100,7 +101,7 @@ public final class SessionControl {
      *
      * @return false if the session was not paused or if it's still paused.
      */
-    public synchronized boolean release(Object owner) {
+    public synchronized boolean release(@NotNull Object owner) {
         if (!pause_owners.remove(owner) || !pause_owners.isEmpty())
             return false;
         wake_up();
@@ -127,7 +128,7 @@ public final class SessionControl {
      * @param callback Is always called, normally by the thread of the session. Gets a {@link Data.Error} if the
      *                 evaluation failed or if the session has ended before.
      */
-    public void evaluate(String expression, Consumer<Data> callback) {
+    public void evaluate(@NotNull String expression, @NotNull Consumer<Data> callback) {
         final Evaluation evaluation = new Evaluation(expression, callback);
         synchronized (this) {
             if (!closed) {
@@ -139,7 +140,7 @@ public final class SessionControl {
         reject(List.of(evaluation));
     }
 
-    private static void reject(Collection<Evaluation> evaluations) {
+    private static void reject(@NotNull Collection<Evaluation> evaluations) {
         for (Evaluation evaluation : evaluations)
             evaluation.callback.accept(new Data.Error("The session has ended"));
     }

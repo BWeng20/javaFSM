@@ -36,11 +36,11 @@ public record RemoteAddress(@Nullable RemoteServer server, @NotNull RemoteTarget
      */
     private static final Pattern DRIVE_PATTERN = Pattern.compile("/[A-Za-z]:/");
 
-    public static boolean is_remote(String target) {
+    public static boolean is_remote(@NotNull String target) {
         return has_scheme(target, RemoteServer.TCP_SCHEME) || has_scheme(target, RemoteServer.UNIX_SCHEME);
     }
 
-    private static boolean has_scheme(String address, String scheme) {
+    private static boolean has_scheme(@NotNull String address, @NotNull String scheme) {
         return address.regionMatches(true, 0, scheme, 0, scheme.length());
     }
 
@@ -52,7 +52,7 @@ public record RemoteAddress(@Nullable RemoteServer server, @NotNull RemoteTarget
         return (server == null ? RemoteServer.TCP_SCHEME : server) + "/" + target;
     }
 
-    public static RemoteAddress parse(String address) throws IllegalArgumentException {
+    public static @NotNull RemoteAddress parse(@NotNull String address) throws IllegalArgumentException {
         try {
             if (!is_remote(address))
                 throw new IllegalArgumentException("'ws://' or 'ws+unix://' is expected");
@@ -75,7 +75,7 @@ public record RemoteAddress(@Nullable RemoteServer server, @NotNull RemoteTarget
         }
     }
 
-    private static RemoteAddress parse_unix(String rest) {
+    private static @NotNull RemoteAddress parse_unix(@NotNull String rest) {
         // The path can contain a drive, so it's the last one.
         final int end = rest.lastIndexOf(UNIX_PATH_END);
         if (end < 0)
@@ -95,7 +95,7 @@ public record RemoteAddress(@Nullable RemoteServer server, @NotNull RemoteTarget
     /**
      * Converts the host to lower case and adds the port if it is missing.
      */
-    private static String normalize(String server) {
+    private static @NotNull String normalize(@NotNull String server) {
         final Matcher matcher = SERVER_PATTERN.matcher(server);
         if (matcher.matches()) {
             final int port = matcher.group(2) == null ? DEFAULT_PORT : Integer.parseInt(matcher.group(2));
@@ -108,7 +108,7 @@ public record RemoteAddress(@Nullable RemoteServer server, @NotNull RemoteTarget
     /**
      * Replaces "%XX".
      */
-    private static String decode(String path) {
+    private static @NotNull String decode(@NotNull String path) {
         if (path.indexOf('%') < 0)
             return path;
         final byte[] bytes = path.getBytes(StandardCharsets.UTF_8);

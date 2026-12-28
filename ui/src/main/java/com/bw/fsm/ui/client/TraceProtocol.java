@@ -8,6 +8,8 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.Serial;
 import java.nio.charset.StandardCharsets;
@@ -40,12 +42,12 @@ public final class TraceProtocol {
         /**
          * A command was rejected, e.g. because the session has already ended.
          */
-        void commandFailed(String message);
+        void commandFailed(@NotNull String message);
 
         /**
          * @param packages All packages of the server.
          */
-        void packagesChanged(List<PackageInfo> packages);
+        void packagesChanged(@NotNull List<PackageInfo> packages);
 
         /**
          * A run was started by this client.
@@ -62,7 +64,7 @@ public final class TraceProtocol {
         @Serial
         private static final long serialVersionUID = 1L;
 
-        ProtocolException(String message) {
+        ProtocolException(@NotNull String message) {
             super(message);
         }
     }
@@ -104,7 +106,8 @@ public final class TraceProtocol {
      * @param token         Used if the server needs a login, can be empty.
      * @param sender        Sends a message to the server.
      */
-    public TraceProtocol(SessionStore store, String token, Consumer<String> sender, Listener listener) {
+    public TraceProtocol(@NotNull SessionStore store, @NotNull String token, @NotNull Consumer<String> sender,
+                         @NotNull Listener listener) {
         this.store = store;
         this.token = token;
         this.sender = sender;
@@ -114,7 +117,7 @@ public final class TraceProtocol {
     /**
      * Gets name and version of the server, empty before the first message.
      */
-    public String getProgram() {
+    public @NotNull String getProgram() {
         return program;
     }
 
@@ -139,7 +142,8 @@ public final class TraceProtocol {
      * @param resultListener Gets all errors, the list is empty if the package was accepted.
      * @throws IllegalArgumentException If the package is too large.
      */
-    public void upload(String packageName, PackageFiles files, Consumer<List<String>> resultListener) {
+    public void upload(@NotNull String packageName, @NotNull PackageFiles files,
+                       @NotNull Consumer<List<String>> resultListener) {
         ObjectNode request = createRequest("upload");
         request.put("package", packageName);
         request.put("main", files.getMainName());
@@ -159,7 +163,7 @@ public final class TraceProtocol {
      * @param data JSON object with initial values for the data of the FSM or an empty text for none.
      * @throws IllegalArgumentException If the data is no valid JSON object.
      */
-    public void startPackage(String name, String packageName, String data) {
+    public void startPackage(@NotNull String name, @NotNull String packageName, @NotNull String data) {
         JsonNode values = data.isBlank() ? null : parseData(data);
         if (values != null && !values.isObject()) {
             throw new IllegalArgumentException("The start data has to be a JSON object, e.g. {\"x\": 1}");
@@ -167,7 +171,7 @@ public final class TraceProtocol {
         startPackage(name.isBlank() ? null : name.trim(), packageName, values);
     }
 
-    private void startPackage(String name, String packageName, JsonNode data) {
+    private void startPackage(@Nullable String name, @NotNull String packageName, @Nullable JsonNode data) {
         ObjectNode request = createRequest("start");
         if (name != null) {
             request.put("name", name);
@@ -176,7 +180,7 @@ public final class TraceProtocol {
         sendStart(request, data);
     }
 
-    private void sendStart(ObjectNode request, JsonNode data) {
+    private void sendStart(@NotNull ObjectNode request, @Nullable JsonNode data) {
         if (data != null) {
             request.set("data", data);
         }
@@ -189,7 +193,7 @@ public final class TraceProtocol {
     /**
      * Stops all sessions of a run.
      */
-    public void stopRun(FsmRun run) {
+    public void stopRun(@NotNull FsmRun run) {
         ObjectNode request = createRequest("stop");
         request.put("run", run.id());
         sendCommand(request);
@@ -199,7 +203,7 @@ public final class TraceProtocol {
      * Replaces a run by the newest version of its package. If the run was started by this client, the same data is used
      * again. A run that has already ended is only started again.
      */
-    public void restartRun(FsmRun run) {
+    public void restartRun(@NotNull FsmRun run) {
         JsonNode data = dataByRun.get(run.id());
         if (store.isActive(run)) {
             ObjectNode request = createRequest("restart");
@@ -237,7 +241,7 @@ public final class TraceProtocol {
      * @param data JSON or an empty text for none.
      * @throws IllegalArgumentException If the data is no valid JSON.
      */
-    public void sendEvent(int sessionId, String event, String data) {
+    public void sendEvent(int sessionId, @NotNull String event, @NotNull String data) {
         ObjectNode request = createRequest("sendEvent");
         request.put("session", sessionId);
         request.put("event", event);
@@ -247,7 +251,7 @@ public final class TraceProtocol {
         sendCommand(request);
     }
 
-    private JsonNode parseData(String data) {
+    private @NotNull JsonNode parseData(@NotNull String data) {
         try {
             return mapper.readTree(data);
         } catch (JsonProcessingException e) {
@@ -288,7 +292,7 @@ public final class TraceProtocol {
      *
      * @param resultListener Gets the result as JSON or the text of the error.
      */
-    public void evaluate(int sessionId, String expression, Consumer<String> resultListener) {
+    public void evaluate(int sessionId, @NotNull String expression, @NotNull Consumer<String> resultListener) {
         ObjectNode request = createRequest("evaluate");
         request.put("session", sessionId);
         request.put("expression", expression);
@@ -296,13 +300,13 @@ public final class TraceProtocol {
         evaluations.put(send(request), resultListener);
     }
 
-    private void sendCommand(String name, int sessionId) {
+    private void sendCommand(@NotNull String name, int sessionId) {
         ObjectNode request = createRequest(name);
         request.put("session", sessionId);
         sendCommand(request);
     }
 
-    private void sendCommand(ObjectNode request) {
+    private void sendCommand(@NotNull ObjectNode request) {
         checkReady();
         commandIds.add(send(request));
     }
@@ -329,7 +333,7 @@ public final class TraceProtocol {
      *
      * @throws ProtocolException If the connection has to be closed.
      */
-    public void handle(String text) throws ProtocolException {
+    public void handle(@NotNull String text) throws ProtocolException {
         JsonNode message;
         try {
             message = mapper.readTree(text);
@@ -408,14 +412,14 @@ public final class TraceProtocol {
         }
     }
 
-    private void endEvaluation(long id, String result) {
+    private void endEvaluation(long id, @NotNull String result) {
         Consumer<String> listener = evaluations.remove(id);
         if (listener != null) {
             listener.accept(result);
         }
     }
 
-    private void endUpload(long id, List<String> errors) {
+    private void endUpload(long id, @NotNull List<String> errors) {
         Consumer<List<String>> upload = uploads.remove(id);
         if (upload != null) {
             upload.accept(errors);
@@ -436,7 +440,7 @@ public final class TraceProtocol {
         }
     }
 
-    private void handleHello(JsonNode message) throws ProtocolException {
+    private void handleHello(@NotNull JsonNode message) throws ProtocolException {
         int version = message.path("protocol").asInt();
         if (version != VERSION) {
             throw new ProtocolException("Protocol version " + version + " is not supported");
@@ -454,7 +458,7 @@ public final class TraceProtocol {
         }
     }
 
-    private void handleTraces(JsonNode message) {
+    private void handleTraces(@NotNull JsonNode message) {
         JsonNode records = message.path("records");
         if (sequence < 0 || records.isEmpty()) {
             return;
@@ -473,14 +477,14 @@ public final class TraceProtocol {
         snapshotId = send(createRequest("snapshot"));
     }
 
-    private ObjectNode createRequest(String name) {
+    private @NotNull ObjectNode createRequest(@NotNull String name) {
         ObjectNode request = mapper.createObjectNode();
         request.put("id", ++lastRequestId);
         request.put("request", name);
         return request;
     }
 
-    private long send(ObjectNode request) {
+    private long send(@NotNull ObjectNode request) {
         sender.accept(request.toString());
         return request.path("id").asLong();
     }

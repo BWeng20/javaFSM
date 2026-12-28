@@ -4,6 +4,7 @@ import com.bw.fsm.*;
 import com.bw.fsm.Log;
 import com.bw.fsm.executableContent.*;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -41,7 +42,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
      * @param fsm The FSM to write.
      * @throws IOException In case some IO operation failed.
      */
-    public void write(Fsm fsm) throws IOException {
+    public void write(@NotNull Fsm fsm) throws IOException {
         writer.write_str(FSM_SERIALIZER_VERSION);
         write_str(fsm.name);
         write_str(fsm.datamodel);
@@ -95,7 +96,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         }
     }
 
-    protected void write_executable_content(ExecutableContent executable_content) throws IOException {
+    protected void write_executable_content(@NotNull ExecutableContent executable_content) throws IOException {
         var ec_type = executable_content.get_type();
 
         if (StaticOptions.debug_serializer)
@@ -122,29 +123,31 @@ public class FsmWriter implements DefaultProtocolDefinitions {
 
     }
 
-    protected void write_executable_content_if(If executable_content_if) throws IOException {
+    protected void write_executable_content_if(@NotNull If executable_content_if) throws IOException {
         writer.write_data(executable_content_if.condition);
         write_int(getExecutableContentId(executable_content_if.content));
         write_executable_content_block_id(executable_content_if.else_content);
     }
 
-    protected void write_executable_content_expression(Expression executable_content_expression) throws IOException {
+    protected void write_executable_content_expression(@NotNull Expression executable_content_expression)
+            throws IOException {
         writer.write_data(executable_content_expression.content);
     }
 
-    protected void write_executable_content_log(com.bw.fsm.executableContent.Log executable_content_log) throws IOException {
+    protected void write_executable_content_log(@NotNull com.bw.fsm.executableContent.Log executable_content_log)
+            throws IOException {
         write_str(executable_content_log.label);
         writer.write_data(executable_content_log.expression);
     }
 
-    protected void write_executable_content_for_each(ForEach executable_content_for_each) throws IOException {
+    protected void write_executable_content_for_each(@NotNull ForEach executable_content_for_each) throws IOException {
         write_executable_content_block_id(executable_content_for_each.content);
         write_str(executable_content_for_each.index);
         writer.write_data(executable_content_for_each.array);
         writer.write_str(executable_content_for_each.item);
     }
 
-    protected void write_executable_content_send(SendParameters executable_content_send) throws IOException {
+    protected void write_executable_content_send(@NotNull SendParameters executable_content_send) throws IOException {
         writer.write_str(executable_content_send.name);
         writer.write_data(executable_content_send.target);
         writer.write_data(executable_content_send.target_expr);
@@ -170,16 +173,16 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         writer.write_data(executable_content_send.delay_expr);
     }
 
-    protected void write_executable_content_raise(Raise executable_content_raise) throws IOException {
+    protected void write_executable_content_raise(@NotNull Raise executable_content_raise) throws IOException {
         writer.write_str(executable_content_raise.event);
     }
 
-    protected void write_executable_content_cancel(Cancel executable_content_cancel) throws IOException {
+    protected void write_executable_content_cancel(@NotNull Cancel executable_content_cancel) throws IOException {
         write_str(executable_content_cancel.send_id);
         writer.write_data(executable_content_cancel.send_id_expr);
     }
 
-    protected void write_executable_content_assign(Assign executable_content_assign) throws IOException {
+    protected void write_executable_content_assign(@NotNull Assign executable_content_assign) throws IOException {
         writer.write_data(executable_content_assign.expr);
         writer.write_data(executable_content_assign.location);
     }
@@ -187,11 +190,11 @@ public class FsmWriter implements DefaultProtocolDefinitions {
     /**
      * Writes a string of the model. The format has no special value for missing ones.
      */
-    protected void write_str(String value) throws IOException {
+    protected void write_str(@Nullable String value) throws IOException {
         writer.write_str(value == null ? "" : value);
     }
 
-    protected int getTransitionId(Transition transition) {
+    protected int getTransitionId(@NotNull Transition transition) {
         // Id 0 is used for "no transition"
         return transition_ids.computeIfAbsent(transition, t -> transition_ids.size() + 1);
     }
@@ -200,7 +203,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         writer.write_long(value);
     }
 
-    protected void write_transition(Transition transition) throws IOException {
+    protected void write_transition(@NotNull Transition transition) throws IOException {
         if (StaticOptions.debug_serializer)
             Log.debug(">>Transition #%s", transition.id);
 
@@ -237,7 +240,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
             Log.debug("<<Transition");
     }
 
-    protected void write_data_map(Map<String, Data> value) throws IOException {
+    protected void write_data_map(@NotNull Map<String, Data> value) throws IOException {
         write_size(value.size());
         for (var entry : value.entrySet()) {
             writer.write_str(entry.getKey());
@@ -245,7 +248,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         }
     }
 
-    protected void write_state(State state) throws IOException {
+    protected void write_state(@NotNull State state) throws IOException {
         if (StaticOptions.debug_serializer)
             Log.debug(">>State %s", state.name);
 
@@ -329,7 +332,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         write_parameters(value.params);
     }
 
-    protected void write_invoke(Invoke invoke) throws IOException {
+    protected void write_invoke(@NotNull Invoke invoke) throws IOException {
         write_str(invoke.invoke_id);
         if (invoke.invoke_id == null || invoke.invoke_id.isEmpty()) {
             write_str(invoke.parent_state_name);
@@ -357,12 +360,12 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         // restore it from the current state.
     }
 
-    protected void write_common_content(CommonContent value) throws IOException {
+    protected void write_common_content(@NotNull CommonContent value) throws IOException {
         writer.write_data(value.content);
         writer.write_option_string(value.content_expr);
     }
 
-    protected void write_parameters(List<Parameter> parameters) throws IOException {
+    protected void write_parameters(@Nullable List<Parameter> parameters) throws IOException {
         if (parameters != null) {
             write_size(parameters.size());
             for (var p : parameters) {
@@ -373,7 +376,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         }
     }
 
-    protected void write_parameter(Parameter value) throws IOException {
+    protected void write_parameter(@NotNull Parameter value) throws IOException {
         writer.write_str(value.name);
         write_str(value.expr);
         write_str(value.location);
@@ -383,14 +386,14 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         writer.write_long(size);
     }
 
-    protected void write_string_list(List<String> strings) throws IOException {
+    protected void write_string_list(@NotNull List<String> strings) throws IOException {
         write_size(strings.size());
         for (String s : strings) {
             writer.write_str(s);
         }
     }
 
-    protected int getExecutableContentId(ExecutableContentBlock ec) {
+    protected int getExecutableContentId(@Nullable ExecutableContentBlock ec) {
         if (ec == null)
             return 0;
         else {
@@ -403,7 +406,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         }
     }
 
-    protected void write_executable_content_block_id(ExecutableContentBlock ec) throws IOException {
+    protected void write_executable_content_block_id(@Nullable ExecutableContentBlock ec) throws IOException {
         write_int(getExecutableContentId(ec));
     }
 

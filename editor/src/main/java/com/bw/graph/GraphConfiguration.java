@@ -3,6 +3,8 @@ package com.bw.graph;
 import com.bw.graph.util.Dimension2DFloat;
 import com.bw.graph.util.InsetsFloat;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.awt.Graphics2D;
 import java.awt.Paint;
 import java.awt.RenderingHints;
@@ -103,7 +105,7 @@ public class GraphConfiguration {
      */
     public float _precisionFactor = 10 * 10 * 10;
 
-    public void initGraphics(Graphics2D g2) {
+    public void initGraphics(@NotNull Graphics2D g2) {
 
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, this._renderingHint_Antialias);
         g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, this._renderingHint_FractionalMetrics);

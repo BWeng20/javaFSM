@@ -14,7 +14,7 @@ public class DefaultProtocolWriter implements ProtocolWriter, DefaultProtocolDef
 
     private final OutputStream writer;
 
-    public DefaultProtocolWriter(OutputStream writer) {
+    public DefaultProtocolWriter(@NotNull OutputStream writer) {
         this.writer = writer;
     }
 
@@ -52,7 +52,7 @@ public class DefaultProtocolWriter implements ProtocolWriter, DefaultProtocolDef
         }
     }
 
-    public void write_data(Data value) throws IOException {
+    public void write_data(@Nullable Data value) throws IOException {
         if (value == null) {
             value = Data.None.NONE;
         }
@@ -152,7 +152,7 @@ public class DefaultProtocolWriter implements ProtocolWriter, DefaultProtocolDef
         }
     }
 
-    public OutputStream get_writer() {
+    public @NotNull OutputStream get_writer() {
         return writer;
     }
 }

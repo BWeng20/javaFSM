@@ -1,5 +1,8 @@
 package com.bw.fsm.ui.client;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import org.java_websocket.WebSocket;
 import org.java_websocket.drafts.Draft;
 import org.java_websocket.exceptions.InvalidDataException;
@@ -31,12 +34,12 @@ public final class BrowserConnection implements Connection {
         /**
          * Now a page can connect.
          */
-        void waitingForPage(String address);
+        void waitingForPage(@NotNull String address);
 
         /**
          * Waiting is not possible, e.g. because the port is already used. The connection can't be used anymore.
          */
-        void waitingFailed(String reason);
+        void waitingFailed(@NotNull String reason);
     }
 
     /**
@@ -53,7 +56,7 @@ public final class BrowserConnection implements Connection {
     /**
      * The current page. Only used by the executor.
      */
-    private WebSocket page;
+    private @Nullable WebSocket page;
     private volatile boolean closed;
 
     /**
@@ -63,7 +66,7 @@ public final class BrowserConnection implements Connection {
      * @param executor Executes all calls of the listener one after the other. All methods of the connection have to be
      *                 called by the same thread.
      */
-    public BrowserConnection(int port, Executor executor, Listener listener) {
+    public BrowserConnection(int port, @NotNull Executor executor, @NotNull Listener listener) {
         this.executor = executor;
         this.listener = listener;
         server = new Server(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
@@ -71,7 +74,7 @@ public final class BrowserConnection implements Connection {
     }
 
     @Override
-    public void send(String message) {
+    public void send(@NotNull String message) {
         if (page != null && page.isOpen()) {
             page.send(message);
             checkSent(page);
@@ -82,7 +85,7 @@ public final class BrowserConnection implements Connection {
      * The server of Java-WebSocket (at least up to 1.6.1) can miss a message, it would stay in the queue until the next
      * one is sent.
      */
-    private void checkSent(WebSocket socket) {
+    private void checkSent(@NotNull WebSocket socket) {
         DELAY.execute(() -> {
             if (socket.hasBufferedData() && socket.isOpen()) {
                 server.onWriteDemand(socket);
@@ -110,7 +113,7 @@ public final class BrowserConnection implements Connection {
 
     private final class Server extends WebSocketServer {
 
-        Server(InetSocketAddress address) {
+        Server(@NotNull InetSocketAddress address) {
             super(address, 1);
             setDaemon(true);
             setTcpNoDelay(true);
@@ -118,7 +121,7 @@ public final class BrowserConnection implements Connection {
             setReuseAddr(!System.getProperty("os.name", "").startsWith("Windows"));
         }
 
-        private void execute(Runnable action) {
+        private void execute(@NotNull Runnable action) {
             executor.execute(() -> {
                 if (!closed) {
                     action.run();

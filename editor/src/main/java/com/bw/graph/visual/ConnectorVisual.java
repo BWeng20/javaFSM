@@ -9,6 +9,8 @@ import com.bw.graph.primitive.DrawPrimitive;
 import com.bw.graph.primitive.PathControlPoint;
 import com.bw.graph.util.Geometry;
 import com.bw.svg.SVGWriter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Graphics2D;
 import java.awt.Shape;
@@ -35,18 +37,18 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
      */
     protected float _radius;
 
-    private SingleTargetEdgeVisual _edgeVisual;
+    private @Nullable SingleTargetEdgeVisual _edgeVisual;
 
     /**
      * Relative position to parent visual.
      */
-    protected Point2D.Float _relativePosition;
+    protected @Nullable Point2D.Float _relativePosition;
 
     private final Point2D.Float _dragPosition = new Point2D.Float(0, 0);
 
     private final Point2D.Float _startDragRelativePosition = new Point2D.Float(0, 0);
 
-    private Visual _targetedParentChild;
+    private @Nullable Visual _targetedParentChild;
 
     /**
      * Creates a new Primitive.
@@ -54,7 +56,8 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
      * @param parent The connected visual (not the edge itself!).
      * @param flags  The initial flags. @see {@link VisualFlags}
      */
-    public ConnectorVisual(Visual parent, GraphConfiguration configuration, DrawStyle style, int flags) {
+    public ConnectorVisual(@NotNull Visual parent, @NotNull GraphConfiguration configuration, @NotNull DrawStyle style,
+                           int flags) {
         super(null, configuration, style);
         this._parent = parent;
         this._radius = _configuration._connectorSize;
@@ -67,7 +70,7 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
      *
      * @param edgeVisual The connected edge.
      */
-    public void setEdgeVisual(SingleTargetEdgeVisual edgeVisual) {
+    public void setEdgeVisual(@NotNull SingleTargetEdgeVisual edgeVisual) {
         this._edgeVisual = edgeVisual;
     }
 
@@ -76,7 +79,7 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
      *
      * @return The connected edge or null.
      */
-    public SingleTargetEdgeVisual getEdgeVisual() {
+    public @Nullable SingleTargetEdgeVisual getEdgeVisual() {
         return _edgeVisual;
     }
 
@@ -86,7 +89,7 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
      *
      * @param parentChild The targeted visual or null
      */
-    public void setTargetedParentChild(Visual parentChild) {
+    public void setTargetedParentChild(@Nullable Visual parentChild) {
         _targetedParentChild = parentChild;
     }
 
@@ -95,7 +98,7 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
      *
      * @return The targeted visual or null.
      */
-    public Visual getTargetedParentChild() {
+    public @Nullable Visual getTargetedParentChild() {
         return _targetedParentChild;
     }
 
@@ -105,7 +108,7 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
      * @param g2 The graphics context
      */
     @Override
-    public void draw(Graphics2D g2) {
+    public void draw(@NotNull Graphics2D g2) {
         if (isFlagSet(VisualFlags.SELECTED) ||
                 (_parent != null && _parent.isFlagSet(VisualFlags.SELECTED)) ||
                 (_edgeVisual != null && _edgeVisual.isFlagSet(VisualFlags.SELECTED))) {
@@ -138,7 +141,7 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
     }
 
     @Override
-    public Rectangle2D.Float getAbsoluteBounds2D(Graphics2D g2) {
+    public @NotNull Rectangle2D.Float getAbsoluteBounds2D(@Nullable Graphics2D g2) {
         updateAbsolutePosition();
         return super.getAbsoluteBounds2D(g2);
     }
@@ -149,11 +152,11 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
      * @param g2 The graphics context
      */
     @Override
-    protected void drawRelative(Graphics2D g2) {
+    protected void drawRelative(@NotNull Graphics2D g2) {
     }
 
     @Override
-    public DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
+    public @Nullable DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
         Point2D.Float pt = new Point2D.Float();
         getAbsolutePosition(pt);
         for (DrawPrimitive<JComponent> primitive : _primitives) {
@@ -180,7 +183,7 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
     }
 
     @Override
-    public EditAction endDrag() {
+    public @Nullable EditAction endDrag() {
         if (_startDragRelativePosition.x != _relativePosition.x ||
                 _startDragRelativePosition.y != _relativePosition.y) {
 
@@ -238,12 +241,12 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
     }
 
     @Override
-    protected void updateBounds(Graphics2D graphics) {
+    protected void updateBounds(@Nullable Graphics2D graphics) {
         updateAbsolutePosition();
     }
 
     @Override
-    public void toSVG(SVGWriter sw, Graphics2D g2) {
+    public void toSVG(@NotNull SVGWriter sw, @NotNull Graphics2D g2) {
         // Nothing to do
     }
 
@@ -255,7 +258,7 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
     }
 
     @Override
-    public void getControlPosition(Point2D.Float pt) {
+    public void getControlPosition(@NotNull Point2D.Float pt) {
         _parent.getAbsolutePosition(pt);
         if (_relativePosition != null) {
             pt.x += _relativePosition.x;
@@ -264,7 +267,7 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
     }
 
     @Override
-    public List<DrawPrimitive<JComponent>> getPrimitives() {
+    public @NotNull List<DrawPrimitive<JComponent>> getPrimitives() {
         return Collections.unmodifiableList(_primitives);
     }
 
@@ -289,7 +292,7 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
      *
      * @return The position or null (if not yet set).
      */
-    public Point2D.Float getRelativePosition() {
+    public @Nullable Point2D.Float getRelativePosition() {
         return _relativePosition;
     }
 

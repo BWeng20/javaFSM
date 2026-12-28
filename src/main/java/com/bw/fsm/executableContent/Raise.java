@@ -6,6 +6,8 @@ import com.bw.fsm.ExecutableContent;
 import com.bw.fsm.Fsm;
 import com.bw.fsm.datamodel.Datamodel;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.Map;
 
 /**
@@ -27,7 +29,7 @@ public class Raise implements ExecutableContent {
     }
 
     @Override
-    public boolean execute(Datamodel datamodel, Fsm fsm) {
+    public boolean execute(@NotNull Datamodel datamodel, @NotNull Fsm fsm) {
         Event event = new Event("", this.event, null, null, EventType.internal);
         datamodel.global().enqueue_internal(event);
         return true;
@@ -39,7 +41,7 @@ public class Raise implements ExecutableContent {
     }
 
     @Override
-    public Map<String, Object> get_trace() {
+    public @NotNull Map<String, Object> get_trace() {
         return Map.of("event", this.event);
     }
 }

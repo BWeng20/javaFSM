@@ -7,6 +7,9 @@ import com.bw.graph.visual.VisualContainer;
 import com.bw.graph.visual.VisualFlags;
 import com.bw.svg.SVGWriter;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
@@ -25,14 +28,14 @@ public class VisualModel {
      *
      * @param name The name, can be null
      */
-    public VisualModel(String name) {
+    public VisualModel(@Nullable String name) {
         this._name = name;
     }
 
     /**
      * The name of the model.
      */
-    public final String _name;
+    public final @Nullable String _name;
 
     /**
      * Listeners
@@ -56,7 +59,7 @@ public class VisualModel {
      *
      * @return The visuals.
      */
-    public List<Visual> getVisuals() {
+    public @NotNull List<Visual> getVisuals() {
         return _visuals;
     }
 
@@ -65,7 +68,7 @@ public class VisualModel {
      *
      * @param visual The new visual.
      */
-    public void addVisual(Visual visual) {
+    public void addVisual(@Nullable Visual visual) {
         if (visual != null) {
             setModified();
             visual.resetBounds();
@@ -80,7 +83,7 @@ public class VisualModel {
      * @param visual The visual to move.
      * @return True if z-order was changed.
      */
-    public boolean moveVisualToTop(Visual visual) {
+    public boolean moveVisualToTop(@NotNull Visual visual) {
         boolean zOrderChanged = false;
         if (visual instanceof VisualContainer visualContainer) {
             List<Visual> subVisuals = visualContainer.getVisuals();
@@ -127,7 +130,7 @@ public class VisualModel {
      *
      * @param listener The listener.
      */
-    public void addListener(VisualModelListener listener) {
+    public void addListener(@NotNull VisualModelListener listener) {
         _listeners.remove(listener);
         _listeners.add(listener);
     }
@@ -137,7 +140,7 @@ public class VisualModel {
      *
      * @param listener The listener, can be null.
      */
-    public void removeListener(VisualModelListener listener) {
+    public void removeListener(@Nullable VisualModelListener listener) {
         _listeners.remove(listener);
     }
 
@@ -155,7 +158,7 @@ public class VisualModel {
      *
      * @param g2 The Graphics to use.
      */
-    public void draw(Graphics2D g2) {
+    public void draw(@NotNull Graphics2D g2) {
         for (Visual v : getVisualsByPriority())
             v.draw(g2);
     }
@@ -166,7 +169,7 @@ public class VisualModel {
      * @param sw The Writer to write to.
      * @param g2 The graphics context - only for calculation.
      */
-    public void toSVG(SVGWriter sw, Graphics2D g2) {
+    public void toSVG(@NotNull SVGWriter sw, @NotNull Graphics2D g2) {
         for (Visual v : getVisualsByPriority())
             v.toSVG(sw, g2);
     }
@@ -174,7 +177,7 @@ public class VisualModel {
     /**
      * Edges and connectors shall not be hidden by a selected visual.
      */
-    private List<Visual> getVisualsByPriority() {
+    private @NotNull List<Visual> getVisualsByPriority() {
         return _visuals.stream()
                 .sorted(Comparator.comparingInt(Visual::getVisualPriority))
                 .toList();
@@ -186,7 +189,7 @@ public class VisualModel {
      * @param g2 The Graphics to use. for calculations.
      * @return The bounds, containing all elements.
      */
-    public Rectangle2D.Float getBounds2D(Graphics2D g2) {
+    public @NotNull Rectangle2D.Float getBounds2D(@NotNull Graphics2D g2) {
         Rectangle2D.Float bounds = new Rectangle2D.Float(0, 0, 0, 0);
         float x2 = 0;
         float y2 = 0;
@@ -288,7 +291,7 @@ public class VisualModel {
      * @param visual The visual to get connectors for.
      * @return The list of connectors. May be empty but never null.
      */
-    public List<ConnectorVisual> getConnectorsAt(Visual visual) {
+    public @NotNull List<ConnectorVisual> getConnectorsAt(@NotNull Visual visual) {
         return _visuals.stream()
                 .filter(v -> v instanceof EdgeVisual)
                 .map(v -> ((EdgeVisual) v).getConnector(visual))
@@ -303,7 +306,7 @@ public class VisualModel {
      * @param visual The visual to get connectors for.
      * @return The list of connectors. May be empty but never null.
      */
-    public List<EdgeVisual> getEdgesAt(Visual visual) {
+    public @NotNull List<EdgeVisual> getEdgesAt(@NotNull Visual visual) {
         return _visuals.stream()
                 .filter(v -> v instanceof EdgeVisual edgeVisual && edgeVisual.isConnectedTo(visual))
                 .map(v -> (EdgeVisual) v)

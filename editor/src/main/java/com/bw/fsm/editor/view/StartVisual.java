@@ -8,6 +8,8 @@ import com.bw.graph.primitive.Circle;
 import com.bw.graph.visual.GenericPrimitiveVisual;
 import com.bw.graph.visual.VisualFlags;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
  * Visual to show a start-state.
  */
@@ -25,8 +27,8 @@ public class StartVisual extends GenericPrimitiveVisual {
      * @param y           Center Y, only used if no position is stored.
      * @param radius      The radius of the circle.
      */
-    public StartVisual(StateNode parentState, float x, float y, float radius,
-                       GraphConfiguration configuration, DrawStyle style) {
+    public StartVisual(@NotNull StateNode parentState, float x, float y, float radius,
+                       @NotNull GraphConfiguration configuration, @NotNull DrawStyle style) {
         super(null, configuration, style);
         _parentState = parentState;
 
@@ -48,7 +50,7 @@ public class StartVisual extends GenericPrimitiveVisual {
     /**
      * Gets the state that contains this start node.
      */
-    public StateNode getParentState() {
+    public @NotNull StateNode getParentState() {
         return _parentState;
     }
 }

@@ -5,6 +5,8 @@ import com.bw.fsm.datamodel.ecma.ECMAScriptDatamodel;
 import com.bw.fsm.datamodel.expression_engine.RFsmExpressionDatamodel;
 import com.bw.fsm.datamodel.null_datamodel.NullDatamodel;
 import com.bw.fsm.serializer.FsmReader;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
 import java.io.IOException;
@@ -19,7 +21,7 @@ import java.util.Locale;
  */
 public class Main {
 
-    public static void usage(PrintStream os) {
+    public static void usage(@NotNull PrintStream os) {
         os.println(
                 """                    
                         FSM Main - loads and executes a FSM.
@@ -37,7 +39,7 @@ public class Main {
 
     }
 
-    public static void main(String[] args) throws IOException {
+    public static void main(String @NotNull [] args) throws IOException {
 
         Arguments arguments;
         try {
@@ -123,7 +125,8 @@ public class Main {
     }
 
 
-    public static Fsm load_fsm(Path file_path, IncludePaths include_paths) throws IOException {
+    public static @NotNull Fsm load_fsm(@NotNull Path file_path, @NotNull IncludePaths include_paths)
+            throws IOException {
         String extension = IOTool.getFileExtension(file_path);
         ScxmlReader reader = new ScxmlReader().withIncludePaths(include_paths);
         switch (extension.toLowerCase(Locale.CANADA)) {
@@ -138,7 +141,7 @@ public class Main {
     }
 
 
-    public static RunConfiguration load_run_config(Path path) throws IOException {
+    public static @Nullable RunConfiguration load_run_config(@NotNull Path path) throws IOException {
         RunConfiguration config = null;
         String ext = IOTool.getFileExtension(path);
         switch (ext.toLowerCase(Locale.CANADA)) {

@@ -1,5 +1,8 @@
 package com.bw.fsm.editor.document;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -31,14 +34,14 @@ public final class ScxmlChecker {
     private final Set<StateNode> targeted = new HashSet<>();
     private final Deque<StateNode> open = new ArrayDeque<>();
 
-    private ScxmlChecker(ScxmlDocument document) {
+    private ScxmlChecker(@NotNull ScxmlDocument document) {
         this.document = document;
     }
 
     /**
      * Gets all problems in document order.
      */
-    public static List<Problem> check(ScxmlDocument document) {
+    public static @NotNull List<Problem> check(@NotNull ScxmlDocument document) {
         ScxmlChecker checker = new ScxmlChecker(document);
         checker.findReachedStates();
         checker.problems.addAll(document.getIncludeProblems());
@@ -46,11 +49,11 @@ public final class ScxmlChecker {
         return checker.problems;
     }
 
-    private void add(StateNode state, TransitionNode transition, String message) {
+    private void add(@NotNull StateNode state, @Nullable TransitionNode transition, @NotNull String message) {
         problems.add(new Problem(state, transition, message));
     }
 
-    private void check(StateNode state) {
+    private void check(@NotNull StateNode state) {
         if (state.getId() != null && !ids.add(state.getId())) {
             add(state, null, "The name is used more than once");
         }
@@ -69,7 +72,7 @@ public final class ScxmlChecker {
         state.getChildren().forEach(this::check);
     }
 
-    private void checkInitial(StateNode state) {
+    private void checkInitial(@NotNull StateNode state) {
         List<String> targets = getInitialTargets(state);
         checkTargets(state, null, targets);
         for (String id : targets) {
@@ -80,7 +83,8 @@ public final class ScxmlChecker {
         }
     }
 
-    private void checkTargets(StateNode state, TransitionNode transition, List<String> targets) {
+    private void checkTargets(@NotNull StateNode state, @Nullable TransitionNode transition,
+                              @NotNull List<String> targets) {
         for (String id : targets) {
             if (document.getState(id) == null && document.isComplete()) {
                 add(state, transition, "Unknown target \"" + id + "\"");
@@ -88,7 +92,7 @@ public final class ScxmlChecker {
         }
     }
 
-    private static List<String> getInitialTargets(StateNode state) {
+    private static @NotNull List<String> getInitialTargets(@NotNull StateNode state) {
         return state.getInitial() == null ? state.getInitialIds() : state.getInitial().getData().targets();
     }
 
@@ -103,7 +107,7 @@ public final class ScxmlChecker {
         }
     }
 
-    private void activate(StateNode state) {
+    private void activate(@NotNull StateNode state) {
         if (!reached.add(state)) {
             return;
         }
@@ -113,7 +117,7 @@ public final class ScxmlChecker {
         state.getTransitions().forEach(transition -> open(transition.getData().targets()));
     }
 
-    private void enterInitialStates(StateNode state) {
+    private void enterInitialStates(@NotNull StateNode state) {
         List<String> targets = getInitialTargets(state);
         if (state.getKind() == StateNode.Kind.PARALLEL) {
             getRealStates(state).forEach(open::add);
@@ -124,11 +128,11 @@ public final class ScxmlChecker {
         }
     }
 
-    private static Stream<StateNode> getRealStates(StateNode parent) {
+    private static @NotNull Stream<StateNode> getRealStates(@NotNull StateNode parent) {
         return parent.getChildren().stream().filter(child -> child.getKind() != StateNode.Kind.HISTORY);
     }
 
-    private void open(List<String> targets) {
+    private void open(@NotNull List<String> targets) {
         for (String id : targets) {
             StateNode target = document.getState(id);
             if (target != null && targeted.add(target)) {

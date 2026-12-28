@@ -1,6 +1,8 @@
 package com.bw.fsm.ui;
 
 import com.bw.fsm.ui.sessions.TraceSession;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
 import javax.swing.event.PopupMenuEvent;
@@ -28,23 +30,24 @@ class ControlPanel extends JPanel {
         /**
          * @param data JSON, can be empty.
          */
-        void sendEvent(TraceSession session, String event, String data);
+        void sendEvent(@NotNull TraceSession session, @NotNull String event, @NotNull String data);
 
-        void cancelSession(TraceSession session);
+        void cancelSession(@NotNull TraceSession session);
 
-        void pauseSession(TraceSession session);
+        void pauseSession(@NotNull TraceSession session);
 
-        void resumeSession(TraceSession session);
+        void resumeSession(@NotNull TraceSession session);
 
         /**
          * Lets a paused session handle one event.
          */
-        void stepSession(TraceSession session);
+        void stepSession(@NotNull TraceSession session);
 
         /**
          * @param resultListener Gets the result or the error as text.
          */
-        void evaluate(TraceSession session, String expression, Consumer<String> resultListener);
+        void evaluate(@NotNull TraceSession session, @NotNull String expression,
+                      @NotNull Consumer<String> resultListener);
     }
 
     private final transient Listener listener;
@@ -58,10 +61,10 @@ class ControlPanel extends JPanel {
     private final JButton evaluate = new JButton("Evaluate");
     private final JTextField result = new JTextField();
     private final JLabel error = new JLabel(" ");
-    private transient TraceSession session;
+    private transient @Nullable TraceSession session;
     private transient List<String> shownEvents = List.of();
 
-    ControlPanel(Listener listener) {
+    ControlPanel(@NotNull Listener listener) {
         super(new BorderLayout());
         this.listener = listener;
 
@@ -156,7 +159,7 @@ class ControlPanel extends JPanel {
      *
      * @param newSession The session or null if there is none or if there is no connection.
      */
-    void setSession(TraceSession newSession) {
+    void setSession(@Nullable TraceSession newSession) {
         if (session != newSession) {
             boolean isOther = session == null || newSession == null || session.getId() != newSession.getId();
             session = newSession;
@@ -175,7 +178,7 @@ class ControlPanel extends JPanel {
         updateEvents();
     }
 
-    void showError(String message) {
+    void showError(@NotNull String message) {
         error.setText(message);
     }
 
@@ -226,7 +229,7 @@ class ControlPanel extends JPanel {
         }
     }
 
-    private void execute(Runnable command) {
+    private void execute(@NotNull Runnable command) {
         if (session == null) {
             // Possible if the connection was closed while the user was asked.
             return;

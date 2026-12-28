@@ -2,6 +2,9 @@ package com.bw.fsm.tracer;
 
 import com.bw.fsm.Log;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.Locale;
 
 /**
@@ -20,7 +23,7 @@ public enum TraceMode {
     ALL,
     NONE;
 
-    public static TraceMode fromString(String trace_name) {
+    public static @NotNull TraceMode fromString(@Nullable String trace_name) {
         if (trace_name == null)
             return TraceMode.STATES;
         return switch (trace_name.toLowerCase(Locale.CANADA)) {

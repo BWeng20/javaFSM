@@ -8,6 +8,7 @@ import com.bw.fsm.Transition;
 import com.bw.fsm.tracer.DefaultTracer;
 import com.bw.fsm.tracer.TracerFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -18,7 +19,7 @@ public final class RecordTracer extends DefaultTracer {
 
     private final TraceHistory history;
 
-    public RecordTracer(TraceHistory history) {
+    public RecordTracer(@NotNull TraceHistory history) {
         this.history = history;
     }
 
@@ -26,12 +27,12 @@ public final class RecordTracer extends DefaultTracer {
      * Creates tracers for a common history. To be used with
      * {@link com.bw.fsm.tracer.Tracer#set_tracer_factory(TracerFactory)}.
      */
-    public static TracerFactory create_factory(TraceHistory history) {
+    public static @NotNull TracerFactory create_factory(@NotNull TraceHistory history) {
         return () -> new RecordTracer(history);
     }
 
     @Override
-    public void session_started(int sessionId, Fsm fsm, SessionControl control, @Nullable Integer run) {
+    public void session_started(int sessionId, @NotNull Fsm fsm, @NotNull SessionControl control, @Nullable Integer run) {
         history.add_session(sessionId, fsm, control, run);
         super.session_started(sessionId, fsm, control, run);
     }
@@ -43,7 +44,7 @@ public final class RecordTracer extends DefaultTracer {
     }
 
     @Override
-    public void trace_transition(int sessionId, Transition t) {
+    public void trace_transition(int sessionId, @NotNull Transition t) {
         final ObjectNode content = TraceHistory.create_trace("transitionTaken");
         content.put("source", t.source.name);
         // Source and index identify the transition, also if the same FSM is loaded again.
@@ -55,43 +56,43 @@ public final class RecordTracer extends DefaultTracer {
     }
 
     @Override
-    public void trace_enter_state(int sessionId, State s) {
+    public void trace_enter_state(int sessionId, @NotNull State s) {
         history.enter_state(sessionId, s.name);
         super.trace_enter_state(sessionId, s);
     }
 
     @Override
-    public void trace_exit_state(int sessionId, State s) {
+    public void trace_exit_state(int sessionId, @NotNull State s) {
         history.exit_state(sessionId, s.name);
         super.trace_exit_state(sessionId, s);
     }
 
     @Override
-    public void event_internal_send(int sessionId, Event what) {
+    public void event_internal_send(int sessionId, @NotNull Event what) {
         history.add_event(sessionId, "internalEventSent", what, null);
         super.event_internal_send(sessionId, what);
     }
 
     @Override
-    public void event_internal_received(int sessionId, Event what) {
+    public void event_internal_received(int sessionId, @NotNull Event what) {
         history.add_event(sessionId, "internalEventReceived", what, null);
         super.event_internal_received(sessionId, what);
     }
 
     @Override
-    public void event_external_sent(int fromSessionId, int toSessionId, Event what) {
+    public void event_external_sent(int fromSessionId, int toSessionId, @NotNull Event what) {
         history.add_event(fromSessionId, "externalEventSent", what, toSessionId);
         super.event_external_sent(fromSessionId, toSessionId, what);
     }
 
     @Override
-    public void event_remote_sent(int fromSessionId, String target, Event what) {
+    public void event_remote_sent(int fromSessionId, @NotNull String target, @NotNull Event what) {
         history.add_remote_event(fromSessionId, what, target);
         super.event_remote_sent(fromSessionId, target, what);
     }
 
     @Override
-    public void event_external_received(int sessionId, Event what) {
+    public void event_external_received(int sessionId, @NotNull Event what) {
         history.add_event(sessionId, "externalEventReceived", what, null);
         super.event_external_received(sessionId, what);
     }

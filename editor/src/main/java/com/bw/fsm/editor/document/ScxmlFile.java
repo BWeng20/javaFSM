@@ -1,5 +1,8 @@
 package com.bw.fsm.editor.document;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
@@ -26,12 +29,12 @@ public final class ScxmlFile {
     private final Charset charset;
     private final boolean hasByteOrderMark;
     private final String text;
-    private byte[] lastContent;
+    private byte @Nullable [] lastContent;
 
     /**
      * Reads a file.
      */
-    public ScxmlFile(Path path) throws IOException {
+    public ScxmlFile(@NotNull Path path) throws IOException {
         this.path = path;
         lastContent = Files.readAllBytes(path);
         charset = findCharset(lastContent);
@@ -48,7 +51,8 @@ public final class ScxmlFile {
     /**
      * @param lastContent The existing content or null if the file doesn't exist.
      */
-    private ScxmlFile(Path path, Charset charset, boolean hasByteOrderMark, byte[] lastContent) {
+    private ScxmlFile(@NotNull Path path, @NotNull Charset charset, boolean hasByteOrderMark,
+                      byte @Nullable [] lastContent) {
         this.path = path;
         this.charset = charset;
         this.hasByteOrderMark = hasByteOrderMark;
@@ -59,18 +63,18 @@ public final class ScxmlFile {
     /**
      * Gets a file for a text that was not read from a file.
      */
-    public static ScxmlFile create(Path path) {
+    public static @NotNull ScxmlFile create(@NotNull Path path) {
         return new ScxmlFile(path, StandardCharsets.UTF_8, false, null);
     }
 
     /**
      * Gets another file with the same encoding.
      */
-    public ScxmlFile withPath(Path newPath) {
+    public @NotNull ScxmlFile withPath(@NotNull Path newPath) {
         return new ScxmlFile(newPath, charset, hasByteOrderMark, null);
     }
 
-    private static Charset findCharset(byte[] content) throws IOException {
+    private static @NotNull Charset findCharset(byte @NotNull [] content) throws IOException {
         if (content.length > 1 && (content[0] == (byte) 0xFE && content[1] == (byte) 0xFF)) {
             return StandardCharsets.UTF_16BE;
         }
@@ -85,14 +89,14 @@ public final class ScxmlFile {
         }
     }
 
-    public Path getPath() {
+    public @NotNull Path getPath() {
         return path;
     }
 
     /**
      * Gets the text that was read, without byte order mark.
      */
-    public String getText() {
+    public @NotNull String getText() {
         return text;
     }
 
@@ -106,7 +110,7 @@ public final class ScxmlFile {
     /**
      * Writes a new text.
      */
-    public void write(String newText) throws IOException {
+    public void write(@NotNull String newText) throws IOException {
         byte[] content;
         try {
             // Unknown characters must not be replaced silently.

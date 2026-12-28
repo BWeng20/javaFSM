@@ -7,6 +7,8 @@ import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.datamodel.Json;
 import com.bw.fsm.expressionEngine.ExpressionException;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.*;
@@ -21,7 +23,7 @@ public final class ValueFunction implements Action {
         /**
          * @throws ExpressionException With the reason. The name of the function is added by the caller.
          */
-        Data execute(List<Data> arguments) throws ExpressionException;
+        @NotNull Data execute(@NotNull List<Data> arguments) throws ExpressionException;
     }
 
     private static final String WRONG_TYPE = "Wrong argument type";
@@ -31,7 +33,7 @@ public final class ValueFunction implements Action {
     private final int max_arguments;
     private final Function function;
 
-    private ValueFunction(String name, int min_arguments, int max_arguments, Function function) {
+    private ValueFunction(@NotNull String name, int min_arguments, int max_arguments, @NotNull Function function) {
         this.name = name;
         this.min_arguments = min_arguments;
         this.max_arguments = max_arguments;
@@ -41,7 +43,7 @@ public final class ValueFunction implements Action {
     /**
      * Adds all functions of this class.
      */
-    public static void add_functions_to_wrapper(ActionWrapper actions) {
+    public static void add_functions_to_wrapper(@NotNull ActionWrapper actions) {
         for (ValueFunction function : List.of(
                 new ValueFunction("default", 2, 2, ValueFunction::default_value),
                 new ValueFunction("toNumber", 1, 1, ValueFunction::to_number),
@@ -59,7 +61,7 @@ public final class ValueFunction implements Action {
     }
 
     @Override
-    public Data execute(List<Data> arguments, GlobalData global) throws ExpressionException {
+    public @NotNull Data execute(@NotNull List<Data> arguments, @NotNull GlobalData global) throws ExpressionException {
         if (arguments.size() < min_arguments || arguments.size() > max_arguments)
             throw new ExpressionException(String.format("Wrong number of arguments for '%s'.", name));
         // Only "default" can handle arguments that can't be evaluated.
@@ -82,7 +84,7 @@ public final class ValueFunction implements Action {
     /**
      * Returns the first argument or, if it is missing, null or can't be evaluated, the second one.
      */
-    private static Data default_value(List<Data> arguments) {
+    private static @NotNull Data default_value(@NotNull List<Data> arguments) {
         final Data value = arguments.get(0);
         return switch (value.type) {
             case Error, None, Null -> arguments.get(1);
@@ -90,7 +92,7 @@ public final class ValueFunction implements Action {
         };
     }
 
-    private static Data to_number(List<Data> arguments) throws ExpressionException {
+    private static @NotNull Data to_number(@NotNull List<Data> arguments) throws ExpressionException {
         final Data value = arguments.get(0);
         if (value.is_numeric())
             return value;
@@ -113,7 +115,7 @@ public final class ValueFunction implements Action {
         throw new ExpressionException(String.format("'%s' is not a legal number", text));
     }
 
-    private static Data parse_json(List<Data> arguments) throws ExpressionException {
+    private static @NotNull Data parse_json(@NotNull List<Data> arguments) throws ExpressionException {
         if (!(arguments.get(0) instanceof Data.String text))
             throw new ExpressionException(WRONG_TYPE);
         try {
@@ -123,7 +125,7 @@ public final class ValueFunction implements Action {
         }
     }
 
-    private static Data to_array(Collection<String> items) {
+    private static @NotNull Data to_array(@NotNull Collection<String> items) {
         List<Data> values = new ArrayList<>(items.size());
         for (String item : items)
             values.add(new Data.String(item));
@@ -133,13 +135,13 @@ public final class ValueFunction implements Action {
     /**
      * The keys are sorted, as the order inside the map is random.
      */
-    private static Data keys(List<Data> arguments) throws ExpressionException {
+    private static @NotNull Data keys(@NotNull List<Data> arguments) throws ExpressionException {
         if (arguments.get(0) instanceof Data.Map map)
             return to_array(new TreeSet<>(map.values.keySet()));
         throw new ExpressionException(WRONG_TYPE);
     }
 
-    private static Data contains(List<Data> arguments) throws ExpressionException {
+    private static @NotNull Data contains(@NotNull List<Data> arguments) throws ExpressionException {
         final Data container = arguments.get(0);
         final Data value = arguments.get(1);
         if (container instanceof Data.String text && value instanceof Data.String part)
@@ -152,7 +154,7 @@ public final class ValueFunction implements Action {
         throw new ExpressionException(WRONG_TYPE);
     }
 
-    private static int position(Data argument) throws ExpressionException {
+    private static int position(@NotNull Data argument) throws ExpressionException {
         final Long position = Data.numeric_to_integer(argument);
         if (position == null)
             throw new ExpressionException(WRONG_TYPE);
@@ -165,7 +167,7 @@ public final class ValueFunction implements Action {
      * Same meaning of the positions as in JavaScript, but negative ones are an error, as they are
      * normally the result of a failed "indexOf".
      */
-    private static Data substring(List<Data> arguments) throws ExpressionException {
+    private static @NotNull Data substring(@NotNull List<Data> arguments) throws ExpressionException {
         if (!(arguments.get(0) instanceof Data.String text))
             throw new ExpressionException(WRONG_TYPE);
         final int length = text.value.codePointCount(0, text.value.length());
@@ -177,7 +179,7 @@ public final class ValueFunction implements Action {
         return new Data.String(text.value.substring(start_offset, text.value.offsetByCodePoints(start_offset, end - start)));
     }
 
-    private static Data split(List<Data> arguments) throws ExpressionException {
+    private static @NotNull Data split(@NotNull List<Data> arguments) throws ExpressionException {
         if (!(arguments.get(0) instanceof Data.String text && arguments.get(1) instanceof Data.String separator))
             throw new ExpressionException(WRONG_TYPE);
         if (separator.value.isEmpty())
@@ -190,7 +192,7 @@ public final class ValueFunction implements Action {
         return to_array(items);
     }
 
-    private static Data round(Data argument, RoundingMode mode) throws ExpressionException {
+    private static @NotNull Data round(@NotNull Data argument, @NotNull RoundingMode mode) throws ExpressionException {
         if (argument instanceof Data.Integer)
             return argument;
         if (!(argument instanceof Data.Double number))
@@ -206,7 +208,7 @@ public final class ValueFunction implements Action {
      *
      * @param wanted Order of the selected number compared to the other ones, -1 or 1.
      */
-    private static Data select(List<Data> arguments, int wanted) throws ExpressionException {
+    private static @NotNull Data select(@NotNull List<Data> arguments, int wanted) throws ExpressionException {
         final List<Data> numbers = arguments.size() == 1 && arguments.get(0) instanceof Data.Array array
                 ? array.values
                 : arguments;

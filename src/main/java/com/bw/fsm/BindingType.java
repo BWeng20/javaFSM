@@ -1,5 +1,7 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.Locale;
 
 /**
@@ -21,7 +23,7 @@ public enum BindingType {
      *
      * @throws IllegalArgumentException For unknown values.
      */
-    public static BindingType fromString(String e) {
+    public static @NotNull BindingType fromString(@NotNull String e) {
         return switch (e.toUpperCase(Locale.CANADA)) {
             case "EARLY" -> Early;
             case "LATE" -> Late;
@@ -32,7 +34,7 @@ public enum BindingType {
     /**
      * Serializer Ordinal handling (other values than Enum.Ordinal).
      */
-    public static BindingType from_ordinal(int ordinal) {
+    public static @NotNull BindingType from_ordinal(int ordinal) {
         return switch (ordinal) {
             case 1 -> Early;
             case 2 -> Late;

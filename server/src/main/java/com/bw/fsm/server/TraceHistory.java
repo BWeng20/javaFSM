@@ -8,6 +8,7 @@ import com.bw.fsm.SessionControl;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -35,10 +36,10 @@ public final class TraceHistory {
      * @param sequence Consecutive number, starting with 1.
      * @param content  Must not be modified.
      */
-    record Trace(long sequence, ObjectNode content) {
+    record Trace(long sequence, @NotNull ObjectNode content) {
     }
 
-    record Snapshot(long sequence, ArrayNode sessions) {
+    record Snapshot(long sequence, @NotNull ArrayNode sessions) {
     }
 
     private static final class Session {
@@ -54,7 +55,7 @@ public final class TraceHistory {
          */
         final List<String> active_states = new ArrayList<>();
 
-        Session(ObjectNode description, ObjectNode model, SessionControl control) {
+        Session(@NotNull ObjectNode description, @NotNull ObjectNode model, @NotNull SessionControl control) {
             this.description = description;
             this.model = model;
             this.control = control;
@@ -81,11 +82,11 @@ public final class TraceHistory {
     /**
      * The listener is called after each change, possibly by the thread of a session. So it must not block.
      */
-    void add_listener(Runnable listener) {
+    void add_listener(@NotNull Runnable listener) {
         listeners.add(listener);
     }
 
-    void remove_listener(Runnable listener) {
+    void remove_listener(@NotNull Runnable listener) {
         listeners.remove(listener);
     }
 
@@ -100,7 +101,7 @@ public final class TraceHistory {
      * @param control Used to control the session until it ends.
      * @param run     Set if the session belongs to a run of a server.
      */
-    void add_session(int session, Fsm fsm, SessionControl control, @Nullable Integer run) {
+    void add_session(int session, @NotNull Fsm fsm, @NotNull SessionControl control, @Nullable Integer run) {
         final ObjectNode description = JsonNodeFactory.instance.objectNode();
         description.put("name", FsmModel.get_name(fsm));
         if (fsm.file != null)
@@ -122,14 +123,14 @@ public final class TraceHistory {
         notify_listeners();
     }
 
-    static ObjectNode create_trace(String type) {
+    static @NotNull ObjectNode create_trace(@NotNull String type) {
         return JsonNodeFactory.instance.objectNode().put("type", type);
     }
 
     /**
      * Has to be called by a synchronized method.
      */
-    private void add_trace(int session, ObjectNode content) {
+    private void add_trace(int session, @NotNull ObjectNode content) {
         ++last_sequence;
         content.put("sequence", last_sequence);
         content.put("timeMs", System.currentTimeMillis());
@@ -140,7 +141,7 @@ public final class TraceHistory {
     /**
      * Adds a trace and updates the status of the session.
      */
-    private void add(int session, ObjectNode content, Consumer<Session> update) {
+    private void add(int session, @NotNull ObjectNode content, @NotNull Consumer<Session> update) {
         synchronized (this) {
             final Session status = sessions.get(session);
             if (status != null)
@@ -150,12 +151,12 @@ public final class TraceHistory {
         notify_listeners();
     }
 
-    void add(int session, ObjectNode content) {
+    void add(int session, @NotNull ObjectNode content) {
         add(session, content, status -> {
         });
     }
 
-    void add_event(int session, String type, Event event, @Nullable Integer to) {
+    void add_event(int session, @NotNull String type, @NotNull Event event, @Nullable Integer to) {
         final ObjectNode content = create_trace(type);
         content.set("event", create_event(event));
         if (to != null)
@@ -166,14 +167,14 @@ public final class TraceHistory {
     /**
      * Adds an event for a session of another program.
      */
-    void add_remote_event(int session, Event event, String target) {
+    void add_remote_event(int session, @NotNull Event event, @NotNull String target) {
         final ObjectNode content = create_trace("remoteEventSent");
         content.set("event", create_event(event));
         content.put("target", target);
         add(session, content);
     }
 
-    private static ObjectNode create_event(Event event) {
+    private static @NotNull ObjectNode create_event(@NotNull Event event) {
         final ObjectNode node = JsonNodeFactory.instance.objectNode();
         node.put("name", event.name);
         node.put("eventType", event.etype.name());
@@ -193,11 +194,11 @@ public final class TraceHistory {
         return node;
     }
 
-    void enter_state(int session, String state) {
+    void enter_state(int session, @NotNull String state) {
         add(session, create_trace("stateEntered").put("state", state), status -> status.active_states.add(state));
     }
 
-    void exit_state(int session, String state) {
+    void exit_state(int session, @NotNull String state) {
         add(session, create_trace("stateExited").put("state", state), status -> status.active_states.remove(state));
     }
 
@@ -217,7 +218,7 @@ public final class TraceHistory {
      * Gets the first traces after the specified sequence number, 0 for all kept traces.<br>
      * If the first one is not the direct successor, traces were lost.
      */
-    synchronized List<Trace> read_after(long sequence, int max) {
+    synchronized @NotNull List<Trace> read_after(long sequence, int max) {
         final long first = Math.max(sequence + 1, last_sequence - traces.length + 1);
         final long end = Math.min(last_sequence, first + max - 1);
         final List<Trace> result = new ArrayList<>();
@@ -237,7 +238,7 @@ public final class TraceHistory {
      * Gets the status of all running and of the last ended sessions, together with the sequence number of the last
      * considered trace.
      */
-    synchronized Snapshot get_snapshot() {
+    synchronized @NotNull Snapshot get_snapshot() {
         final ArrayNode result = JsonNodeFactory.instance.arrayNode();
         sessions.forEach((id, session) -> {
             final ObjectNode status = result.addObject().put("session", id);
@@ -249,35 +250,35 @@ public final class TraceHistory {
         return new Snapshot(last_sequence, result);
     }
 
-    private Session get_session(int id) throws RequestException {
+    private @NotNull Session get_session(int id) throws RequestException {
         final Session session = sessions.get(id);
         if (session == null)
             throw new RequestException(String.format("Unknown session %d", id));
         return session;
     }
 
-    private SessionControl get_control(int id) throws RequestException {
+    private @NotNull SessionControl get_control(int id) throws RequestException {
         final Session session = get_session(id);
         if (session.has_ended())
             throw already_ended(id);
         return session.control;
     }
 
-    private static RequestException already_ended(int session) {
+    private static @NotNull RequestException already_ended(int session) {
         return new RequestException(String.format("Session %d has already ended", session));
     }
 
     /**
      * Gets the model of a session of the snapshot. It must not be modified.
      */
-    synchronized ObjectNode get_model(int session) throws RequestException {
+    synchronized @NotNull ObjectNode get_model(int session) throws RequestException {
         return get_session(session).model;
     }
 
     /**
      * Adds an event to the external event queue of a session.
      */
-    synchronized void send_event(int session, Event event) throws RequestException {
+    synchronized void send_event(int session, @NotNull Event event) throws RequestException {
         if (!get_control(session).send_event(event))
             throw already_ended(session);
     }
@@ -297,7 +298,7 @@ public final class TraceHistory {
      *
      * @param owner See {@link #release_sessions(Object)}
      */
-    void pause_session(int session, Object owner) throws RequestException {
+    void pause_session(int session, @NotNull Object owner) throws RequestException {
         synchronized (this) {
             if (!get_control(session).pause(owner))
                 return;
@@ -337,7 +338,7 @@ public final class TraceHistory {
     /**
      * Continues all sessions that are paused by this owner only.
      */
-    void release_sessions(Object owner) {
+    void release_sessions(@NotNull Object owner) {
         synchronized (this) {
             sessions.forEach((id, session) -> {
                 if (!session.has_ended() && session.control.release(owner))
@@ -350,7 +351,7 @@ public final class TraceHistory {
     /**
      * Evaluates an expression in the datamodel of the session, see {@link SessionControl#evaluate}.
      */
-    void evaluate(int session, String expression, Consumer<Data> callback) throws RequestException {
+    void evaluate(int session, @NotNull String expression, @NotNull Consumer<Data> callback) throws RequestException {
         final SessionControl control;
         synchronized (this) {
             control = get_control(session);

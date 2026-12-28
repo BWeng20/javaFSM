@@ -5,11 +5,14 @@ import com.bw.fsm.ExecutableContent;
 import com.bw.fsm.Fsm;
 import com.bw.fsm.datamodel.Datamodel;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.Map;
 
 public class Cancel implements ExecutableContent {
 
-    public String send_id = null;
+    public @Nullable String send_id = null;
     public Data send_id_expr = Data.None.NONE;
 
     /**
@@ -21,7 +24,7 @@ public class Cancel implements ExecutableContent {
      * the event has already been delivered by the time the &lt;cancel> tag executes.
      */
     @Override
-    public boolean execute(Datamodel datamodel, Fsm fsm) {
+    public boolean execute(@NotNull Datamodel datamodel, @NotNull Fsm fsm) {
         Data send_id_data;
         if (send_id_expr != null && !send_id_expr.is_empty()) {
             send_id_data = datamodel.execute_expression(send_id_expr);
@@ -45,7 +48,7 @@ public class Cancel implements ExecutableContent {
 
 
     @Override
-    public Map<String, Object> get_trace() {
+    public @NotNull Map<String, Object> get_trace() {
         return ExecutableContent.toMap("send_id", send_id, "send_id_expr", send_id_expr);
     }
 

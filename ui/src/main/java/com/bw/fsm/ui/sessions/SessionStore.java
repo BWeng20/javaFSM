@@ -4,6 +4,8 @@ import com.bw.fsm.ui.chart.ChartState;
 import com.bw.fsm.ui.chart.ChartTransition;
 import com.bw.fsm.ui.chart.StateChart;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -36,14 +38,14 @@ public final class SessionStore {
          */
         void sessionsReplaced();
 
-        void sessionAdded(TraceSession session);
+        void sessionAdded(@NotNull TraceSession session);
 
-        void sessionRemoved(TraceSession session);
+        void sessionRemoved(@NotNull TraceSession session);
 
         /**
          * States, traces or the chart of some sessions are changed.
          */
-        void sessionsChanged(Collection<TraceSession> sessions);
+        void sessionsChanged(@NotNull Collection<TraceSession> sessions);
     }
 
     private final Map<Integer, TraceSession> sessions = new TreeMap<>();
@@ -51,21 +53,21 @@ public final class SessionStore {
     private final Deque<TraceSession> endedSessions = new ArrayDeque<>();
     private final Listener listener;
 
-    public SessionStore(Listener listener) {
+    public SessionStore(@NotNull Listener listener) {
         this.listener = listener;
     }
 
     /**
      * Gets all sessions, ordered by id. So parents are always before their children.
      */
-    public Collection<TraceSession> getSessions() {
+    public @NotNull Collection<TraceSession> getSessions() {
         return Collections.unmodifiableCollection(sessions.values());
     }
 
     /**
      * Gets a session or null if it is unknown.
      */
-    public TraceSession getSession(int id) {
+    public @Nullable TraceSession getSession(int id) {
         return sessions.get(id);
     }
 
@@ -74,7 +76,7 @@ public final class SessionStore {
      *
      * @param snapshot The sessions as described by the trace protocol.
      */
-    public void replaceSessions(JsonNode snapshot) {
+    public void replaceSessions(@NotNull JsonNode snapshot) {
         sessions.clear();
         runs.clear();
         endedSessions.clear();
@@ -95,7 +97,7 @@ public final class SessionStore {
         listener.sessionsReplaced();
     }
 
-    private TraceSession createSession(JsonNode node) {
+    private @NotNull TraceSession createSession(@NotNull JsonNode node) {
         JsonNode parent = node.path("parent");
         TraceSession session = new TraceSession(node.path("session").asInt(), node.path("name").asText(),
                 parent.isNumber() ? parent.asInt() : null);
@@ -111,7 +113,7 @@ public final class SessionStore {
      *
      * @param nodes The runs as described by the trace protocol.
      */
-    public void addRuns(Iterable<JsonNode> nodes) {
+    public void addRuns(@NotNull Iterable<JsonNode> nodes) {
         for (JsonNode node : nodes) {
             int id = node.path("run").asInt();
             runs.put(id, new FsmRun(id, node.path("name").textValue(), node.path("package").asText(),
@@ -132,7 +134,7 @@ public final class SessionStore {
     /**
      * Checks if some sessions of a run have not ended.
      */
-    public boolean isActive(FsmRun run) {
+    public boolean isActive(@NotNull FsmRun run) {
         return sessions.values().stream().anyMatch(session -> session.getRun() != null
                 && session.getRun().id() == run.id() && !session.getPhase().hasEnded());
     }
@@ -140,7 +142,7 @@ public final class SessionStore {
     /**
      * Gets the active runs of a package, the newest one first.
      */
-    public List<FsmRun> getActiveRuns(String packageName) {
+    public @NotNull List<FsmRun> getActiveRuns(@NotNull String packageName) {
         return runs.values().stream().filter(run -> packageName.equals(run.packageName()) && isActive(run))
                 .sorted(Comparator.comparingInt(FsmRun::id).reversed()).toList();
     }
@@ -150,7 +152,7 @@ public final class SessionStore {
      *
      * @param records The traces as described by the trace protocol.
      */
-    public void addTraces(JsonNode records) {
+    public void addTraces(@NotNull JsonNode records) {
         Map<Integer, TraceSession> changed = new TreeMap<>();
         for (JsonNode node : records) {
             int id = node.path("session").asInt();
@@ -176,7 +178,7 @@ public final class SessionStore {
         }
     }
 
-    private void addTrace(TraceSession session, JsonNode node) {
+    private void addTrace(@NotNull TraceSession session, @NotNull JsonNode node) {
         String type = node.path("type").asText();
         String state = node.path("state").asText();
         JsonNode event = node.path("event");
@@ -223,7 +225,7 @@ public final class SessionStore {
         session.addTrace(new TraceEntry(node.path("timeMs").asLong(), text));
     }
 
-    private static String toText(JsonNode event) {
+    private static @NotNull String toText(@NotNull JsonNode event) {
         JsonNode data = event.path("data");
         return event.path("name").asText() + (data.isMissingNode() ? "" : " " + data);
     }
@@ -233,7 +235,7 @@ public final class SessionStore {
      *
      * @param model The FSM as described by the trace protocol.
      */
-    public void setModel(int sessionId, JsonNode model) {
+    public void setModel(int sessionId, @NotNull JsonNode model) {
         TraceSession session = sessions.get(sessionId);
         if (session != null) {
             List<ChartTransition> transitions = new ArrayList<>();
@@ -243,8 +245,9 @@ public final class SessionStore {
         }
     }
 
-    private static List<ChartState> toStates(JsonNode parent, List<ChartTransition> transitions,
-                                             Map<String, List<String>> events) {
+    private static @NotNull List<ChartState> toStates(@NotNull JsonNode parent,
+                                                      @NotNull List<ChartTransition> transitions,
+                                                      @NotNull Map<String, List<String>> events) {
         List<ChartState> states = new ArrayList<>();
         for (JsonNode node : parent.path("states")) {
             String name = node.path("name").asText();
@@ -285,16 +288,16 @@ public final class SessionStore {
     /**
      * Excludes wildcards and the events that are created by the FSM itself.
      */
-    private static boolean isSentByUser(String event) {
+    private static boolean isSentByUser(@NotNull String event) {
         return !event.contains("*") && !event.startsWith("done.") && !event.equals("error")
                 && !event.startsWith("error.");
     }
 
-    private static String getTransitionId(String source, int index) {
+    private static @NotNull String getTransitionId(@NotNull String source, int index) {
         return source + "[" + index + "]";
     }
 
-    private static List<String> toList(JsonNode names) {
+    private static @NotNull List<String> toList(@NotNull JsonNode names) {
         List<String> list = new ArrayList<>();
         names.forEach(name -> list.add(name.asText()));
         return list;

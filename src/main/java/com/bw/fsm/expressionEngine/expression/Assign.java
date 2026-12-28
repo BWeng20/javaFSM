@@ -5,17 +5,19 @@ import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.expressionEngine.Expression;
 import com.bw.fsm.expressionEngine.ExpressionException;
 
+import org.jetbrains.annotations.NotNull;
+
 public final class Assign implements Expression {
 
     public Expression left;
     public Expression right;
 
-    public Assign(Expression left, Expression right) {
+    public Assign(@NotNull Expression left, @NotNull Expression right) {
         this.left = left;
         this.right = right;
     }
 
-    public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
+    public @NotNull Data execute(@NotNull GlobalData context, boolean allow_undefined) throws ExpressionException {
         if (!left.is_assignable())
             throw new ExpressionException("Can't assign to that");
         // A complete copy, otherwise later modifications would affect both sides.

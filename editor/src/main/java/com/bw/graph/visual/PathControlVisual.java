@@ -6,6 +6,8 @@ import com.bw.graph.primitive.DrawPrimitive;
 import com.bw.graph.primitive.PathControlPoint;
 import com.bw.graph.primitive.Rectangle;
 import com.bw.svg.SVGWriter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
@@ -25,7 +27,7 @@ public class PathControlVisual extends Visual implements PathControlPoint {
      *
      * @param edgeVisual The connected edge.
      */
-    public void setEdgeVisual(SingleTargetEdgeVisual edgeVisual) {
+    public void setEdgeVisual(@NotNull SingleTargetEdgeVisual edgeVisual) {
         this._parent = edgeVisual;
     }
 
@@ -34,7 +36,7 @@ public class PathControlVisual extends Visual implements PathControlPoint {
      *
      * @return The connected edge or null.
      */
-    public SingleTargetEdgeVisual getEdgeVisual() {
+    public @Nullable SingleTargetEdgeVisual getEdgeVisual() {
         return (SingleTargetEdgeVisual) _parent;
     }
 
@@ -42,7 +44,7 @@ public class PathControlVisual extends Visual implements PathControlPoint {
     /**
      * Creates a new Primitive.
      */
-    public PathControlVisual(GraphConfiguration configuration, DrawStyle style) {
+    public PathControlVisual(@NotNull GraphConfiguration configuration, @NotNull DrawStyle style) {
         super(null, configuration, style);
         this._vPriority = 3;
         this._primitive = new Rectangle(-RADIUS, -RADIUS, 2 * RADIUS, 2 * RADIUS, 0, _configuration, _style, VisualFlags.ALWAYS);
@@ -54,25 +56,25 @@ public class PathControlVisual extends Visual implements PathControlPoint {
      * @param g2 The graphics context
      */
     @Override
-    protected void drawRelative(Graphics2D g2) {
+    protected void drawRelative(@NotNull Graphics2D g2) {
         if (isFlagSet(VisualFlags.SELECTED) || (_parent != null && _parent.isFlagSet(VisualFlags.SELECTED))) {
             _primitive.draw(g2);
         }
     }
 
     @Override
-    public DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
+    public @NotNull DrawPrimitive<JComponent> getEditablePrimitiveAt(float x, float y) {
         _primitive.setVisual(this);
         return _primitive;
     }
 
     @Override
-    protected void updateBounds(Graphics2D graphics) {
+    protected void updateBounds(@Nullable Graphics2D graphics) {
         _absoluteBounds.setRect(_primitive.getBounds2D(_absolutePosition.x, _absolutePosition.y, graphics));
     }
 
     @Override
-    public void toSVG(SVGWriter sw, Graphics2D g2) {
+    public void toSVG(@NotNull SVGWriter sw, @NotNull Graphics2D g2) {
         // Nothing to do
     }
 
@@ -83,12 +85,12 @@ public class PathControlVisual extends Visual implements PathControlPoint {
     }
 
     @Override
-    public void getControlPosition(Point2D.Float pt) {
+    public void getControlPosition(@NotNull Point2D.Float pt) {
         getAbsolutePosition(pt);
     }
 
     @Override
-    public List<DrawPrimitive<JComponent>> getPrimitives() {
+    public @NotNull List<DrawPrimitive<JComponent>> getPrimitives() {
         return Collections.singletonList(_primitive);
     }
 }

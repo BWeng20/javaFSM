@@ -7,6 +7,9 @@ import com.bw.svg.SVGAttribute;
 import com.bw.svg.SVGElement;
 import com.bw.svg.SVGWriter;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.awt.Graphics2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Point2D;
@@ -28,20 +31,20 @@ public class Circle extends ShapePrimitiveBase {
      * @param flags  Bitwise combination of flags.
      */
     public Circle(float cx, float cy, float radius,
-                  GraphConfiguration config,
-                  DrawStyle style, int flags) {
+                  @NotNull GraphConfiguration config,
+                  @NotNull DrawStyle style, int flags) {
         super(cx, cy, config, style, flags);
         this._diameter = 2f * radius;
         this._shape = new Ellipse2D.Float(-radius, -radius, _diameter, _diameter);
     }
 
     @Override
-    protected Dimension2DFloat getInnerDimension(Graphics2D graphics) {
+    protected @NotNull Dimension2DFloat getInnerDimension(@Nullable Graphics2D graphics) {
         return new Dimension2DFloat(_diameter, _diameter);
     }
 
     @Override
-    protected void toSVGIntern(SVGWriter sw, Graphics2D g2, Point2D.Float pos) {
+    protected void toSVGIntern(@NotNull SVGWriter sw, @NotNull Graphics2D g2, @NotNull Point2D.Float pos) {
         sw.startElement(SVGElement.circle);
         sw.writeAttribute(SVGAttribute.Cx, pos.x);
         sw.writeAttribute(SVGAttribute.Cy, pos.y);

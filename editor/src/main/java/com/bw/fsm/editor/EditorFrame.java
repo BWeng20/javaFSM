@@ -6,6 +6,9 @@ import com.bw.fsm.editor.document.ScxmlDocument;
 import com.bw.fsm.editor.document.ScxmlFile;
 import com.bw.fsm.editor.view.FsmGraphPanel;
 import com.bw.fsm.editor.view.ProblemList;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnknownNullability;
 
 import javax.swing.BorderFactory;
 import javax.swing.JCheckBoxMenuItem;
@@ -69,11 +72,11 @@ public class EditorFrame extends JFrame {
     private final JMenuItem undo;
     private final JMenuItem redo;
 
-    private transient ScxmlDocument document;
+    private transient @UnknownNullability ScxmlDocument document;
     /**
      * Null if the document was never stored.
      */
-    private transient ScxmlFile file;
+    private transient @Nullable ScxmlFile file;
 
     public EditorFrame() {
         super(TITLE);
@@ -85,7 +88,7 @@ public class EditorFrame extends JFrame {
             }
 
             @Override
-            public void message(String message) {
+            public void message(@NotNull String message) {
                 status.setText(message);
             }
         });
@@ -160,7 +163,8 @@ public class EditorFrame extends JFrame {
         setNewDocument();
     }
 
-    private static JMenuItem addItem(JMenu menu, String text, KeyStroke key, Runnable action) {
+    private static @NotNull JMenuItem addItem(@NotNull JMenu menu, @NotNull String text, @Nullable KeyStroke key,
+                                              @NotNull Runnable action) {
         JMenuItem item = new JMenuItem(text);
         item.setAccelerator(key);
         item.addActionListener(e -> action.run());
@@ -171,7 +175,7 @@ public class EditorFrame extends JFrame {
     /**
      * Adds more shortcuts for a menu item.
      */
-    private void addKeys(JMenuItem item, KeyStroke... keys) {
+    private void addKeys(@NotNull JMenuItem item, @NotNull KeyStroke... keys) {
         for (KeyStroke key : keys) {
             getRootPane().registerKeyboardAction(e -> item.doClick(0), key, JComponent.WHEN_IN_FOCUSED_WINDOW);
         }
@@ -180,7 +184,8 @@ public class EditorFrame extends JFrame {
     /**
      * Adds an option that is on by default.
      */
-    private void addOption(JMenu menu, String text, String key, Consumer<Boolean> setter) {
+    private void addOption(@NotNull JMenu menu, @NotNull String text, @NotNull String key,
+                           @NotNull Consumer<Boolean> setter) {
         JCheckBoxMenuItem item = new JCheckBoxMenuItem(text, preferences.getBoolean(key, true));
         setter.accept(item.isSelected());
         item.addItemListener(e -> {
@@ -191,7 +196,7 @@ public class EditorFrame extends JFrame {
         menu.add(item);
     }
 
-    private void restore(Runnable action) {
+    private void restore(@NotNull Runnable action) {
         action.run();
         panel.refresh();
         updateState();
@@ -205,12 +210,12 @@ public class EditorFrame extends JFrame {
         setTitle((document.isModified() ? "*" : "") + name + " - " + TITLE);
     }
 
-    private void showError(Exception e) {
+    private void showError(@NotNull Exception e) {
         JOptionPane.showMessageDialog(this, e.getMessage() == null ? e.toString() : e.getMessage(), "Error",
                 JOptionPane.ERROR_MESSAGE);
     }
 
-    private void setDocument(ScxmlDocument newDocument, ScxmlFile newFile) {
+    private void setDocument(@NotNull ScxmlDocument newDocument, @Nullable ScxmlFile newFile) {
         document = newDocument;
         file = newFile;
         panel.setDocument(document);
@@ -241,7 +246,7 @@ public class EditorFrame extends JFrame {
         }
     }
 
-    private void addRecentFile(Path path) {
+    private void addRecentFile(@NotNull Path path) {
         recentFiles.add(path);
         updateRecentMenu();
     }
@@ -255,7 +260,7 @@ public class EditorFrame extends JFrame {
         recentMenu.setEnabled(!recentFiles.getFiles().isEmpty());
     }
 
-    private void openRecentFile(Path path) {
+    private void openRecentFile(@NotNull Path path) {
         if (!Files.isRegularFile(path)) {
             recentFiles.remove(path);
             updateRecentMenu();
@@ -268,7 +273,7 @@ public class EditorFrame extends JFrame {
     /**
      * Opens a file.
      */
-    public void open(Path path) {
+    public void open(@NotNull Path path) {
         try {
             ScxmlFile newFile = new ScxmlFile(path.toAbsolutePath());
             setDocument(new ScxmlDocument(newFile.getText(), newFile.getPath()), newFile);
@@ -278,7 +283,7 @@ public class EditorFrame extends JFrame {
         }
     }
 
-    private JFileChooser createFileChooser(String description, String... extensions) {
+    private @NotNull JFileChooser createFileChooser(@NotNull String description, @NotNull String... extensions) {
         JFileChooser chooser = new JFileChooser(file == null ? null : file.getPath().getParent().toFile());
         chooser.setFileFilter(new FileNameExtensionFilter(description, extensions));
         return chooser;
@@ -298,7 +303,8 @@ public class EditorFrame extends JFrame {
      *
      * @return null if cancelled.
      */
-    private Path chooseTarget(String description, String extension, String defaultName) {
+    private @Nullable Path chooseTarget(@NotNull String description, @NotNull String extension,
+                                        @NotNull String defaultName) {
         JFileChooser chooser = createFileChooser(description, extension);
         chooser.setSelectedFile(new File(chooser.getCurrentDirectory(), defaultName));
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
@@ -311,7 +317,7 @@ public class EditorFrame extends JFrame {
         return !Files.exists(target) || confirm(target.getFileName() + " already exists. Overwrite it?") ? target : null;
     }
 
-    private boolean confirm(String question) {
+    private boolean confirm(@NotNull String question) {
         return JOptionPane.showConfirmDialog(this, question, TITLE, JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
     }
 
@@ -349,7 +355,7 @@ public class EditorFrame extends JFrame {
         return target != null && write(file == null ? ScxmlFile.create(target) : file.withPath(target));
     }
 
-    private boolean write(ScxmlFile target) {
+    private boolean write(@NotNull ScxmlFile target) {
         try {
             target.write(document.getText());
         } catch (IOException e) {

@@ -1,5 +1,7 @@
 package com.bw.layout;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -24,14 +26,14 @@ public final class StateLayouter {
     /**
      * Creates a layouter.
      */
-    public StateLayouter(LayoutOptions options) {
+    public StateLayouter(@NotNull LayoutOptions options) {
         this.options = options;
     }
 
     /**
      * Calculates the layout. The same graph has always the same result.
      */
-    public void layout(LayoutGraph graph) {
+    public void layout(@NotNull LayoutGraph graph) {
         // The edges of each level. Key: the innermost node that contains both ends.
         Map<LayoutNode, List<LayoutEdge>> levelEdges = new HashMap<>();
         // Edges between a node and itself or between a node and a node inside of it. They don't affect the levels.
@@ -67,7 +69,8 @@ public final class StateLayouter {
         new EdgeRouter(options).route(levels, loops, innerEdges);
     }
 
-    private void layoutLevel(LayoutNode node, Map<LayoutNode, List<LayoutEdge>> levelEdges, List<Level> levels) {
+    private void layoutLevel(@NotNull LayoutNode node, @NotNull Map<LayoutNode, List<LayoutEdge>> levelEdges,
+                             @NotNull List<Level> levels) {
         node.x = 0;
         node.y = 0;
         node.width = node.contentWidth;

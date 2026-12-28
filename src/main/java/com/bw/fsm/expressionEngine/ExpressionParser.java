@@ -28,11 +28,11 @@ public final class ExpressionParser {
      */
     private record Item(@Nullable Token<?> token, @Nullable Expression expression, @NotNull Location location) {
 
-        Item(Token<?> token, Location location) {
+        Item(@NotNull Token<?> token, @NotNull Location location) {
             this(token, null, location);
         }
 
-        Item(Expression expression, Location location) {
+        Item(@NotNull Expression expression, @NotNull Location location) {
             this(null, expression, location);
         }
 
@@ -54,7 +54,7 @@ public final class ExpressionParser {
         /**
          * Converts an operand to an expression. Remaining identifiers are variables.
          */
-        Expression to_expression() {
+        @NotNull Expression to_expression() {
             return expression != null ? expression : new Variable(String.valueOf(token));
         }
 
@@ -72,35 +72,35 @@ public final class ExpressionParser {
 
     private final ExpressionLexer lexer;
 
-    private ExpressionParser(ExpressionLexer lexer) {
+    private ExpressionParser(@NotNull ExpressionLexer lexer) {
         this.lexer = lexer;
     }
 
     /**
      * Error for the token at the location.
      */
-    private ExpressionException unexpected(Location location) {
+    private @NotNull ExpressionException unexpected(@NotNull Location location) {
         return lexer.error_at("Unexpected " + lexer.quoted_text_at(location), location);
     }
 
     /**
      * Error if something is missing before the token at the location.
      */
-    private ExpressionException expected_before(String what, Location location) {
+    private @NotNull ExpressionException expected_before(@NotNull String what, @NotNull Location location) {
         return lexer.error_at(what + " expected before " + lexer.quoted_text_at(location), location);
     }
 
     /**
      * Error if something is missing after the token at the location.
      */
-    private ExpressionException expected_after(String what, Location location) {
+    private @NotNull ExpressionException expected_after(@NotNull String what, @NotNull Location location) {
         return lexer.error_at(what + " expected after " + lexer.quoted_text_at(location), location);
     }
 
     /**
      * Error if the bracket at the location is not closed.
      */
-    private ExpressionException missing_stop(char stop, Location open) {
+    private @NotNull ExpressionException missing_stop(char stop, @NotNull Location open) {
         return lexer.error_at("Missing '" + stop + "' for " + lexer.quoted_text_at(open), open);
     }
 
@@ -109,7 +109,7 @@ public final class ExpressionParser {
      *
      * @param open Location of the opening bracket, that is already consumed.
      */
-    private List<Pair> parse_member_list(char stop, Location open) throws ExpressionException {
+    private @NotNull List<Pair> parse_member_list(char stop, @NotNull Location open) throws ExpressionException {
         List<Pair> r = new ArrayList<>();
         while (true) {
             SubExpression key = parse_sub_expression(':', stop);
@@ -140,7 +140,8 @@ public final class ExpressionParser {
      *
      * @param open Location of the opening bracket, that is already consumed.
      */
-    private List<Expression> parse_argument_list(char stop, Location open) throws ExpressionException {
+    private @NotNull List<Expression> parse_argument_list(char stop, @NotNull Location open)
+            throws ExpressionException {
         List<Expression> r = new ArrayList<>();
         while (true) {
             SubExpression argument = parse_sub_expression(',', stop);
@@ -163,7 +164,7 @@ public final class ExpressionParser {
      *
      * @param open Location of the opening bracket, that is already consumed.
      */
-    private Expression parse_group(Location open) throws ExpressionException {
+    private @NotNull Expression parse_group(@NotNull Location open) throws ExpressionException {
         SubExpression group = parse_sub_expression(')');
         if (group.stop != ')')
             throw missing_stop(')', open);
@@ -175,7 +176,7 @@ public final class ExpressionParser {
     /**
      * Parse an expression, returning a re-usable expression.
      */
-    public static @NotNull Expression parse(String text) throws ExpressionException {
+    public static @NotNull Expression parse(@NotNull String text) throws ExpressionException {
         return new ExpressionParser(new ExpressionLexer(text)).parse_all();
     }
 
@@ -183,11 +184,11 @@ public final class ExpressionParser {
      * Parse a condition, returning a re-usable expression.<br>
      * Conditions must not have side effects, so assignments are rejected.
      */
-    public static @NotNull Expression parse_condition(String text) throws ExpressionException {
+    public static @NotNull Expression parse_condition(@NotNull String text) throws ExpressionException {
         return new ExpressionParser(new ExpressionLexer(text, true)).parse_all();
     }
 
-    private Expression parse_all() throws ExpressionException {
+    private @NotNull Expression parse_all() throws ExpressionException {
         Expression expression = parse_sub_expression('\0').expression;
         if (expression == null)
             throw new ExpressionException("The expression is empty");
@@ -198,7 +199,8 @@ public final class ExpressionParser {
      * Parses and executes an expression.<br>
      * If possible, please use "parse" and re-use the parsed expressions.
      */
-    public static Data execute(String source, GlobalData context) throws ExpressionException {
+    public static @NotNull Data execute(@NotNull String source, @NotNull GlobalData context)
+            throws ExpressionException {
         if (StaticOptions.debug)
             Log.debug("execute: %s", source);
         Data r = parse(source).execute(context, false);
@@ -207,7 +209,7 @@ public final class ExpressionParser {
         return r;
     }
 
-    private static boolean contains(char[] stops, char stop) {
+    private static boolean contains(char @NotNull [] stops, char stop) {
         for (char x : stops)
             if (x == stop) return true;
         return false;
@@ -217,7 +219,7 @@ public final class ExpressionParser {
      * Get the operator if the name is used as one, otherwise null.<br>
      * "and", "or" and "not" are also legal names for members, the first two also for variables.
      */
-    private static @Nullable Operator name_to_operator(String name, @Nullable Item previous) {
+    private static @Nullable Operator name_to_operator(@NotNull String name, @Nullable Item previous) {
         final boolean after_operand = previous != null && previous.is_operand();
         return switch (name) {
             case "and" -> after_operand ? Operator.And : null;
@@ -227,11 +229,11 @@ public final class ExpressionParser {
         };
     }
 
-    private static @Nullable Item last(List<Item> stack) {
+    private static @Nullable Item last(@NotNull List<Item> stack) {
         return stack.isEmpty() ? null : stack.getLast();
     }
 
-    private static Item pop(List<Item> stack) {
+    private static @NotNull Item pop(@NotNull List<Item> stack) {
         return stack.removeLast();
     }
 
@@ -240,7 +242,7 @@ public final class ExpressionParser {
      * The result will be a stack sequence of identifier / operators / expressions.<br>
      * All remaining "Identifier" are variables.
      */
-    private SubExpression parse_sub_expression(char... stops) throws ExpressionException {
+    private @NotNull SubExpression parse_sub_expression(char @NotNull ... stops) throws ExpressionException {
         List<Expression> expressions = new ArrayList<>();
         List<Item> stack = new ArrayList<>();
         char stop = '\0';
@@ -337,7 +339,8 @@ public final class ExpressionParser {
     /**
      * Converts the complete stack to one expression and adds it to the list.
      */
-    private void take_expression(List<Item> stack, List<Expression> expressions) throws ExpressionException {
+    private void take_expression(@NotNull List<Item> stack, @NotNull List<Expression> expressions)
+            throws ExpressionException {
         if (stack.isEmpty())
             return;
         expressions.add(stack_to_expression(stack));
@@ -349,7 +352,7 @@ public final class ExpressionParser {
      * Creates the expression for "left.right".<br>
      * The right side has to be a field name or a method, otherwise null is returned.
      */
-    private static @Nullable Expression create_member_access(Expression left, Expression right) {
+    private static @Nullable Expression create_member_access(@NotNull Expression left, @NotNull Expression right) {
         if (right instanceof Variable variable) {
             return new MemberAccess(left, variable.name);
         } else if (right instanceof Method method) {
@@ -365,7 +368,7 @@ public final class ExpressionParser {
     /**
      * If the stack ends with "left.right", both are replaced by the matching expression.
      */
-    private void fold_trailing_member_access(List<Item> stack) throws ExpressionException {
+    private void fold_trailing_member_access(@NotNull List<Item> stack) throws ExpressionException {
         final int size = stack.size();
         if (size >= 3 && stack.get(size - 2).is_dot()
                 && stack.get(size - 3).is_operand() && stack.get(size - 1).is_operand()) {
@@ -386,8 +389,8 @@ public final class ExpressionParser {
      *
      * @param right_name Description of the right neighbour for errors.
      */
-    private void fold_stack_at(List<Item> stack, int idx, String right_name,
-                               BinaryOperator<Expression> f) throws ExpressionException {
+    private void fold_stack_at(@NotNull List<Item> stack, int idx, @NotNull String right_name,
+                               @NotNull BinaryOperator<Expression> f) throws ExpressionException {
         final Location location = stack.get(idx).location;
         if (idx == 0 || stack.get(idx - 1).expression == null)
             throw expected_before("Operand", location);
@@ -405,7 +408,8 @@ public final class ExpressionParser {
     /**
      * Replaces the unary operator at the index and its operand with the result of the function.
      */
-    private void fold_unary_at(List<Item> stack, int idx, UnaryOperator<Expression> f) throws ExpressionException {
+    private void fold_unary_at(@NotNull List<Item> stack, int idx, @NotNull UnaryOperator<Expression> f)
+            throws ExpressionException {
         final Location location = stack.get(idx).location;
         if (idx + 1 >= stack.size() || stack.get(idx + 1).expression == null)
             throw expected_after("Operand", location);
@@ -413,7 +417,7 @@ public final class ExpressionParser {
         stack.set(idx, new Item(f.apply(operand), location));
     }
 
-    private static int priority(Operator operator) {
+    private static int priority(@NotNull Operator operator) {
         return switch (operator) {
             case Not, Negate -> 3;
             case Multiply, Divide, Modulus -> 5;
@@ -431,7 +435,7 @@ public final class ExpressionParser {
      * Unary operators and assignments are grouped from right to left,
      * all others from left to right: "10 - 3 - 2" is "(10 - 3) - 2".
      */
-    private static boolean is_right_to_left(Operator operator) {
+    private static boolean is_right_to_left(@NotNull Operator operator) {
         return switch (operator) {
             case Not, NotWord, Negate, Assign, AssignUndefined -> true;
             default -> false;
@@ -442,7 +446,7 @@ public final class ExpressionParser {
      * Creates an expression from the contents of the parser-stack.
      * Items that don't belong to it remain on the stack.
      */
-    private Expression stack_to_expression(List<Item> stack) throws ExpressionException {
+    private @NotNull Expression stack_to_expression(@NotNull List<Item> stack) throws ExpressionException {
         while (true) {
             if (StaticOptions.debug)
                 Log.debug("stack=%s", stack);

@@ -5,6 +5,8 @@ import com.bw.fsm.datamodel.GlobalData;
 import com.bw.fsm.expressionEngine.Expression;
 import com.bw.fsm.expressionEngine.ExpressionException;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,13 +15,13 @@ public class Method implements Expression {
     public String method;
     public List<Expression> arguments;
 
-    public Method(String method, List<Expression> arguments) {
+    public Method(@NotNull String method, @NotNull List<Expression> arguments) {
         this.method = method;
         this.arguments = arguments;
     }
 
-    public Data execute_with_arguments(
-            List<Data> arguments, GlobalData context) throws ExpressionException {
+    public @NotNull Data execute_with_arguments(
+            @NotNull List<Data> arguments, @NotNull GlobalData context) throws ExpressionException {
         try {
             Data result = context.execute_action(method, arguments);
             return result == null ? Data.None.NONE : result;
@@ -33,7 +35,7 @@ public class Method implements Expression {
     /**
      * Failed arguments are passed as error, so that functions like "isDefined" can handle them.
      */
-    public void eval_arguments(List<Data> v, GlobalData context) {
+    public void eval_arguments(@NotNull List<Data> v, @NotNull GlobalData context) {
         for (var arg : this.arguments) {
             Data value;
             try {
@@ -49,7 +51,7 @@ public class Method implements Expression {
     }
 
     @Override
-    public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
+    public @NotNull Data execute(@NotNull GlobalData context, boolean allow_undefined) throws ExpressionException {
         final List<Data> v = new ArrayList<>(this.arguments.size());
         eval_arguments(v, context);
         return execute_with_arguments(v, context);

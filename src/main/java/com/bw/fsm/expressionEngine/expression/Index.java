@@ -22,7 +22,7 @@ public class Index implements Expression {
     /**
      * Get the position of an existing element.
      */
-    private static int get_position(Data index, int length) throws ExpressionException {
+    private static int get_position(@NotNull Data index, int length) throws ExpressionException {
         final Long position = Data.numeric_to_integer(index);
         if (position == null)
             throw new ExpressionException(String.format("Illegal index type '%s'", index));
@@ -31,7 +31,8 @@ public class Index implements Expression {
         return position.intValue();
     }
 
-    private static void verify_creation(Data.Map map, String key, boolean allow_undefined) throws ExpressionException {
+    private static void verify_creation(@NotNull Data.Map map, @NotNull String key, boolean allow_undefined)
+            throws ExpressionException {
         if (map.is_readonly())
             throw new ExpressionException(String.format("Index '%s' not found in read-only data", key));
         if (!allow_undefined)
@@ -39,7 +40,7 @@ public class Index implements Expression {
     }
 
     @Override
-    public Data execute(GlobalData context, boolean allow_undefined) throws ExpressionException {
+    public @NotNull Data execute(@NotNull GlobalData context, boolean allow_undefined) throws ExpressionException {
         Data left_result = Expression.execute_part(this.left, context, allow_undefined);
         Data index_result = Expression.execute_part(this.index, context, allow_undefined);
 
@@ -67,7 +68,8 @@ public class Index implements Expression {
     }
 
     @Override
-    public void assign(GlobalData context, Data data, boolean allow_undefined) throws ExpressionException {
+    public void assign(@NotNull GlobalData context, @NotNull Data data, boolean allow_undefined)
+            throws ExpressionException {
         Data left_result = Expression.execute_part(this.left, context, allow_undefined);
         Data index_result = Expression.execute_part(this.index, context, allow_undefined);
 

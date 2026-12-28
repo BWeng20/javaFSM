@@ -1,5 +1,7 @@
 package com.bw.fsm;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -16,7 +18,7 @@ public class FsmTimer implements Runnable {
      * In contrast to {@link java.util.Timer}, the executor doesn't depend on the system time. So the delay is also
      * correct if the clock is changed.
      */
-    FsmTimer(ScheduledExecutorService executor, long delay_ms, Runnable r) {
+    FsmTimer(@NotNull ScheduledExecutorService executor, long delay_ms, @NotNull Runnable r) {
         this.runnable = r;
         this.future = executor.schedule(this, delay_ms, TimeUnit.MILLISECONDS);
     }
