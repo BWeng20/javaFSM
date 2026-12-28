@@ -100,6 +100,8 @@ public class EditorFrame extends JFrame {
         editMenu.addSeparator();
         addItem(editMenu, "New State...", null, panel::addState);
         addItem(editMenu, "Delete", null, panel::deleteSelected);
+        editMenu.addSeparator();
+        addItem(editMenu, "Arrange States", null, panel::arrangeStates);
 
         JMenu viewMenu = new JMenu("View");
         viewMenu.setMnemonic('V');

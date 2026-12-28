@@ -74,7 +74,7 @@ public class ScxmlDocumentTest {
 
     @Test
     public void onlyTheLayoutIsChanged() throws DocumentException {
-        document.setPositions(Map.of(document.getState("a"), at(10.5f, 20)), Map.of(document.getRoot(), at(1, 2)));
+        document.setPositions(Map.of(document.getState("a"), at(10.5f, 20)), Map.of(document.getRoot(), at(1, 2)), Map.of());
 
         String expected = TEXT
                 .replace("other:pos=\"1\">", "other:pos=\"1\" md:pos=\"10.5 20 10.5 20 50 80\">")
@@ -84,18 +84,18 @@ public class ScxmlDocumentTest {
         assertEquals(document.getState("a").getPosition(), at(10.5f, 20));
         assertEquals(document.getRoot().getStartPosition(), at(1, 2));
 
-        document.setPositions(Map.of(document.getState("a"), at(1, 1)), Map.of());
+        document.setPositions(Map.of(document.getState("a"), at(1, 1)), Map.of(), Map.of());
         assertEquals(document.getText(), expected.replace("10.5 20 10.5 20", "1 1 1 1"));
     }
 
     @Test
     public void declaredPrefixIsUsed() throws DocumentException {
         document = new ScxmlDocument("<scxml xmlns:g='" + GraphExtension.NAMESPACE + "' xmlns:md='urn:x'><state id='a'/></scxml>");
-        document.setPositions(Map.of(document.getState("a"), at(1, 1)), Map.of());
+        document.setPositions(Map.of(document.getState("a"), at(1, 1)), Map.of(), Map.of());
         assertTrue(document.getText().contains("<state id='a' g:pos=\"1 1 1 1 50 80\"/>"), document.getText());
 
         document = new ScxmlDocument("<scxml xmlns:md='urn:x'><state id='a'/></scxml>");
-        document.setPositions(Map.of(document.getState("a"), at(1, 1)), Map.of());
+        document.setPositions(Map.of(document.getState("a"), at(1, 1)), Map.of(), Map.of());
         assertTrue(document.getText().contains("<state id='a' md1:pos=\"1 1 1 1 50 80\"/>"), document.getText());
     }
 
@@ -219,7 +219,7 @@ public class ScxmlDocumentTest {
 
     @Test
     public void runtimeReadsEditedText() throws DocumentException, IOException {
-        document.setPositions(Map.of(document.getState("a"), at(1, 1)), Map.of(document.getState("b"), at(1, 1)));
+        document.setPositions(Map.of(document.getState("a"), at(1, 1)), Map.of(document.getState("b"), at(1, 1)), Map.of());
         document.setSourcePosition(document.getState("a").getTransitions().getFirst(), new Point2D.Float(1, 2));
         document.renameState(document.getState("b1"), "inner", at(2, 2));
 

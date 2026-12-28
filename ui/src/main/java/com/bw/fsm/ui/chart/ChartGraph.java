@@ -9,10 +9,10 @@ import com.bw.graph.primitive.Text;
 import com.bw.graph.visual.GenericPrimitiveVisual;
 import com.bw.graph.visual.Visual;
 import com.bw.graph.visual.VisualFlags;
-import com.bw.jStateLayout.LayoutEdge;
-import com.bw.jStateLayout.LayoutGraph;
-import com.bw.jStateLayout.LayoutNode;
-import com.bw.jStateLayout.StateLayouter;
+import com.bw.layout.LayoutEdge;
+import com.bw.layout.LayoutGraph;
+import com.bw.layout.LayoutNode;
+import com.bw.layout.StateLayouter;
 
 import java.awt.Font;
 import java.awt.FontMetrics;

@@ -217,14 +217,42 @@ public final class ScxmlDocument {
      *
      * @param positions      The positions of the states.
      * @param startPositions The positions of the start nodes, the key is the state that contains the start node.
+     * @param paths          The control points of transitions.
      */
-    public void setPositions(Map<StateNode, PosAndBounds> positions, Map<StateNode, PosAndBounds> startPositions)
-            throws DocumentException {
+    public void setPositions(Map<StateNode, PosAndBounds> positions, Map<StateNode, PosAndBounds> startPositions,
+                             Map<TransitionNode, List<Point2D.Float>> paths) throws DocumentException {
         XmlEdits edits = new XmlEdits(xml);
         LayoutEdits layout = new LayoutEdits(edits);
         positions.forEach((state, position) -> layout.set(state.element, GraphExtension.ATTR_POS, position.toXml()));
         startPositions.forEach((state, position) ->
                 layout.set(state.element, GraphExtension.ATTR_START_POS, position.toXml()));
+        paths.forEach((transition, points) ->
+                layout.set(transition.element, GraphExtension.ATTR_PATH_CONTROL_POS, PosAndBounds.toXml(points)));
+        apply(edits);
+    }
+
+    /**
+     * Removes the stored layout of one diagram. The diagrams of the inner states are not changed.
+     *
+     * @param parent The state whose inner states are shown by the diagram.
+     */
+    public void removeLayout(StateNode parent) throws DocumentException {
+        XmlEdits edits = new XmlEdits(xml);
+        LayoutEdits layout = new LayoutEdits(edits);
+        layout.set(parent.element, GraphExtension.ATTR_START_POS, null);
+        List<TransitionNode> transitions = new ArrayList<>();
+        if (parent.initial != null) {
+            transitions.add(parent.initial);
+        }
+        for (StateNode state : parent.children) {
+            layout.set(state.element, GraphExtension.ATTR_POS, null);
+            transitions.addAll(state.transitions);
+        }
+        for (TransitionNode transition : transitions) {
+            layout.set(transition.element, GraphExtension.ATTR_SOURCE_POS, null);
+            layout.set(transition.element, GraphExtension.ATTR_TARGET_POS, null);
+            layout.set(transition.element, GraphExtension.ATTR_PATH_CONTROL_POS, null);
+        }
         apply(edits);
     }
 

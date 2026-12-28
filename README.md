@@ -157,8 +157,6 @@ FSMs that rFSM executes [in a web page](https://github.com/BWeng20/ruFSM/blob/ma
 For them, press "Wait for a browser", then the page can connect to `ws://127.0.0.1:4712`. Only pages of a web server on the 
 same computer are accepted.
 
-To build the UI, the project `jStateLayout` has to be checked out next to this project. All other variants don't need it.
-
 To get a single file with the UI and all libraries, use
 
 ```
@@ -183,7 +181,7 @@ gradlew :javaFSM-editor:run --args="../src/examples/resources/TrafficLight.scxml
 + A double-click on the name renames a state, together with all references in the file. Only uses of `In()` inside of expressions have to be 
   changed manually.
 + A double-click on a transition changes type, events, condition and targets. 
-+ The context menu adds and deletes states, transitions and control points.
++ The context menu adds and deletes states, transitions and control points and arranges the states.
 + Ctrl + mouse wheel changes the zoom.
 
 All other content of the file, also formatting and comments, is kept.
@@ -206,7 +204,8 @@ The layout is stored inside the SCXML file, by additional attributes with the na
 | `target-pos`       | transition                      | End of the transition, relative to the target. One position per target. |
 | `path-control-pos` | transition                      | Control points of the path, only with a single target.                  |
 
-States without position are arranged in columns, ordered by the number of transitions that are needed to reach them.
+States without position are arranged automatically, in the direction of the transitions from left to right. "Arrange States" in the 
+context menu removes all stored positions and sizes of the shown diagram and arranges it again.
 
 Limits: the list of transitions below a state can't be moved separately. Included files (`xi:include`) are not shown. 
 Executable content, data and invokes can only be changed in a text editor.

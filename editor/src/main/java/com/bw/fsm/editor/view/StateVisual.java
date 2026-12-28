@@ -215,7 +215,7 @@ public class StateVisual extends GenericPrimitiveVisual {
      * A connector without a stored position.
      *
      * @param connector The connector.
-     * @param other     Center of the visuals at the other end.
+     * @param other     The point the edge leads to: the next point of the path or the center of the visuals at the other end.
      */
     private record OpenConnector(ConnectorVisual connector, Point2D.Double other) {
     }
@@ -233,6 +233,11 @@ public class StateVisual extends GenericPrimitiveVisual {
             }
         }
         return bounds == null ? new Point2D.Double() : new Point2D.Double(bounds.getCenterX(), bounds.getCenterY());
+    }
+
+    private static Point2D.Double getOther(EdgeVisual edge, ConnectorVisual connector, List<Visual> visuals) {
+        Point2D.Float point = edge instanceof TransitionVisual transition ? transition.getRoutePointAt(connector) : null;
+        return point == null ? getCenter(visuals) : new Point2D.Double(point.x, point.y);
     }
 
     private Side getSide(Point2D.Double other) {
@@ -256,12 +261,12 @@ public class StateVisual extends GenericPrimitiveVisual {
         for (EdgeVisual edgeVisual : edgeVisuals) {
             ConnectorVisual source = edgeVisual.getSourceConnector();
             if (source.getParentVisual() == this && source.getRelativePosition() == null) {
-                Point2D.Double other = getCenter(edgeVisual.getTargetVisuals());
+                Point2D.Double other = getOther(edgeVisual, source, edgeVisual.getTargetVisuals());
                 sides.computeIfAbsent(getSide(other), side -> new ArrayList<>()).add(new OpenConnector(source, other));
             }
             for (ConnectorVisual target : edgeVisual.getTargetConnectors()) {
                 if (target.getParentVisual() == this && target.getRelativePosition() == null) {
-                    Point2D.Double other = getCenter(List.of(source.getParentVisual()));
+                    Point2D.Double other = getOther(edgeVisual, target, List.of(source.getParentVisual()));
                     sides.computeIfAbsent(getSide(other), side -> new ArrayList<>()).add(new OpenConnector(target, other));
                 }
             }

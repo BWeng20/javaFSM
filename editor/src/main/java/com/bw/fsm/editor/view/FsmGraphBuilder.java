@@ -15,8 +15,9 @@ import com.bw.graph.visual.Visual;
 import java.awt.FontMetrics;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -28,12 +29,7 @@ import java.util.Set;
  */
 public class FsmGraphBuilder {
 
-    private static final float GAP_X = 60;
     private static final float GAP_Y = 40;
-    /**
-     * After this height, states without position are placed in the next column.
-     */
-    private static final float COLUMN_HEIGHT = 600;
 
     /**
      * Distance between the list of transitions and a loop at the same state.
@@ -83,9 +79,9 @@ public class FsmGraphBuilder {
     private VisualModel createModel(StateNode parent) {
         VisualModel model = new VisualModel(parent.getDisplayName());
         _models.put(parent, model);
-        createStates(parent, model);
+        LevelLayout layout = createStates(parent, model);
         for (StateNode state : parent.getChildren()) {
-            createTransitions(parent, state, model);
+            createTransitions(parent, state, layout, model);
         }
         if (!parent.getChildren().isEmpty()) {
             createStart(parent, model);
@@ -97,8 +93,22 @@ public class FsmGraphBuilder {
         return model;
     }
 
-    private void createStates(StateNode parent, VisualModel model) {
-        // Place states without a stored position below the others.
+    private LevelLayout createStates(StateNode parent, VisualModel model) {
+        // The order in the document decides which one is in front.
+        for (StateNode state : parent.getChildren()) {
+            VisualModel childModel = state.getChildren().isEmpty() ? null : createModel(state);
+            StateVisual visual = new StateVisual(state, childModel, 0, 0, _configuration, _styles, _editable);
+            visual.setListHeight(getListHeight(parent, state));
+            _stateVisuals.put(state, visual);
+            model.addVisual(visual);
+        }
+        return arrangeStates(parent);
+    }
+
+    /**
+     * Places the states without a stored position below the others.
+     */
+    private LevelLayout arrangeStates(StateNode parent) {
         float firstY = _fh;
         for (StateNode state : parent.getChildren()) {
             PosAndBounds stored = state.getPosition();
@@ -107,64 +117,52 @@ public class FsmGraphBuilder {
                         + getListHeight(parent, state) + GAP_Y);
             }
         }
-        Map<StateNode, StateVisual> visuals = new HashMap<>();
-        float x = 3 * _fh;
-        for (List<StateNode> column : getColumns(parent)) {
-            float y = firstY;
-            float columnWidth = 0;
-            for (StateNode state : column) {
-                if (y - firstY > COLUMN_HEIGHT) {
-                    x += columnWidth + GAP_X;
-                    y = firstY;
-                    columnWidth = 0;
-                }
-                VisualModel childModel = state.getChildren().isEmpty() ? null : createModel(state);
-                StateVisual visual = new StateVisual(state, childModel, x, y, _configuration, _styles, _editable);
-                visual.setListHeight(getListHeight(parent, state));
-                visuals.put(state, visual);
-                if (state.getPosition() == null) {
-                    y += visual.getSize()._height + visual.getListHeight() + GAP_Y;
-                    columnWidth = Math.max(columnWidth, Math.max(visual.getSize()._width, getListWidth(parent, state)));
-                }
-            }
-            if (columnWidth > 0) {
-                x += columnWidth + Math.max(GAP_X, getMaxTextWidth(parent, column) + _fh);
+        // The layout starts with the first ones.
+        Set<StateNode> states = new LinkedHashSet<>(getStartStates(parent));
+        states.addAll(parent.getChildren());
+        states.removeIf(state -> state.getPosition() != null);
+
+        LevelLayout layout = new LevelLayout();
+        for (StateNode state : states) {
+            StateVisual visual = _stateVisuals.get(state);
+            layout.addState(visual, Math.max(visual.getSize()._width, getListWidth(parent, state)),
+                    visual.getSize()._height + visual.getListHeight());
+        }
+        for (StateNode state : states) {
+            for (TransitionNode transition : state.getTransitions()) {
+                getTargets(parent, transition.getData().targets()).forEach(target ->
+                        layout.addTransition(transition, target.index(), _stateVisuals.get(state), target.visual()));
             }
         }
-        _stateVisuals.putAll(visuals);
-        // The order in the document decides which one is in front.
-        parent.getChildren().forEach(state -> model.addVisual(visuals.get(state)));
+        layout.arrange(3 * _fh, firstY, getTextWidth(parent, states));
+        return layout;
     }
 
     /**
-     * Orders the inner states by the number of transitions that are needed to reach them.
+     * Gets the space that is needed between two columns of states for the texts of the transitions.
      */
-    private List<List<StateNode>> getColumns(StateNode parent) {
-        List<List<StateNode>> columns = new ArrayList<>();
-        Set<StateNode> found = new HashSet<>();
-        List<StateNode> startStates = new ArrayList<>(getStartStates(parent));
-        // States that are not reachable are handled like additional start states.
-        startStates.addAll(parent.getChildren());
-        for (StateNode start : startStates) {
-            List<StateNode> column = found.add(start) ? List.of(start) : List.of();
-            for (int i = 0; !column.isEmpty(); ++i) {
-                if (i == columns.size()) {
-                    columns.add(new ArrayList<>());
+    private float getTextWidth(StateNode parent, Set<StateNode> states) {
+        float width = getMaxTextWidth(parent, states) + _fh;
+        // With transitions in both directions, the texts are at both sides of the space.
+        for (StateNode state : states) {
+            for (StateNode target : getTargetStates(parent, state)) {
+                if (target != state && states.contains(target) && getTargetStates(parent, target).contains(state)) {
+                    width = Math.max(width, getMaxTextWidth(parent, List.of(state))
+                            + getMaxTextWidth(parent, List.of(target)) + 2 * _fh);
                 }
-                columns.get(i).addAll(column);
-                List<StateNode> next = new ArrayList<>();
-                for (StateNode state : column) {
-                    for (TransitionNode transition : state.getTransitions()) {
-                        getVisibleStates(parent, transition.getData().targets()).stream().filter(found::add).forEach(next::add);
-                    }
-                }
-                column = next;
             }
         }
-        return columns;
+        return width;
     }
 
-    private float getMaxTextWidth(StateNode parent, List<StateNode> states) {
+    private Set<StateNode> getTargetStates(StateNode parent, StateNode state) {
+        Set<StateNode> targets = new LinkedHashSet<>();
+        state.getTransitions().forEach(transition ->
+                targets.addAll(getVisibleStates(parent, transition.getData().targets())));
+        return targets;
+    }
+
+    private float getMaxTextWidth(StateNode parent, Collection<StateNode> states) {
         FontMetrics fm = _styles.edge().getFontMetrics();
         return (float) states.stream()
                 .flatMap(state -> state.getTransitions().stream())
@@ -281,7 +279,7 @@ public class FsmGraphBuilder {
         return targets;
     }
 
-    private void createTransitions(StateNode parent, StateNode state, VisualModel model) {
+    private void createTransitions(StateNode parent, StateNode state, LevelLayout layout, VisualModel model) {
         StateVisual source = _stateVisuals.get(state);
         int selfTransitions = 0;
         float listDistance = getListDistance(parent, state);
@@ -297,6 +295,11 @@ public class FsmGraphBuilder {
             } else {
                 List<TransitionVisual.Target> targets = getTargets(parent, transition.getData().targets());
                 TransitionVisual visual = createEdge(source, transition, targets, getText(parent, transition), model);
+                if (transition.getControlPoints().isEmpty()) {
+                    for (ConnectorVisual connector : visual.getTargetConnectors()) {
+                        visual.setRoute(connector, layout.getRoute(transition, visual.getTargetIndex(connector)));
+                    }
+                }
                 if (targets.size() == 1 && targets.getFirst().visual() == source) {
                     setSelfTransitionPath(visual, source, ++selfTransitions);
                 }
@@ -385,7 +388,11 @@ public class FsmGraphBuilder {
                     .map(state -> new TransitionVisual.Target(0, _stateVisuals.get(state), null)).toList();
         }
         if (!targets.isEmpty()) {
-            StartVisual start = new StartVisual(parent, _fh / 2, _fh, _fh / 2, _configuration, _styles.start());
+            // Beside the first state, if this was arranged automatically.
+            StateVisual first = targets.getFirst().visual();
+            float y = first.getState().getPosition() == null
+                    ? first.getAbsolutePosition().y + first.getSize()._height / 2 : _fh;
+            StartVisual start = new StartVisual(parent, _fh / 2, y, _fh / 2, _configuration, _styles.start());
             model.addVisual(start);
             createEdge(start, transition, targets, List.of(), model);
         }

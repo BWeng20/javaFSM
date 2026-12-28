@@ -309,11 +309,12 @@ public class FsmGraphPanel extends JPanel {
 
     /**
      * Stores the position of the moved visual. The visible states without stored position are also stored, otherwise
-     * they would possibly get another place.
+     * they would possibly get another place. The same applies to the calculated paths of the transitions.
      */
     private void storePositions(Visual moved) throws DocumentException {
         Map<StateNode, PosAndBounds> positions = new HashMap<>();
         Map<StateNode, PosAndBounds> startPositions = new HashMap<>();
+        Map<TransitionNode, List<Point2D.Float>> paths = new HashMap<>();
         for (Visual visual : pane.getModel().getVisuals()) {
             if (visual instanceof StateVisual state && (visual == moved || state.getState().getPosition() == null)) {
                 positions.put(state.getState(), state.getPosAndBounds());
@@ -321,9 +322,12 @@ public class FsmGraphPanel extends JPanel {
                     && (visual == moved || start.getParentState().getStartPosition() == null)) {
                 startPositions.put(start.getParentState(), new PosAndBounds(start.getAbsolutePosition(),
                         start.getAbsoluteBounds2D(ImageUtil.createMeasureGraphics())));
+            } else if (visual instanceof TransitionVisual transition && transition.getControlPoints().isEmpty()
+                    && !transition.getPathPoints().isEmpty()) {
+                paths.put(transition.getTransition(), transition.getPathPoints());
             }
         }
-        document.setPositions(positions, startPositions);
+        document.setPositions(positions, startPositions, paths);
     }
 
     private void moveConnector(ConnectorVisual connector) throws EditException {
@@ -351,7 +355,7 @@ public class FsmGraphPanel extends JPanel {
     }
 
     private static List<Point2D.Float> getControlPoints(TransitionVisual visual) {
-        return new ArrayList<>(visual.getControlPoints().stream().map(Visual::getAbsolutePosition).toList());
+        return new ArrayList<>(visual.getPathPoints());
     }
 
     private void showPopup(MouseEvent e) {
@@ -384,6 +388,7 @@ public class FsmGraphPanel extends JPanel {
             addItem(menu, "Delete Transition", this::deleteSelected);
         } else {
             addItem(menu, "New State...", () -> addState(level, position));
+            addItem(menu, "Arrange States", this::arrangeStates);
         }
         return menu;
     }
@@ -432,6 +437,13 @@ public class FsmGraphPanel extends JPanel {
      */
     public void addState() {
         addState(level, null);
+    }
+
+    /**
+     * Arranges the shown states automatically. Replaces all stored positions of this diagram.
+     */
+    public void arrangeStates() {
+        changeWithMessage(() -> document.removeLayout(level));
     }
 
     private void addTransition(StateNode source) {

@@ -56,7 +56,7 @@ public class SchemaTest {
     public void writtenLayoutIsValid() throws DocumentException, IOException, SAXException {
         ScxmlDocument document = new ScxmlDocument(createText("event='x'"));
         PosAndBounds position = new PosAndBounds(new Point2D.Float(1.2345f, -2), new Rectangle2D.Float(0, 1, 100000, 0.5f));
-        document.setPositions(Map.of(document.getState("a"), position), Map.of(document.getRoot(), position));
+        document.setPositions(Map.of(document.getState("a"), position), Map.of(document.getRoot(), position), Map.of());
         document.setSourcePosition(document.getState("a").getTransitions().getFirst(), new Point2D.Float(1, 2));
         document.setTargetPositions(document.getState("a").getTransitions().getFirst(), List.of(new Point2D.Float(1, 2)));
         document.setControlPoints(document.getState("a").getTransitions().getFirst(),

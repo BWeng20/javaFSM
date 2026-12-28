@@ -19,7 +19,9 @@ import java.awt.Paint;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Visual to represent an FSM Transition.<br>
@@ -49,6 +51,10 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
 
     private final TransitionNode _transition;
     private final List<Integer> _targetIndices = new ArrayList<>();
+    /**
+     * The calculated paths, by the target connectors.
+     */
+    private final Map<ConnectorVisual, List<Point2D.Float>> _routes = new HashMap<>();
     /**
      * Lines of text at the source.
      */
@@ -112,6 +118,46 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
         return index < 0 ? -1 : _targetIndices.get(index);
     }
 
+    /**
+     * Sets a calculated path to one of the targets. Its points can't be moved by the user.
+     *
+     * @param points The points between source and target, possibly empty.
+     */
+    void setRoute(ConnectorVisual target, List<Point2D.Float> points) {
+        if (!points.isEmpty()) {
+            _routes.put(target, points);
+            points.forEach(point -> target.getEdgeVisual().addPathPoint(position -> position.setLocation(point)));
+        }
+    }
+
+    /**
+     * Gets the points of the path that can be stored: the control points or, if there are none, the calculated ones.
+     *
+     * @return Empty for transitions with several targets.
+     */
+    List<Point2D.Float> getPathPoints() {
+        if (!getControlPoints().isEmpty()) {
+            return getControlPoints().stream().map(Visual::getAbsolutePosition).toList();
+        }
+        return _transition != null && _transition.getData().targets().size() == 1
+                ? _routes.getOrDefault(getTargetConnectors().getFirst(), List.of()) : List.of();
+    }
+
+    /**
+     * Gets the point of the calculated path next to a connector.
+     *
+     * @return null if there is no such path.
+     */
+    Point2D.Float getRoutePointAt(ConnectorVisual connector) {
+        if (connector != _source) {
+            List<Point2D.Float> route = _routes.get(connector);
+            return route == null ? null : route.getLast();
+        }
+        List<ConnectorVisual> targets = getTargetConnectors();
+        List<Point2D.Float> route = targets.size() == 1 ? _routes.get(targets.getFirst()) : null;
+        return route == null ? null : route.getFirst();
+    }
+
     private float getTextWidth() {
         FontMetrics fm = _style.getFontMetrics();
         return (float) _text.stream().mapToDouble(fm::stringWidth).max().orElse(0);
@@ -135,7 +181,8 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
             source.y += fm.getAscent();
             return source;
         }
-        final Point2D.Float target = Geometry.averagePointFloat(
+        final Point2D.Float routePoint = getRoutePointAt(_source);
+        final Point2D.Float target = routePoint != null ? routePoint : Geometry.averagePointFloat(
                 tc.stream()
                         .map(c -> {
                             Point2D.Float pt = new Point2D.Float();

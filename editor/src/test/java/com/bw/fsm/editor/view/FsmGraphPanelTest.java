@@ -328,6 +328,63 @@ public class FsmGraphPanelTest {
         assertEquals(document.getState("a1").getTransitions().getFirst().getData().events(), List.of("leave"));
     }
 
+    @Test
+    public void statesAreArranged() throws Exception {
+        String text = """
+                <scxml>
+                    <state id="a"><transition event="skip" target="c"/><transition event="next" target="b"/></state>
+                    <state id="b"><transition event="next" target="c"/><transition event="log"/></state>
+                    <state id="c"><transition event="back" target="a"/></state>
+                    <state id="alone"/>
+                </scxml>""";
+        document = new ScxmlDocument(text);
+        panel.setDocument(document);
+        paint();
+        assertArranged();
+
+        // The drag stores everything, so the others stay as they are.
+        List<Rectangle2D.Float> bounds = List.of(getBounds("a"), getBounds("b"), getBounds("c"));
+        TransitionNode skip = document.getState("a").getTransitions().getFirst();
+        assertTrue(skip.getControlPoints().isEmpty());
+        Rectangle2D.Float alone = getBounds("alone");
+        drag(alone.getCenterX(), alone.getCenterY(), alone.getCenterX() + 300, alone.getCenterY() + 50);
+        assertEquals(List.of(getBounds("a"), getBounds("b"), getBounds("c")), bounds);
+        assertArranged();
+        boolean hasPath = document.getState("a").getTransitions().getFirst().getControlPoints().size() > 1
+                || document.getState("c").getTransitions().getFirst().getControlPoints().size() > 1;
+        assertTrue(hasPath, document.getText());
+
+        panel.arrangeStates();
+        assertFalse(document.getText().contains("pos="), document.getText());
+        assertEquals(getBounds("alone"), alone);
+        document.undo();
+        panel.refresh();
+        assertEquals(getBounds("alone").x, alone.x + 300, 0.01);
+    }
+
+    /**
+     * All states are in one row, and no transition passes a state.
+     */
+    private void assertArranged() {
+        assertTrue(getBounds("a").getMaxX() < getBounds("b").x);
+        assertTrue(getBounds("b").getMaxX() < getBounds("c").x);
+        assertTrue(getBounds("alone").y > getBounds("b").getMaxY());
+        for (Visual visual : pane.getModel().getVisuals()) {
+            if (visual instanceof TransitionVisual transition) {
+                for (String id : List.of("a", "b", "c", "alone")) {
+                    Visual state = findVisual(id);
+                    Rectangle2D.Float inner = getBounds(id);
+                    boolean isEnd = transition.isConnectedTo(state);
+                    // Some points inside of the state
+                    for (float part = 0.25f; !isEnd && part < 1; part += 0.25f) {
+                        assertFalse(transition.containsPoint(inner.x + inner.width * part, inner.y + inner.height * part),
+                                "Passes " + id);
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Collects the actions of the Ok button.
      */

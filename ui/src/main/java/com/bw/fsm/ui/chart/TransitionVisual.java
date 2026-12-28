@@ -5,7 +5,7 @@ import com.bw.graph.GraphConfiguration;
 import com.bw.graph.primitive.Path;
 import com.bw.graph.visual.GenericPrimitiveVisual;
 import com.bw.graph.visual.VisualFlags;
-import com.bw.jStateLayout.LayoutPoint;
+import com.bw.layout.LayoutPoint;
 
 import java.awt.Graphics2D;
 import java.util.List;

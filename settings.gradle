@@ -1,11 +1,5 @@
 rootProject.name = 'javaFSM'
 
-// The UI uses jStateLayout, which has to be checked out next to this project.
-def stateLayout = file('../jStateLayout')
-if (stateLayout.exists()) {
-    includeBuild(stateLayout)
-}
-
 include 'testBuild'
 include 'minimalBuild'
 include 'traceBuild'

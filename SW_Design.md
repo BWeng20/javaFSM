@@ -212,6 +212,7 @@ not lose content that the runtime ignores.
 |------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
 | `com.bw.svg`                 | Writes SVG.                                                                                                                                     |
 | `com.bw.graph`               | Draws and edits graphs, knows nothing about FSMs. A `VisualModel` contains the visuals of one level, `GraphPane` shows it.                      |
+| `com.bw.layout`              | Arranges graphs with nested nodes, see [StateLayouter](editor/src/main/java/com/bw/layout/StateLayouter.java). Has no dependencies.               |
 | `com.bw.fsm.editor.document` | The SCXML text and its changes, see [ScxmlDocument](editor/src/main/java/com/bw/fsm/editor/document/ScxmlDocument.java).                        |
 | `com.bw.fsm.editor.view`     | The visuals of states and transitions, the panel to edit them and the [SVG export](editor/src/main/java/com/bw/fsm/editor/view/SvgExport.java). |
 
@@ -219,6 +220,9 @@ not lose content that the runtime ignores.
   created from the result. So everything else in the file stays as it was, and undo only has to restore the last text.
 + The visuals never change the document directly. They report an `EditAction` that is executed by the panel. If this fails, the diagram is
   created again from the unchanged text.
++ **Layout:** `com.bw.layout` only knows boxes and edges. [LevelLayout](editor/src/main/java/com/bw/fsm/editor/view/LevelLayout.java) uses it for 
+  the states without a stored position, one diagram at a time. The trace server UI uses the same package for all levels at once, see
+  [ChartGraph](ui/src/main/java/com/bw/fsm/ui/chart/ChartGraph.java).
 + The SVG export uses the same visuals, but its own colors, and needs no screen.
 
 ### Logging
