@@ -16,6 +16,5 @@ public class FsmGraphConfiguration extends GraphConfiguration {
      * Creates a new instance with default values.
      */
     public FsmGraphConfiguration() {
-        _antialiasing = true;
     }
 }

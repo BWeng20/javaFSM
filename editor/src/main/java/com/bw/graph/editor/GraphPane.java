@@ -5,6 +5,7 @@ import com.bw.graph.GraphConfiguration;
 import com.bw.graph.VisualModel;
 import com.bw.graph.VisualModelListener;
 import com.bw.graph.editor.action.EditAction;
+import com.bw.graph.editor.action.MultiAction;
 import com.bw.graph.primitive.DrawPrimitive;
 import com.bw.graph.primitive.ModelPrimitive;
 import com.bw.graph.util.ImageUtil;
@@ -17,6 +18,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import java.awt.BasicStroke;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -24,7 +26,6 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.awt.RenderingHints;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
@@ -41,15 +42,29 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
  * Component to draw the graph.
  */
 public class GraphPane extends JComponent {
+
+    private static final float SCALE_STEP = 0.1f;
+    private static final float MIN_SCALE = 0.1f;
+    private static final float MAX_SCALE = 5;
+
+    /**
+     * Space at the right and lower border of the graph.
+     */
+    private static final int BORDER = 5;
+
     /**
      * Graph configuration
      */
@@ -60,6 +75,27 @@ public class GraphPane extends JComponent {
      */
     private EditHandler _editHandler = action -> {
     };
+
+    /**
+     * All selected visuals, also contains {@link #_selectedVisual}.
+     */
+    private final Set<Visual> _selection = new LinkedHashSet<>();
+
+    /**
+     * Decides which visuals can be selected together.
+     */
+    private Predicate<Visual> _multiSelectFilter = visual -> false;
+
+    /**
+     * Corners of the rectangle that selects visuals, in coordinates of this component. Null if there is none.
+     */
+    private Point _bandStart;
+    private Point _bandEnd;
+
+    /**
+     * The visuals that were selected before the rectangle was started.
+     */
+    private List<Visual> _bandSelection = List.of();
 
     /**
      * Connects visuals. If null, no lines can be drawn.
@@ -138,6 +174,11 @@ public class GraphPane extends JComponent {
     private Visual _draggingVisual;
 
     /**
+     * All visuals that are currently dragged.
+     */
+    private List<Visual> _draggingVisuals = List.of();
+
+    /**
      * The visual that is currently clicked.
      */
     private Visual _clickedVisual;
@@ -205,8 +246,20 @@ public class GraphPane extends JComponent {
         @Override
         public void mousePressed(MouseEvent e) {
             _clickedVisual = getVisualAt(_lastDragPoint.x = e.getX(), _lastDragPoint.y = e.getY());
-            setSelectedVisual(_clickedVisual);
             _pressPoint.setLocation(e.getPoint());
+            if (SwingUtilities.isLeftMouseButton(e) && hasMultiSelectKey(e)
+                    && (_clickedVisual == null || _multiSelectFilter.test(_clickedVisual))) {
+                if (_clickedVisual == null) {
+                    _bandStart = e.getPoint();
+                    _bandSelection = getSelectedVisuals();
+                } else {
+                    toggleSelection(_clickedVisual);
+                    _clickedVisual = null;
+                }
+            } else if (_selection.size() < 2 || !_selection.contains(_clickedVisual)) {
+                // Otherwise, all selected visuals are possibly moved together.
+                setSelectedVisual(_clickedVisual);
+            }
             SwingUtilities.convertPointToScreen(_lastDragPoint, GraphPane.this);
 
             endConnect();
@@ -232,12 +285,22 @@ public class GraphPane extends JComponent {
                 }
                 return;
             }
+            if (_bandStart != null) {
+                _bandStart = null;
+                _bandEnd = null;
+                repaint();
+                return;
+            }
             boolean fireDragged = _draggingVisual != null;
             if (fireDragged) {
-                EditAction action = _draggingVisual.endDrag();
+                List<EditAction> actions = _draggingVisuals.stream().map(Visual::endDrag).filter(Objects::nonNull).toList();
                 _draggingVisual = null;
-                if (action != null)
-                    execute(action);
+                _draggingVisuals = List.of();
+                if (!actions.isEmpty())
+                    execute(actions.size() == 1 ? actions.getFirst() : new MultiAction(actions));
+            } else if (_clickedVisual != null && _selection.size() > 1 && SwingUtilities.isLeftMouseButton(e)) {
+                // Only a click
+                setSelectedVisual(_clickedVisual);
             }
             _clickedVisual = null;
             _lastDragPoint.x = _lastDragPoint.y = 0;
@@ -258,18 +321,7 @@ public class GraphPane extends JComponent {
                 if (wheel != 0) {
                     int mod = we.getModifiersEx();
                     if ((mod & (InputEvent.CTRL_DOWN_MASK | InputEvent.META_DOWN_MASK)) != 0) {
-                        float scale = _configuration._scale - 0.1f * wheel;
-                        if (scale >= 0.1) {
-                            _configuration._scale = scale;
-                            SwingUtilities.invokeLater(() ->
-                            {
-                                if (_configuration._buffered)
-                                    _model.repaint();
-                                cancelEdit();
-                                revalidate();
-                                repaint();
-                            });
-                        }
+                        setScale(_configuration._scale - SCALE_STEP * wheel, we.getPoint());
                     }
                 }
             }
@@ -283,6 +335,9 @@ public class GraphPane extends JComponent {
         @Override
         public void mouseMoved(MouseEvent e) {
             Visual over = getVisualAt(e.getX(), e.getY());
+            Point2D.Float position = toModelCoordinates(e.getX(), e.getY());
+            setCursor(over != null && over.isResizedAt(position.x, position.y)
+                    ? Cursor.getPredefinedCursor(Cursor.SE_RESIZE_CURSOR) : null);
             if (_mouseOverVisual != over) {
                 if (_mouseOverVisual != null)
                     _mouseOverVisual.clearFlags(VisualFlags.HOVER);
@@ -302,6 +357,10 @@ public class GraphPane extends JComponent {
                 connectTo(e.getPoint());
                 return;
             }
+            if (_bandStart != null) {
+                selectBand(e.getPoint());
+                return;
+            }
             // Work on global coordinates as the component we are dragging
             // on will change its location.
             Point mp = e.getPoint();
@@ -310,7 +369,11 @@ public class GraphPane extends JComponent {
 
             if (_draggingVisual == null && _clickedVisual != null) {
                 _draggingVisual = _clickedVisual;
-                _draggingVisual.startDrag((_pressPoint.x - _offsetX) / scale, (_pressPoint.y - _offsetY) / scale);
+                Point2D.Float start = toModelCoordinates(_pressPoint.x, _pressPoint.y);
+                _draggingVisuals = _selection.contains(_draggingVisual) && !_draggingVisual.isResizedAt(start.x, start.y)
+                        ? getSelectedVisuals() : List.of(_draggingVisual);
+                _draggingVisuals.forEach(visual ->
+                        visual.startDrag((_pressPoint.x - _offsetX) / scale, (_pressPoint.y - _offsetY) / scale));
                 fireMouseDragging(_draggingVisual);
             }
 
@@ -321,10 +384,14 @@ public class GraphPane extends JComponent {
 
             if (_draggingVisual != null) {
                 // The area left of and above the origin can't be reached by scrolling.
-                Rectangle2D.Float bounds = _draggingVisual.getAbsoluteBounds2D(ImageUtil.createMeasureGraphics());
-                xd = (int) Math.max(xd, Math.ceil(-bounds.x * scale));
-                yd = (int) Math.max(yd, Math.ceil(-bounds.y * scale));
-                _draggingVisual.dragBy(xd / scale, yd / scale);
+                for (Visual visual : _draggingVisuals) {
+                    Point2D.Float space = visual.getDragSpace(ImageUtil.createMeasureGraphics());
+                    xd = (int) Math.max(xd, Math.ceil(-space.x * scale));
+                    yd = (int) Math.max(yd, Math.ceil(-space.y * scale));
+                }
+                for (Visual visual : _draggingVisuals) {
+                    visual.dragBy(xd / scale, yd / scale);
+                }
                 revalidate();
                 repaint();
             } else {
@@ -372,6 +439,86 @@ public class GraphPane extends JComponent {
         } else {
             scrollPane.dispatchEvent(SwingUtilities.convertMouseEvent(this, e, scrollPane));
         }
+    }
+
+    private static boolean hasMultiSelectKey(MouseEvent e) {
+        return (e.getModifiersEx() & (InputEvent.CTRL_DOWN_MASK | InputEvent.META_DOWN_MASK)) != 0;
+    }
+
+    /**
+     * Sets which visuals can be selected together. They are selected with Ctrl + click or with a rectangle.
+     *
+     * @param filter Returns true for these visuals.
+     */
+    public void setMultiSelectFilter(Predicate<Visual> filter) {
+        _multiSelectFilter = filter;
+    }
+
+    /**
+     * Gets all selected visuals.
+     */
+    public List<Visual> getSelectedVisuals() {
+        return List.copyOf(_selection);
+    }
+
+    /**
+     * Selects several visuals. All others are deselected.
+     */
+    public void setSelectedVisuals(Collection<? extends Visual> visuals) {
+        setSelectedVisual(null);
+        for (Visual visual : visuals) {
+            visual.setFlags(VisualFlags.SELECTED);
+            _selection.add(visual);
+        }
+        if (!visuals.isEmpty()) {
+            _selectedVisual = getSelectedVisuals().getLast();
+            fireVisualSelected();
+        }
+        repaint();
+    }
+
+    /**
+     * Selects all visuals that can be selected together.
+     */
+    public void selectAll() {
+        setSelectedVisuals(_model.getVisuals().stream().filter(_multiSelectFilter).toList());
+    }
+
+    private void toggleSelection(Visual visual) {
+        // E.g. a transition can't be combined with others.
+        List<Visual> visuals = new ArrayList<>(_selection.stream().filter(_multiSelectFilter).toList());
+        if (!visuals.remove(visual)) {
+            visuals.add(visual);
+        }
+        setSelectedVisuals(visuals);
+    }
+
+    /**
+     * Changes the rectangle and selects everything inside of it.
+     */
+    private void selectBand(Point end) {
+        _bandEnd = end;
+        Rectangle2D band = getBand();
+        Set<Visual> visuals = new LinkedHashSet<>(_bandSelection.stream().filter(_multiSelectFilter).toList());
+        Graphics2D g2 = ImageUtil.createMeasureGraphics();
+        _model.getVisuals().stream()
+                .filter(visual -> _multiSelectFilter.test(visual) && band.contains(visual.getAbsoluteBounds2D(g2)))
+                .forEach(visuals::add);
+        if (!visuals.equals(_selection)) {
+            setSelectedVisuals(visuals);
+        }
+        scrollRectToVisible(new Rectangle(end.x, end.y, 1, 1));
+        repaint();
+    }
+
+    /**
+     * Gets the rectangle in coordinates of the model.
+     */
+    private Rectangle2D getBand() {
+        Rectangle2D.Float band = new Rectangle2D.Float();
+        band.setFrameFromDiagonal(toModelCoordinates(_bandStart.x, _bandStart.y),
+                toModelCoordinates(_bandEnd.x, _bandEnd.y));
+        return band;
     }
 
     /**
@@ -440,6 +587,71 @@ public class GraphPane extends JComponent {
         Point2D.Float p = toModelCoordinates(point.x, point.y);
         return _model.getVisuals().reversed().stream()
                 .filter(visual -> filter.test(visual) && visual.containsPoint(p.x, p.y)).findFirst().orElse(null);
+    }
+
+    /**
+     * Changes the scale by a number of steps. The center of the visible area stays where it is.
+     *
+     * @param steps The number of steps, negative to zoom out.
+     */
+    public void zoom(int steps) {
+        setScale(_configuration._scale + SCALE_STEP * steps);
+    }
+
+    /**
+     * Sets the scale. The center of the visible area stays where it is.
+     */
+    public void setScale(float scale) {
+        Rectangle visible = getVisibleRect();
+        setScale(scale, new Point((int) visible.getCenterX(), (int) visible.getCenterY()));
+    }
+
+    /**
+     * Sets the scale.
+     *
+     * @param scale  The new scale, is limited to a useful range.
+     * @param anchor The point that stays where it is, in coordinates of this component.
+     */
+    private void setScale(float scale, Point anchor) {
+        // Without rounding, the steps would never reach 100% again.
+        final float newScale = Math.clamp(Math.round(scale * 100) / 100f, MIN_SCALE, MAX_SCALE);
+        final float factor = newScale / _configuration._scale;
+        if (factor == 1) {
+            return;
+        }
+        cancelEdit();
+        _configuration._scale = newScale;
+        if (_configuration._buffered)
+            _model.repaint();
+        revalidate();
+        repaint();
+        JViewport viewPort = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, this);
+        if (viewPort != null) {
+            Point position = viewPort.getViewPosition();
+            position.translate(Math.round(anchor.x * factor) - anchor.x, Math.round(anchor.y * factor) - anchor.y);
+            // The new size has to be known before.
+            viewPort.validate();
+            Dimension size = viewPort.getViewSize();
+            Dimension extent = viewPort.getExtentSize();
+            viewPort.setViewPosition(new Point(Math.clamp(position.x, 0, Math.max(0, size.width - extent.width)),
+                    Math.clamp(position.y, 0, Math.max(0, size.height - extent.height))));
+        }
+    }
+
+    /**
+     * Sets the scale so that the whole graph is visible. Small graphs are not enlarged.
+     */
+    public void fitToWindow() {
+        JViewport viewPort = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, this);
+        Dimension space = viewPort == null ? getSize() : viewPort.getParent() instanceof JScrollPane scrollPane
+                // Without scroll bars
+                ? new Dimension(scrollPane.getWidth() - scrollPane.getInsets().left - scrollPane.getInsets().right,
+                scrollPane.getHeight() - scrollPane.getInsets().top - scrollPane.getInsets().bottom)
+                : viewPort.getSize();
+        Rectangle2D.Float bounds = _model.getBounds2D(ImageUtil.createMeasureGraphics());
+        double scale = Math.min((space.width - BORDER) / bounds.getMaxX(), (space.height - BORDER) / bounds.getMaxY());
+        // Rounding must not make it larger than the window.
+        setScale((float) Math.min(1, Math.floor(scale * 100) / 100), new Point());
     }
 
     /**
@@ -534,12 +746,7 @@ public class GraphPane extends JComponent {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.translate(_offsetX, _offsetY);
 
-        if (_configuration._antialiasing) {
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        }
-        if (_configuration._fractionalMetrics) {
-            g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-        }
+        _configuration.initGraphics( g2 );
         try {
             if (isOpaque()) {
                 g2.setPaint(_configuration._graphBackground == null ? getBackground() : _configuration._graphBackground);
@@ -550,6 +757,11 @@ public class GraphPane extends JComponent {
             _model.draw(g2);
             if (_connectPoint != null) {
                 drawConnectLine(g2);
+            }
+            if (_bandEnd != null) {
+                g2.setPaint(getForeground());
+                g2.setStroke(new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[]{4}, 0));
+                g2.draw(getBand());
             }
 
         } finally {
@@ -587,6 +799,9 @@ public class GraphPane extends JComponent {
 
             Visual oldSelected = _selectedVisual;
             _selectedVisual = null;
+            _selection.clear();
+            _bandStart = null;
+            _bandEnd = null;
             _selectedPrimitive = null;
             _mouseOverVisual = null;
             _clickedVisual = null;
@@ -633,6 +848,16 @@ public class GraphPane extends JComponent {
 
         Visual oldSelected = _selectedVisual;
         _selectedVisual = visual;
+        for (Visual other : _selection) {
+            if (other != visual && other != oldSelected) {
+                other.clearFlags(VisualFlags.SELECTED);
+                triggerRepaint = true;
+            }
+        }
+        _selection.clear();
+        if (visual != null) {
+            _selection.add(visual);
+        }
 
         if (oldSelected != null && oldSelected != _selectedVisual) {
             if (oldSelected.isFlagSet(VisualFlags.SELECTED)) {
@@ -663,6 +888,21 @@ public class GraphPane extends JComponent {
         if (triggerRepaint) {
             repaint();
         }
+    }
+
+    /**
+     * Scrolls to a visual of the current model.
+     */
+    public void scrollTo(Visual visual) {
+        JViewport viewPort = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, this);
+        if (viewPort != null) {
+            // The model was possibly changed.
+            viewPort.validate();
+        }
+        final float scale = _configuration._scale;
+        Rectangle2D.Float bounds = visual.getAbsoluteBounds2D(ImageUtil.createMeasureGraphics());
+        scrollRectToVisible(new Rectangle2D.Float(bounds.x * scale, bounds.y * scale, bounds.width * scale,
+                bounds.height * scale).getBounds());
     }
 
     /**
@@ -740,8 +980,8 @@ public class GraphPane extends JComponent {
         Rectangle2D.Float bounds = _model.getBounds2D(ImageUtil.createMeasureGraphics());
         bounds.x *= _configuration._scale;
         bounds.y *= _configuration._scale;
-        bounds.height = 5 + bounds.height * _configuration._scale;
-        bounds.width = 5 + bounds.width * _configuration._scale;
+        bounds.height = BORDER + bounds.height * _configuration._scale;
+        bounds.width = BORDER + bounds.width * _configuration._scale;
 
         return bounds;
     }

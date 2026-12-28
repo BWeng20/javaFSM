@@ -38,6 +38,13 @@ public record FsmStyles(DrawStyle start, DrawStyle stateOutline, DrawStyle paral
         return new FsmStyles(start, outline, parallel, inner, focus, inner, background);
     }
 
+    /**
+     * Creates the same styles with another color for lines and texts.
+     */
+    public FsmStyles withForeground(Color foreground) {
+        return create(edge.getFont(), foreground, background);
+    }
+
     private static SimpleDrawStyle createStyle(Font font, Color line, Color fill, Color background, BasicStroke stroke) {
         SimpleDrawStyle style = new SimpleDrawStyle();
         style._linePaint = line;

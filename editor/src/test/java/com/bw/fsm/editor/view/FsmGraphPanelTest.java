@@ -6,6 +6,7 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 
 import com.bw.fsm.editor.document.DiagramLayout;
+import com.bw.fsm.editor.document.ScxmlChecker;
 import com.bw.fsm.editor.document.ScxmlDocument;
 import com.bw.fsm.editor.document.StateNode;
 import com.bw.fsm.editor.document.StateType;
@@ -13,6 +14,7 @@ import com.bw.fsm.editor.document.TransitionData;
 import com.bw.fsm.editor.document.TransitionNode;
 import com.bw.graph.editor.DialogHandler;
 import com.bw.graph.editor.GraphPane;
+import com.bw.graph.primitive.ModelPrimitive;
 import com.bw.graph.visual.ConnectorVisual;
 import com.bw.graph.visual.Visual;
 
@@ -22,6 +24,7 @@ import org.testng.annotations.Test;
 import java.awt.Component;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.datatransfer.Clipboard;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -29,6 +32,8 @@ import java.awt.event.MouseWheelEvent;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -167,8 +172,36 @@ public class FsmGraphPanelTest {
         assertEquals(pane.getGraphConfiguration()._scale, 1f);
 
         sendWheel(InputEvent.CTRL_DOWN_MASK);
-        assertTrue(pane.getGraphConfiguration()._scale < 1);
-        assertEquals(scrollPane.getViewport().getViewPosition(), position);
+        float scale = pane.getGraphConfiguration()._scale;
+        assertTrue(scale < 1);
+        // The point below the mouse keeps its distance to the border of the window.
+        assertEquals(scrollPane.getViewport().getViewPosition().y, position.y + Math.round(10 * scale) - 10);
+    }
+
+    @Test
+    public void zoomIsLimited() {
+        JScrollPane scrollPane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, pane);
+        scrollPane.setSize(200, 100);
+        scrollPane.doLayout();
+        scrollPane.getViewport().doLayout();
+        panel.fitToWindow();
+        float scale = pane.getGraphConfiguration()._scale;
+        assertTrue(scale < 1);
+        assertTrue(pane.getPreferredSize().width <= 200 && pane.getPreferredSize().height <= 100,
+                pane.getPreferredSize().toString());
+        panel.zoom(1);
+        assertEquals(pane.getGraphConfiguration()._scale, scale + 0.1f, 0.001f);
+        panel.resetZoom();
+        assertEquals(pane.getGraphConfiguration()._scale, 1f);
+        for (int i = 0; i < 20; ++i) {
+            panel.zoom(-1);
+        }
+        assertEquals(pane.getGraphConfiguration()._scale, 0.1f);
+
+        // Small diagrams are not enlarged
+        scrollPane.setSize(5000, 5000);
+        panel.fitToWindow();
+        assertEquals(pane.getGraphConfiguration()._scale, 1f);
     }
 
     @Test
@@ -380,6 +413,206 @@ public class FsmGraphPanelTest {
         assertFalse(document.isModified());
     }
 
+    @Test
+    public void contentIsEditedInDialog() {
+        List<Runnable> accept = new ArrayList<>();
+        List<JComponent> editors = new ArrayList<>();
+        pane.setDialogHandler(new DialogHandler() {
+            @Override
+            public void openEditor(GraphPane pane, JComponent editor, Runnable ok, Runnable cancel) {
+                accept.add(ok);
+                editors.add(editor);
+            }
+
+            @Override
+            public void closeEditor() {
+                // Nothing is open
+            }
+        });
+        Rectangle2D.Float b = getBounds("b");
+        doubleClick(b.getCenterX(), b.getMaxY() - 10);
+        ((ContentForm) editors.getFirst()).setContent("<onentry/>");
+        accept.getFirst().run();
+        assertEquals(document.getContent(document.getState("b")), "<onentry/>");
+        assertEquals(changes, 1);
+    }
+
+    private void ctrlDrag(double x, double y, double toX, double toY) {
+        int ctrl = InputEvent.CTRL_DOWN_MASK;
+        send(MouseEvent.MOUSE_PRESSED, x, y, 1, ctrl);
+        if (x != toX || y != toY) {
+            send(MouseEvent.MOUSE_DRAGGED, toX, toY, 0, ctrl);
+            paint();
+        }
+        send(MouseEvent.MOUSE_RELEASED, toX, toY, 1, ctrl);
+        paint();
+    }
+
+    private void createFourStates() throws Exception {
+        document = new ScxmlDocument("""
+                <scxml xmlns:md="http://berndwengenroth.de/GraphExtension/1.0" md:start-pos="10 60 5 55 10 10">
+                    <state id="a" md:pos="50 20 50 20 50 80">
+                        <transition event="e" target="b" md:path-control-pos="130 60"/>
+                        <transition event="f" target="c" md:path-control-pos="75 120"/>
+                    </state>
+                    <state id="b" md:pos="150 20 150 20 50 80"/>
+                    <state id="c" md:pos="50 150 50 150 50 80"/>
+                    <state id="d" md:pos="300 150 300 150 50 80"/>
+                </scxml>""");
+        panel.setDocument(document);
+        paint();
+    }
+
+    @Test
+    public void severalStatesAreMoved() throws Exception {
+        createFourStates();
+        String original = document.getText();
+        // Does not contain the lower ones completely
+        ctrlDrag(30, 5, 250, 170);
+        assertEquals(pane.getSelectedVisuals().size(), 2);
+        ctrlDrag(320, 200, 320, 200);
+        assertEquals(pane.getSelectedVisuals().size(), 3);
+        ctrlDrag(320, 200, 320, 200);
+        assertEquals(pane.getSelectedVisuals().size(), 2);
+        assertFalse(document.isModified());
+
+        drag(75, 70, 95, 80);
+        assertEquals(changes, 1);
+        assertEquals(getBounds("a"), new Rectangle2D.Float(70, 30, 50, 80));
+        assertEquals(getBounds("b"), new Rectangle2D.Float(170, 30, 50, 80));
+        assertEquals(getBounds("c"), new Rectangle2D.Float(50, 150, 50, 80));
+        List<TransitionNode> transitions = document.getState("a").getTransitions();
+        assertEquals(transitions.get(0).getControlPoints(), List.of(new Point2D.Float(150, 70)));
+        // Only one end was moved
+        assertEquals(transitions.get(1).getControlPoints(), List.of(new Point2D.Float(75, 120)));
+        assertEquals(pane.getSelectedVisuals().size(), 2);
+        document.undo();
+        assertEquals(document.getText(), original);
+        panel.refresh();
+
+        // They stay inside of the diagram
+        drag(170, 70, 20, 70);
+        assertEquals(getBounds("a").x, 0f);
+        assertEquals(getBounds("b").x, 100f);
+
+        // A click selects only one
+        double x = getBounds("a").getCenterX();
+        double y = getBounds("a").getCenterY();
+        send(MouseEvent.MOUSE_PRESSED, x, y, 1);
+        send(MouseEvent.MOUSE_RELEASED, x, y, 1);
+        assertEquals(pane.getSelectedVisuals(), List.of(findVisual("a")));
+    }
+
+    @Test
+    public void sizeIsChanged() throws Exception {
+        createFourStates();
+        document.setSourcePosition(document.getState("a").getTransitions().getFirst(), new Point2D.Float(50, 40));
+        document.setTargetPositions(document.getState("a").getTransitions().get(1), List.of(new Point2D.Float(25, 0)));
+        panel.refresh();
+        paint();
+        changes = 0;
+        drag(98, 98, 148, 178);
+        assertEquals(changes, 1);
+        assertEquals(getBounds("a"), new Rectangle2D.Float(50, 20, 100, 160));
+        assertEquals(getBounds("b"), new Rectangle2D.Float(150, 20, 50, 80));
+        // The end of the arrow is still at the border
+        assertEquals(document.getState("a").getTransitions().getFirst().getSourcePosition(), new Point2D.Float(100, 80));
+        assertEquals(document.getState("a").getTransitions().get(1).getTargetPositions(), List.of(new Point2D.Float(25, 0)));
+
+        // Not smaller than needed, also together with others
+        panel.selectAll();
+        drag(148, 178, 10, 10);
+        assertEquals(getBounds("a").width, pane.getGraphConfiguration()._scale * 50);
+        assertTrue(getBounds("a").height > 50 && getBounds("a").height < 100, getBounds("a").toString());
+        assertEquals(getBounds("b"), new Rectangle2D.Float(150, 20, 50, 80));
+        document.undo();
+        panel.refresh();
+        assertEquals(getBounds("a").height, 160f);
+    }
+
+    @Test
+    public void severalStatesAreCopiedAndDeleted() throws Exception {
+        createFourStates();
+        panel.setClipboard(new Clipboard("test"));
+        panel.paste();
+        assertFalse(document.isModified());
+        ctrlDrag(30, 5, 250, 170);
+        panel.copy();
+        panel.paste();
+        paint();
+        assertEquals(document.getStateIds().size(), 6);
+        assertEquals(getBounds("a_2"), new Rectangle2D.Float(70, 40, 50, 80));
+        assertEquals(pane.getSelectedVisuals().size(), 2);
+        assertTrue(messages.getLast().startsWith("Renamed: a \u2192 a_2"), messages.toString());
+
+        // The copies are selected
+        panel.deleteSelected();
+        assertEquals(document.getStateIds().size(), 4);
+        panel.selectAll();
+        panel.deleteSelected();
+        assertTrue(document.getStateIds().isEmpty());
+        document.undo();
+        assertEquals(document.getStateIds().size(), 4);
+    }
+
+    @Test
+    public void includedStatesAreNotMoved() throws Exception {
+        Path folder = Files.createTempDirectory("include");
+        Path file = folder.resolve("part.xml");
+        try {
+            Files.writeString(file, "<state id='i'><transition event='x' target='a'/></state>");
+            document = new ScxmlDocument("""
+                    <scxml><state id="a"/><include href="part.xml" parse="text"/></scxml>""", folder.resolve("main.scxml"));
+            panel.setDocument(document);
+            paint();
+            Rectangle2D.Float i = getBounds("i");
+            drag(i.getCenterX(), i.getCenterY(), i.getCenterX() + 40, i.getCenterY());
+            assertFalse(document.isModified());
+            assertEquals(getBounds("i"), i);
+            assertTrue(messages.getLast().contains("part.xml"), messages.toString());
+            // No editor is opened
+            pane.setDialogHandler(new TestDialogHandler(new ArrayList<>()));
+            doubleClick(i.getCenterX(), i.y + 10);
+            doubleClick(i.getCenterX(), i.getMaxY() - 20);
+            assertEquals(pane.getComponentCount(), 0);
+
+            connect(i.getCenterX(), i.getCenterY(), 900, 900, getBounds("a").getCenterX(), getBounds("a").getCenterY());
+            assertTrue(newTransitions.isEmpty());
+            connect(getBounds("a").getCenterX(), getBounds("a").getCenterY(), 900, 900,
+                    getBounds("i").getCenterX(), getBounds("i").getCenterY());
+            assertEquals(newTransitions, List.of("a->i"));
+        } finally {
+            Files.deleteIfExists(file);
+            Files.delete(folder);
+        }
+    }
+
+    @Test
+    public void problemIsShown() throws Exception {
+        document = new ScxmlDocument("""
+                <scxml>
+                    <state id="a">
+                        <state id="a1"><transition event="x" target="b"/><transition event="y" target="unknown"/></state>
+                        <state id="a2"/>
+                    </state>
+                    <state id="b"/>
+                </scxml>""");
+        panel.setDocument(document);
+        ProblemList list = new ProblemList(panel::show);
+        assertFalse(list.isVisible());
+        list.setProblems(ScxmlChecker.check(document));
+        assertTrue(list.isVisible());
+        assertEquals(list.getList().getModel().getSize(), 2);
+
+        list.getList().setSelectedIndex(0);
+        assertEquals(panel.getLevel(), document.getState("a"));
+        assertTrue(pane.getSelectedVisual() == getRows().get(1));
+        list.getList().setSelectedIndex(1);
+        assertTrue(pane.getSelectedVisual() == findVisual("a2"));
+        list.setActive(false);
+        assertFalse(list.isVisible());
+    }
+
     private List<TransitionRowVisual> getRows() {
         return pane.getModel().getVisuals().stream().filter(TransitionRowVisual.class::isInstance)
                 .map(TransitionRowVisual.class::cast).toList();
@@ -456,6 +689,67 @@ public class FsmGraphPanelTest {
         // A history is not possible at the top level, but inside of a state
         panel.addState(document.getState("a"), "h", StateType.DEEP_HISTORY, new Point2D.Float(10, 10));
         assertEquals(document.getState("h").getType(), StateType.DEEP_HISTORY);
+    }
+
+    @Test
+    public void stateGrowsWithFirstInnerState() throws Exception {
+        document = new ScxmlDocument("""
+                <scxml xmlns:md="http://berndwengenroth.de/GraphExtension/1.0" md:start-pos="10 60 5 55 10 10">
+                    <state id="a" md:pos="50 20 50 20 50 80">
+                        <transition event="e" target="b" md:source-pos="50 40" md:target-pos="0 20" md:path-control-pos="130 60"/>
+                    </state>
+                    <state id="b" md:pos="150 20 150 20 50 80"/>
+                    <state id="c" md:pos="50 150 50 150 50 80"/>
+                </scxml>""");
+        String original = document.getText();
+        panel.setDocument(document);
+        paint();
+        assertEquals(getBounds("a"), new Rectangle2D.Float(50, 20, 50, 80));
+        panel.addState(document.getState("a"), "a1", StateType.STATE, null);
+        panel.refresh();
+        paint();
+
+        Rectangle2D.Float a = getBounds("a");
+        assertTrue(a.width >= 200 && a.height >= 200, a.toString());
+        // The frame contains the image
+        ModelPrimitive image = findVisual("a").getPrimitiveOf(ModelPrimitive.class);
+        assertTrue(a.contains(findVisual("a").getAbsoluteBoundsOfPrimitive(null, image)));
+        // The others make room
+        assertEquals(getBounds("b"), new Rectangle2D.Float(150 + a.width - 50, 20, 50, 80));
+        assertEquals(getBounds("c"), new Rectangle2D.Float(50, 150 + a.height - 80, 50, 80));
+        TransitionNode transition = document.getState("a").getTransitions().getFirst();
+        assertEquals(transition.getSourcePosition(), new Point2D.Float(a.width, a.height / 2));
+        assertEquals(transition.getTargetPositions(), List.of(new Point2D.Float(0, 20)));
+        assertEquals(transition.getControlPoints(), List.of(new Point2D.Float(130 + a.width - 50, 60)));
+
+        document.undo();
+        assertEquals(document.getText(), original);
+    }
+
+    @Test
+    public void storedSizeIsTooSmall() throws Exception {
+        document = new ScxmlDocument("""
+                <scxml xmlns:md="http://berndwengenroth.de/GraphExtension/1.0">
+                    <state id="a" md:pos="50 20 50 20 50 80">
+                        <transition event="e" target="b" md:source-pos="50 40"/>
+                        <state id="a1"/>
+                    </state>
+                    <state id="b" md:pos="500 20 500 20 50 80"/>
+                </scxml>""");
+        panel.setDocument(document);
+        paint();
+        Rectangle2D.Float a = getBounds("a");
+        assertTrue(a.width >= 200 && a.height >= 200, a.toString());
+        Point2D.Float source = new Point2D.Float();
+        getTransition().getSourceConnector().getControlPosition(source);
+        assertEquals(source, new Point2D.Float(a.x + a.width, a.y + a.height / 2));
+
+        // The moved end stays where it was dropped
+        pane.setSelectedVisual(getTransition());
+        drag(source.x, source.y, source.x, source.y + 50);
+        getTransition().getSourceConnector().getControlPosition(source);
+        assertEquals(source.x, a.x + a.width, 1);
+        assertEquals(source.y, a.y + a.height / 2 + 50, 1);
     }
 
     @Test

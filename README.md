@@ -184,12 +184,20 @@ gradlew :javaFSM-editor:run --args="../src/examples/resources/TrafficLight.scxml
   same state, leave the state and go back. Shift + drag from the start node sets the initial state.
 + If the target end of a transition is dropped on another state, this becomes the new target. The end of the start arrow sets the 
   initial state this way.
-+ A double-click on a transition changes type, events, condition and targets. 
++ A double-click on a transition changes type, events, condition, targets and the actions (executable content as XML). 
++ A double-click on the body of a state shows everything that is not part of the diagram as XML text, e.g. `onentry`, `onexit`, `datamodel` 
+  and `invoke`. The menu entry "Edit Content..." does the same for the shown state or, at the top level, for the whole state machine.
 + The context menu adds and deletes states, transitions and control points and arranges the states.
 + The context menu of a state also changes its type (state, parallel, final, history) and sets the initial state. Only types that are 
   possible at this place are offered. If the state has content that the new type can't have, e.g. transitions in a final state, nothing 
   is changed. Parallel states have a dashed frame.
-+ Ctrl + mouse wheel changes the zoom.
++ Ctrl + mouse wheel changes the zoom, also Ctrl + `+` and Ctrl + `-`. Ctrl + `0` shows the original size, Ctrl + `9` the whole diagram.
++ The size of a selected state can be changed at its lower right corner. The image of the inner states is adapted.
++ Ctrl + click selects several states, Ctrl + drag on the background all states inside a rectangle. They can be moved, deleted and copied 
+  together. If the name of a copied state already exists, the copy gets a new one.
++ Problems like unknown targets, states that can't be reached or histories without a default state are listed below the diagram. A click 
+  shows the state or transition.
++ The "Delete" key deletes the selected states or the selected transition.
 
 All other content of the file, also formatting and comments, is kept.
 
@@ -214,8 +222,10 @@ The layout is stored inside the SCXML file, by additional attributes with the na
 States without position are arranged automatically, in the direction of the transitions from left to right. "Arrange States" in the 
 context menu removes all stored positions and sizes of the shown diagram and arranges it again.
 
-Limits: the list of transitions below a state can't be moved separately. Included files (`xi:include`) are not shown. 
-Executable content, data and invokes can only be changed in a text editor.
+The content of included files (`xi:include`) is shown in gray and can only be changed in these files. They are searched relative to the file 
+that contains them, the include paths are not used.
+
+Limits: the list of transitions below a state can't be moved separately.
 
 ## Events of other Programs
 

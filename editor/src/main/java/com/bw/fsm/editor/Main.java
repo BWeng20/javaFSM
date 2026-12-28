@@ -59,7 +59,7 @@ public final class Main {
     }
 
     static void export(Path svgFile, Path scxmlFile, String stateId) throws IOException, DocumentException {
-        ScxmlDocument document = new ScxmlDocument(new ScxmlFile(scxmlFile).getText());
+        ScxmlDocument document = new ScxmlDocument(new ScxmlFile(scxmlFile).getText(), scxmlFile);
         StateNode level = stateId == null ? document.getRoot() : document.getState(stateId);
         if (level == null) {
             throw new IllegalArgumentException("Unknown state: " + stateId);

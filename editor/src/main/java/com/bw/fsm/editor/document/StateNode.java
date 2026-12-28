@@ -27,13 +27,41 @@ public final class StateNode {
     final List<StateNode> children = new ArrayList<>();
     final List<TransitionNode> transitions = new ArrayList<>();
     TransitionNode initial;
+    /**
+     * The include element in the document that contains this state. Null if it is part of the document itself.
+     */
+    final XmlElement include;
     private final StateNode parent;
     private final Kind kind;
 
-    StateNode(XmlElement element, Kind kind, StateNode parent) {
+    StateNode(XmlElement element, Kind kind, StateNode parent, XmlElement include) {
         this.element = element;
+        this.include = include;
         this.kind = kind;
         this.parent = parent;
+    }
+
+    /**
+     * True if this state is part of an included file. It can't be changed.
+     */
+    public boolean isIncluded() {
+        return include != null;
+    }
+
+    /**
+     * Gets the path of the included file, as it is written in the document.
+     *
+     * @return null if this is part of the document itself.
+     */
+    public String getIncludedFile() {
+        return include == null ? null : include.getValue("href");
+    }
+
+    /**
+     * Gets the element that represents this state in the document.
+     */
+    XmlElement getOwnElement() {
+        return include == null ? element : include;
     }
 
     /**
@@ -99,10 +127,50 @@ public final class StateNode {
     }
 
     /**
+     * Gets the indices of this state and its parents in their parents, from outside to inside.
+     */
+    public List<Integer> getPath() {
+        List<Integer> path = new ArrayList<>();
+        for (StateNode node = this; node.parent != null; node = node.parent) {
+            path.addFirst(node.parent.children.indexOf(node));
+        }
+        return path;
+    }
+
+    /**
+     * Finds an inner state by its path.
+     *
+     * @return null if there is no such state.
+     */
+    public StateNode find(List<Integer> path) {
+        StateNode state = this;
+        for (int index : path) {
+            if (index >= state.children.size()) {
+                return null;
+            }
+            state = state.children.get(index);
+        }
+        return state;
+    }
+
+    /**
      * Gets the inner states in document order.
      */
     public List<StateNode> getChildren() {
         return Collections.unmodifiableList(children);
+    }
+
+    /**
+     * Finds the inner state that is or contains another state.
+     *
+     * @return null if the other state is outside of this one or null.
+     */
+    public StateNode getChildWith(StateNode target) {
+        StateNode child = target;
+        while (child != null && child.parent != this) {
+            child = child.parent;
+        }
+        return child;
     }
 
     /**

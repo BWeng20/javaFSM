@@ -3,6 +3,7 @@ package com.bw.fsm.editor.document;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Collects changes of a text and executes them at once, so all offsets refer to the original text.
@@ -25,6 +26,19 @@ final class XmlEdits {
         this.lineBreak = text.contains("\r\n") ? "\r\n" : "\n";
     }
 
+    /**
+     * The offsets of elements from included files would damage the text.
+     */
+    private void checkOwner(XmlElement element) {
+        XmlElement root = element;
+        while (root.parent != null) {
+            root = root.parent;
+        }
+        if (root != document.root) {
+            throw new IllegalArgumentException("<" + element.name + "> is not part of this document");
+        }
+    }
+
     void replace(int start, int end, String replacement) {
         edits.add(new Edit(start, end, replacement));
     }
@@ -35,6 +49,7 @@ final class XmlEdits {
      * @param value The new value or null to remove the attribute.
      */
     void setAttribute(XmlElement element, String name, String value) {
+        checkOwner(element);
         XmlAttribute old = element.getAttribute(name);
         if (value == null) {
             if (old != null) {
@@ -59,6 +74,7 @@ final class XmlEdits {
      * Changes the name of an element.
      */
     void rename(XmlElement element, String name) {
+        checkOwner(element);
         replace(element.start + 1, element.nameEnd, name);
         if (!element.hasNoEndTag()) {
             int start = element.contentEnd + 2;
@@ -70,13 +86,21 @@ final class XmlEdits {
      * Removes an element. If nothing else is in the line, the line is removed too.
      */
     void remove(XmlElement element) {
-        replace(getStartWithIndent(element), element.end, "");
+        checkOwner(element);
+        removeLines(element.start, element.end);
     }
 
-    private int getStartWithIndent(XmlElement element) {
-        int start = getLineStart(element);
+    /**
+     * Removes a part of the text. If nothing else is before it in the line, the line break is removed too.
+     */
+    void removeLines(int start, int end) {
+        replace(getStartWithIndent(start), end, "");
+    }
+
+    private int getStartWithIndent(int position) {
+        int start = getLineStart(position);
         if (start < 0) {
-            return element.start;
+            return position;
         }
         if (start > 0 && text.charAt(start - 1) == '\n') {
             --start;
@@ -88,10 +112,10 @@ final class XmlEdits {
     }
 
     /**
-     * Gets the start of the line or -1 if the element is not the first one in its line.
+     * Gets the start of the line or -1 if there is something else before the position.
      */
-    private int getLineStart(XmlElement element) {
-        int start = element.start;
+    private int getLineStart(int position) {
+        int start = position;
         while (start > 0 && (text.charAt(start - 1) == ' ' || text.charAt(start - 1) == '\t')) {
             --start;
         }
@@ -99,28 +123,40 @@ final class XmlEdits {
     }
 
     String getIndent(XmlElement element) {
-        int start = getLineStart(element);
+        int start = getLineStart(element.start);
         return start < 0 ? "" : text.substring(start, element.start);
     }
 
+    /**
+     * Adapts the line breaks and adds the indentation to all lines except the first one.
+     */
+    String format(String xml, String indent) {
+        return xml.lines().map(line -> line.isBlank() ? "" : indent + line)
+                .collect(Collectors.joining(lineBreak)).substring(xml.isEmpty() ? 0 : indent.length());
+    }
+
     void insertBefore(XmlElement element, String xml) {
-        replace(element.start, element.start, xml + lineBreak + getIndent(element));
+        checkOwner(element);
+        String indent = getIndent(element);
+        replace(element.start, element.start, format(xml, indent) + lineBreak + indent);
     }
 
     void insertBehind(XmlElement element, String xml) {
-        replace(element.end, element.end, lineBreak + getIndent(element) + xml);
+        checkOwner(element);
+        String indent = getIndent(element);
+        replace(element.end, element.end, lineBreak + indent + format(xml, indent));
     }
 
     /**
      * Adds an element at the end of the content.
      */
     void append(XmlElement parent, String xml) {
+        checkOwner(parent);
         if (!parent.children.isEmpty()) {
             insertBehind(parent.children.getLast(), xml);
             return;
         }
-        String indent = getIndent(parent);
-        String content = lineBreak + indent + getIndentStep() + xml + lineBreak + indent;
+        String content = getFormattedContent(parent, xml);
         if (parent.hasNoEndTag()) {
             int start = parent.contentStart - 2;
             while (XmlDocument.isSpace(text.charAt(start - 1))) {
@@ -137,9 +173,24 @@ final class XmlEdits {
     }
 
     /**
+     * Replaces everything between start and end tag.
+     */
+    void setContent(XmlElement parent, String xml) {
+        replace(parent.contentStart, parent.contentEnd, getFormattedContent(parent, xml));
+    }
+
+    private String getFormattedContent(XmlElement parent, String xml) {
+        String indent = getIndent(parent);
+        String innerIndent = indent + getIndentStep();
+        return lineBreak + innerIndent + format(xml, innerIndent) + lineBreak + indent;
+    }
+
+    /**
      * Replaces an element by some of its children.
      */
     void replaceByChildren(XmlElement element, List<XmlElement> kept) {
+        checkOwner(element);
+        kept.forEach(this::checkOwner);
         if (kept.isEmpty()) {
             remove(element);
             return;
@@ -153,7 +204,7 @@ final class XmlEdits {
         replace(start, element.end, "");
     }
 
-    private String getIndentStep() {
+    String getIndentStep() {
         for (XmlElement child : document.root.children) {
             String indent = getIndent(child);
             if (!indent.isEmpty()) {

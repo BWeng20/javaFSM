@@ -9,11 +9,39 @@ import java.util.List;
 public final class TransitionNode {
 
     final XmlElement element;
+    /**
+     * The include element in the document that contains this transition. Null if it is part of the document itself.
+     */
+    final XmlElement include;
     private final StateNode source;
 
-    TransitionNode(XmlElement element, StateNode source) {
+    TransitionNode(XmlElement element, StateNode source, XmlElement include) {
         this.element = element;
         this.source = source;
+        this.include = include;
+    }
+
+    /**
+     * True if this transition is part of an included file. It can't be changed.
+     */
+    public boolean isIncluded() {
+        return include != null;
+    }
+
+    /**
+     * Gets the path of the included file, as it is written in the document.
+     *
+     * @return null if this is part of the document itself.
+     */
+    public String getIncludedFile() {
+        return include == null ? null : include.getValue("href");
+    }
+
+    /**
+     * Gets the element that represents this transition in the document.
+     */
+    XmlElement getOwnElement() {
+        return include == null ? element : include;
     }
 
     /**

@@ -110,15 +110,8 @@ public class GenericPrimitiveVisual extends Visual {
                         g2Buffered.setComposite(c);
                     }
 
-                    if (graphConfiguration._antialiasing) {
-                        g2Buffered.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    }
-                    if (graphConfiguration._fractionalMetrics) {
-                        g2Buffered.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-                    }
-
+                    graphConfiguration.initGraphics(g2Buffered);
                     g2Buffered.scale(scaleX, scaleY);
-
                     g2Buffered.translate(offsetX, offsetY);
 
                     forAllPrimitives(g2Buffered, _drawWithAlignment,

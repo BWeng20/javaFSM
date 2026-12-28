@@ -9,6 +9,7 @@ import com.bw.graph.editor.action.EditAction;
  *
  * @param transition The transition.
  * @param data       The new properties.
+ * @param content    The XML text of the new executable content.
  */
-record ChangeTransitionAction(TransitionNode transition, TransitionData data) implements EditAction {
+record ChangeTransitionAction(TransitionNode transition, TransitionData data, String content) implements EditAction {
 }

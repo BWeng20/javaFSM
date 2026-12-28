@@ -264,6 +264,198 @@ public class ScxmlDocumentTest {
     }
 
     @Test
+    public void contentOfStatesIsChanged() throws DocumentException, IOException {
+        String text = """
+                <scxml xmlns:x="urn:x">
+                    <state id="a">
+                        <datamodel>
+                            <data id="d">
+                1
+                            </data>
+                        </datamodel>
+                        <!-- between -->
+                        <onentry>
+                            <log expr="1"/>
+                        </onentry>
+                        <transition event="e" target="b"/>
+                        <x:foreign/>
+                        <state id="a1"/>
+                    </state>
+                    <state id="b"/>
+                    <state id="c">
+                        <onentry>
+                            <log expr="2"/>
+                        </onentry>
+                    </state>
+                </scxml>
+                """;
+        document = new ScxmlDocument(text);
+        // Not all lines have the indentation, so nothing is removed.
+        String content = document.getContent(document.getState("a"));
+        assertTrue(content.startsWith("<datamodel>\n            <data id") && content.contains("<!-- between -->")
+                && content.endsWith("</onentry>\n<x:foreign/>"), content);
+        document.setContent(document.getState("a"), content);
+        assertEquals(document.getText(), text);
+
+        document.setContent(document.getState("c"), document.getContent(document.getState("c")).replace("2", "3")
+                + "\n<onexit>\n    <log expr='4'/>\n</onexit>\n");
+        assertEquals(document.getText(), text.replace("""
+                            <log expr="2"/>
+                        </onentry>
+                """, """
+                            <log expr="3"/>
+                        </onentry>
+                        <onexit>
+                            <log expr='4'/>
+                        </onexit>
+                """));
+        document.undo();
+        document.setContent(document.getState("b"), "<onentry>\n    <x:y/>\n</onentry>");
+        assertEquals(document.getText(), text.replace("    <state id=\"b\"/>\n", """
+                    <state id="b">
+                        <onentry>
+                            <x:y/>
+                        </onentry>
+                    </state>
+                """));
+        assertEquals(document.getContent(document.getState("b")), "<onentry>\n    <x:y/>\n</onentry>");
+        document.undo();
+
+        document.setContent(document.getState("c"), "");
+        assertEquals(document.getContent(document.getState("c")), "");
+        document.setContent(document.getState("a"), "");
+        assertEquals(document.getState("a").getTransitions().size(), 1);
+        assertEquals(document.getState("a").getChildren().size(), 1);
+        assertFalse(document.getText().contains("foreign") || document.getText().contains("log"));
+
+        document.setContent(document.getRoot(), "<datamodel>\n    <data id=\"v\"/>\n</datamodel>");
+        assertTrue(document.getText().contains("\n    <datamodel>\n        <data id=\"v\"/>\n    </datamodel>\n    <state id=\"a\">"),
+                document.getText());
+        assertNotNull(new ScxmlReader().parse_from_xml(document.getText()));
+    }
+
+    @Test
+    public void wrongContentIsRejected() {
+        StateNode a = document.getState("a");
+        for (String content : List.of("<onentry>", "</state><state id='x'>", "<state id='x'/>", "<transition event='x'/>",
+                "text", "<onentry/> text", "<log/>", "<unknown:onentry/>", "</content><content>", "<donedata/>")) {
+            expectThrows(DocumentException.class, () -> document.setContent(a, content));
+        }
+        String message = expectThrows(DocumentException.class,
+                () -> document.setContent(a, "<onentry>\n<log>\n</onentry>")).getMessage();
+        assertTrue(message.startsWith("Line 3: "), message);
+        TransitionNode transition = a.getTransitions().getFirst();
+        expectThrows(DocumentException.class, () -> document.changeTransition(transition, transition.getData(), "<onentry/>"));
+        assertEquals(document.getText(), TEXT);
+    }
+
+    @Test
+    public void contentOfTransitionsIsChanged() throws DocumentException {
+        TransitionNode transition = document.getState("a").getTransitions().getFirst();
+        assertEquals(document.getContent(transition), "<log expr=\"'>'\"/>");
+        document.changeTransition(transition, new TransitionData(false, List.of("z"), null, List.of("b")),
+                "<log expr=\"1\"/>\n<if cond=\"x\">\n    <raise event=\"y\"/>\n</if>");
+        assertTrue(document.getText().contains("""
+                        <transition event="z" target="b">
+                            <log expr="1"/>
+                            <if cond="x">
+                                <raise event="y"/>
+                            </if>
+                        </transition>
+                """), document.getText());
+        transition = document.getState("a").getTransitions().getFirst();
+        document.changeTransition(transition, transition.getData(), "");
+        assertEquals(document.getContent(document.getState("a").getTransitions().getFirst()), "");
+
+        document.addTransition(document.getState("a"), new TransitionData(false, List.of("n"), null, List.of()),
+                "<log expr=\"1\"/>\n<log expr=\"2\"/>\n");
+        assertTrue(document.getText().contains("""
+                        <transition event="n">
+                            <log expr="1"/>
+                            <log expr="2"/>
+                        </transition>
+                """), document.getText());
+        expectThrows(DocumentException.class, () -> document.addTransition(document.getState("a"),
+                new TransitionData(false, List.of("n"), null, List.of()), "<state/>"));
+    }
+
+    @Test
+    public void severalStatesAreRemovedInOneStep() throws DocumentException {
+        document.removeStates(List.of(document.getState("a"), document.getState("b")));
+        assertEquals(document.getStateIds(), Set.of("b1", "c"));
+        document.undo();
+        assertEquals(document.getText(), TEXT);
+        assertFalse(document.canUndo());
+
+        // Nothing is changed if one of them can't be removed
+        document.redo();
+        document.undo();
+        expectThrows(DocumentException.class,
+                () -> document.removeStates(List.of(document.getState("c"), document.getRoot())));
+        assertEquals(document.getText(), TEXT);
+        assertFalse(document.canUndo());
+        assertTrue(document.canRedo());
+    }
+
+    @Test
+    public void statesAreCopied() throws DocumentException, IOException {
+        String copy = document.copy(List.of(document.getState("b"), document.getState("a")),
+                Map.of(document.getState("a"), at(10, 20), document.getState("b"), at(100, 20)));
+        assertEquals(new ScxmlDocument(copy).getStateIds(), Set.of("a", "b", "b1", "h"));
+
+        PasteResult result = document.paste(document.getRoot(), copy, null, DiagramLayout.EMPTY);
+        assertEquals(result, new PasteResult(2, Map.of("a", "a_2", "b", "b_2", "b1", "b1_2", "h", "h_2")));
+        assertEquals(document.getStateIds(), Set.of("a", "b", "b1", "h", "c", "a_2", "b_2", "b1_2", "h_2"));
+        // References between the copies are changed, all others are kept
+        List<TransitionNode> transitions = document.getState("a_2").getTransitions();
+        assertEquals(transitions.get(0).getData().targets(), List.of("b_2"));
+        assertEquals(transitions.get(0).getData().events(), List.of("done.state.b_2", "x"));
+        assertEquals(transitions.get(1).getData().targets(), List.of("b_2", "c"));
+        assertEquals(document.getState("a_2").getPosition(), at(10, 20));
+        assertTrue(document.getText().contains("\n    <state   id=\"a_2\" "), document.getText());
+
+        // The next one is not at the same place
+        document.paste(document.getRoot(), copy, null, DiagramLayout.EMPTY);
+        assertEquals(document.getState("a_3").getPosition(), at(30, 40));
+        document.paste(document.getState("c").getParent(), copy, new Point2D.Float(500, 600), DiagramLayout.EMPTY);
+        assertEquals(document.getState("b_4").getPosition(), at(590, 600));
+        assertEquals(new ScxmlReader().parse_from_xml(document.getText()).statesNames.get("b1_4").parent.name, "b_4");
+        document.undo();
+        document.undo();
+        document.undo();
+        assertEquals(document.getText(), TEXT);
+    }
+
+    @Test
+    public void copiesKeepTheirNamespaces() throws DocumentException {
+        String copy = document.copy(List.of(document.getState("a")), Map.of(document.getState("a"), at(1, 2)));
+        // Another prefix for SCXML, "other" and "md" are something else or unknown
+        ScxmlDocument target = new ScxmlDocument("""
+                <s:scxml xmlns:s="http://www.w3.org/2005/07/scxml" xmlns:other="urn:x" xmlns:md="urn:y">
+                    <s:state id="t"/>
+                </s:scxml>""");
+        target.paste(target.getRoot(), copy, null, DiagramLayout.EMPTY);
+        assertEquals(target.getRoot().getChildren().size(), 2);
+        assertEquals(target.getState("a").getPosition(), at(1, 2));
+        assertTrue(target.getText().contains("xmlns:other=\"urn:other\""), target.getText());
+
+        target = new ScxmlDocument("<scxml/>");
+        target.paste(target.getRoot(), copy, null, DiagramLayout.EMPTY);
+        assertEquals(target.getState("a").getPosition(), at(1, 2));
+        assertTrue(target.getText().startsWith("<scxml xmlns:md=\"" + GraphExtension.NAMESPACE + "\">"), target.getText());
+    }
+
+    @Test
+    public void wrongCopiesAreRejected() throws DocumentException {
+        for (String text : List.of("", "text", "<html/>", "<scxml/>", "<scxml><history id='x'/></scxml>")) {
+            expectThrows(DocumentException.class, () -> document.paste(document.getRoot(), text, null, DiagramLayout.EMPTY));
+        }
+        assertEquals(document.getText(), TEXT);
+        document.paste(document.getState("b"), "<scxml><history id='x'/></scxml>", null, DiagramLayout.EMPTY);
+        assertEquals(document.getState("x").getParent(), document.getState("b"));
+    }
+
+    @Test
     public void initialStateIsSet() throws DocumentException {
         assertTrue(document.getState("a").isInitial());
         assertFalse(document.getState("b").isInitial());

@@ -32,14 +32,16 @@ class TransitionForm extends JPanel {
     private final JTextField events = new JTextField(30);
     private final JTextArea condition = new JTextArea(4, 30);
     private final JList<String> targets;
+    private final JTextArea content;
 
     /**
      * Creates a new form.
      *
      * @param data     The initial values.
+     * @param xml      The initial executable content.
      * @param stateIds All possible targets.
      */
-    TransitionForm(TransitionData data, Collection<String> stateIds) {
+    TransitionForm(TransitionData data, String xml, Collection<String> stateIds) {
         super(new GridBagLayout());
         original = data;
 
@@ -53,12 +55,15 @@ class TransitionForm extends JPanel {
         events.setText(String.join(" ", data.events()));
         events.setToolTipText("Separated by spaces");
         condition.setText(data.condition());
+        content = ContentForm.createXmlField(8, 60, xml);
+        content.setToolTipText("XML elements, e.g. <log>, <assign> or <send>");
 
         setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
         addRow(0, "Type", type, type, 0);
         addRow(1, "Events", events, events, 0);
         addRow(2, "Condition", condition, new JScrollPane(condition), 1);
         addRow(3, "Targets", targets, new JScrollPane(targets), 1);
+        addRow(4, "Actions", content, new JScrollPane(content), 2);
     }
 
     private void addRow(int row, String text, JComponent field, JComponent component, double weightY) {
@@ -74,6 +79,13 @@ class TransitionForm extends JPanel {
         gc.weighty = weightY;
         gc.fill = GridBagConstraints.BOTH;
         add(component, gc);
+    }
+
+    /**
+     * Gets the XML text of the executable content.
+     */
+    String getContent() {
+        return content.getText();
     }
 
     TransitionData getData() {

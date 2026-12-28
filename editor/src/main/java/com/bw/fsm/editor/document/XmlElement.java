@@ -2,6 +2,8 @@ package com.bw.fsm.editor.document;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * An element with its position in the text.
@@ -105,6 +107,21 @@ final class XmlElement {
             }
         }
         return null;
+    }
+
+    /**
+     * Gets all namespaces that are valid in this element, by prefix.
+     */
+    Map<String, String> getNamespaces() {
+        Map<String, String> namespaces = parent == null ? new TreeMap<>() : parent.getNamespaces();
+        for (XmlAttribute attribute : attributes) {
+            if (attribute.name().equals(XMLNS)) {
+                namespaces.put("", attribute.value());
+            } else if (attribute.name().startsWith(XMLNS + ':')) {
+                namespaces.put(attribute.name().substring(XMLNS.length() + 1), attribute.value());
+            }
+        }
+        return namespaces;
     }
 
     /**

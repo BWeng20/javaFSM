@@ -4,6 +4,7 @@ import com.bw.fsm.editor.document.PosAndBounds;
 import com.bw.fsm.editor.document.StateNode;
 import com.bw.graph.Alignment;
 import com.bw.graph.VisualModel;
+import com.bw.graph.editor.action.EditAction;
 import com.bw.graph.primitive.Line;
 import com.bw.graph.primitive.ModelPrimitive;
 import com.bw.graph.primitive.Rectangle;
@@ -25,6 +26,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Visual to represent a FSM State.
@@ -34,11 +36,30 @@ public class StateVisual extends GenericPrimitiveVisual {
     private static final float FINAL_FRAME_DISTANCE = 5;
     private static final float FOCUS_DISTANCE = 3;
     private static final float TEXT_MARGIN = 10;
+    /**
+     * Distance of the lines that mark the corner for changing the size.
+     */
+    private static final float RESIZE_DISTANCE = 3;
+    private static final float RESIZE_AREA = 12;
 
     private final StateNode _state;
     private final FsmStyles _styles;
     private final Dimension2DFloat _size;
+    private final VisualModel _childModel;
+    private final boolean _editable;
     private Rectangle _connectorFrame;
+    /**
+     * The connectors at this state.
+     */
+    private final List<ConnectorVisual> _connectors = new ArrayList<>();
+    /**
+     * Bounds before the size was changed. Null if the size is not changed by the user at the moment.
+     */
+    private PosAndBounds _resizeStart;
+    /**
+     * Positions of the connectors before the size was changed.
+     */
+    private List<Point2D.Float> _resizeConnectors;
     /**
      * Height of the list of transitions below the state.
      */
@@ -66,11 +87,19 @@ public class StateVisual extends GenericPrimitiveVisual {
         PosAndBounds stored = state.getPosition();
         if (stored != null) {
             _size = new Dimension2DFloat(stored.bounds());
+            if (childModel != null) {
+                // Possibly, there were no inner states when the size was stored.
+                Dimension2DFloat minimum = getDefaultSize(state.getDisplayName(), true);
+                _size._width = Math.max(_size._width, minimum._width);
+                _size._height = Math.max(_size._height, minimum._height);
+            }
             setAbsolutePosition(stored.position(), null);
         } else {
             _size = getDefaultSize(state.getDisplayName(), childModel != null);
             setAbsolutePosition(x, y, null);
         }
+        _childModel = childModel;
+        _editable = editable;
         createPrimitives(childModel, editable);
     }
 
@@ -125,6 +154,14 @@ public class StateVisual extends GenericPrimitiveVisual {
         focus.setDrawConditionFlags(VisualFlags.HOVER | VisualFlags.SELECTED, true);
         addDrawingPrimitive(focus);
 
+        for (float length : new float[]{4, 8}) {
+            Line handle = new Line(_size._width - RESIZE_DISTANCE - length, _size._height - RESIZE_DISTANCE,
+                    _size._width - RESIZE_DISTANCE, _size._height - RESIZE_DISTANCE - length,
+                    _configuration, _styles.stateInner(), VisualFlags.ALWAYS);
+            handle.setDrawConditionFlags(VisualFlags.SELECTED, true);
+            addDrawingPrimitive(handle);
+        }
+
         final float d = getFinalDistance();
         if (d > 0) {
             addDrawingPrimitive(new Rectangle(d, d, _size._width - 2 * d, _size._height - 2 * d,
@@ -145,8 +182,10 @@ public class StateVisual extends GenericPrimitiveVisual {
 
         if (childModel != null) {
             ModelPrimitive modelPrimitive = new ModelPrimitive(0, 0, _configuration, _styles.stateInner(), VisualFlags.ALWAYS);
-            modelPrimitive.setAlignment(Alignment.Center);
-            modelPrimitive.setInsets(_configuration._innerModelBoxInsets);
+            InsetsFloat insets = _configuration._innerModelBoxInsets;
+            modelPrimitive.setInsets(insets);
+            modelPrimitive.setBoxSize(new Dimension2DFloat(_size._width - insets._left - insets._right,
+                    _size._height - insets._top - insets._bottom));
             modelPrimitive.setChildModel(childModel);
             addDrawingPrimitive(modelPrimitive);
         }
@@ -168,6 +207,33 @@ public class StateVisual extends GenericPrimitiveVisual {
         Point2D.Float position = getAbsolutePosition();
         return new PosAndBounds(position,
                 new Rectangle2D.Float(position.x, position.y, _size._width, _size._height));
+    }
+
+    /**
+     * Gets the position and size that is needed to show inner states.
+     */
+    PosAndBounds getPosAndBoundsWithChildren() {
+        PosAndBounds current = getPosAndBounds();
+        Dimension2DFloat minimum = getDefaultSize(_state.getDisplayName(), true);
+        current.bounds().width = Math.max(_size._width, minimum._width);
+        current.bounds().height = Math.max(_size._height, minimum._height);
+        return current;
+    }
+
+    /**
+     * Converts a stored position of a connector. The shown state is possibly larger than the stored one.
+     */
+    Point2D.Float fromStored(Point2D.Float position) {
+        PosAndBounds stored = _state.getPosition();
+        return stored == null ? position : stored.scaleTo(getPosAndBounds().bounds(), position);
+    }
+
+    /**
+     * Converts the position of a connector to the one that has to be stored.
+     */
+    Point2D.Float toStored(Point2D.Float position) {
+        PosAndBounds stored = _state.getPosition();
+        return stored == null ? position : getPosAndBounds().scaleTo(stored.bounds(), position);
     }
 
     /**
@@ -258,6 +324,9 @@ public class StateVisual extends GenericPrimitiveVisual {
      * @param edgeVisuals The edges
      */
     void placeConnectors(List<EdgeVisual> edgeVisuals) {
+        edgeVisuals.stream().flatMap(edge -> Stream.concat(Stream.of(edge.getSourceConnector()),
+                        edge.getTargetConnectors().stream()))
+                .filter(connector -> connector.getParentVisual() == this).forEach(_connectors::add);
         Map<Side, List<OpenConnector>> sides = new EnumMap<>(Side.class);
         for (EdgeVisual edgeVisual : edgeVisuals) {
             ConnectorVisual source = edgeVisual.getSourceConnector();
@@ -294,6 +363,62 @@ public class StateVisual extends GenericPrimitiveVisual {
             }
             position += distance;
         }
+    }
+
+    /**
+     * The size is changed at the lower right corner.
+     */
+    @Override
+    public boolean isResizedAt(float x, float y) {
+        Rectangle2D.Float bounds = getPosAndBounds().bounds();
+        return _editable && x > bounds.getMaxX() - RESIZE_AREA && y > bounds.getMaxY() - RESIZE_AREA;
+    }
+
+    @Override
+    public void startDrag(float x, float y) {
+        super.startDrag(x, y);
+        if (isResizedAt(x, y)) {
+            _resizeStart = getPosAndBounds();
+            _resizeConnectors = _connectors.stream()
+                    .map(connector -> new Point2D.Float(connector.getRelativePosition().x, connector.getRelativePosition().y))
+                    .toList();
+        }
+    }
+
+    @Override
+    public Point2D.Float getDragSpace(Graphics2D g2) {
+        if (_resizeStart == null) {
+            return super.getDragSpace(g2);
+        }
+        Dimension2DFloat minimum = getDefaultSize(_state.getDisplayName(), _childModel != null);
+        return new Point2D.Float(Math.max(0, _size._width - minimum._width), Math.max(0, _size._height - minimum._height));
+    }
+
+    @Override
+    public void dragBy(float x, float y) {
+        if (_resizeStart == null) {
+            super.dragBy(x, y);
+        } else if (x != 0 || y != 0) {
+            _size._width += x;
+            _size._height += y;
+            removeAllDrawingPrimitives();
+            createPrimitives(_childModel, _editable);
+            setFlags(getFlags());
+            for (int i = 0; i < _connectors.size(); ++i) {
+                Point2D.Float position = _resizeStart.scaleTo(getPosAndBounds().bounds(), _resizeConnectors.get(i));
+                _connectors.get(i).setRelativePosition(position.x, position.y);
+            }
+        }
+    }
+
+    @Override
+    public EditAction endDrag() {
+        if (_resizeStart == null) {
+            return super.endDrag();
+        }
+        boolean isChanged = !_resizeStart.equals(getPosAndBounds());
+        _resizeStart = null;
+        return isChanged ? new ResizeStateAction(this) : null;
     }
 
     Dimension2DFloat getSize() {

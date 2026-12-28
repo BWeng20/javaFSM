@@ -12,6 +12,7 @@ import com.bw.graph.visual.PathControlVisual;
 import com.bw.graph.visual.SingleTargetEdgeVisual;
 import com.bw.graph.visual.Visual;
 
+import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
@@ -39,6 +40,10 @@ public class FsmGraphBuilder {
     private final ScxmlDocument _document;
     private final FsmGraphConfiguration _configuration;
     private final FsmStyles _styles;
+    /**
+     * For everything that belongs to included files.
+     */
+    private final FsmStyles _includedStyles;
     private final boolean _editable;
     private final float _fh;
 
@@ -54,6 +59,7 @@ public class FsmGraphBuilder {
         _document = document;
         _configuration = configuration;
         _styles = styles;
+        _includedStyles = styles.withForeground(Color.GRAY);
         _editable = editable;
         _fh = styles.stateOutline().getFontMetrics().getHeight();
         _configuration._innerModelBoxInsets = new InsetsFloat(_fh * 2.5f, _fh, _fh, _fh);
@@ -97,8 +103,13 @@ public class FsmGraphBuilder {
         // The order in the document decides which one is in front.
         for (StateNode state : parent.getChildren()) {
             VisualModel childModel = state.getChildren().isEmpty() ? null : createModel(state);
-            StateVisual visual = new StateVisual(state, childModel, 0, 0, _configuration, _styles, _editable);
+            boolean isEditable = _editable && !state.isIncluded();
+            StateVisual visual = new StateVisual(state, childModel, 0, 0, _configuration,
+                    state.isIncluded() ? _includedStyles : _styles, isEditable);
             visual.setListHeight(getListHeight(parent, state));
+            if (isEditable && !ScxmlDocument.getContentElements(state).isEmpty()) {
+                visual.setEditor(new ContentEditor(_document, state));
+            }
             _stateVisuals.put(state, visual);
             model.addVisual(visual);
         }
@@ -113,7 +124,7 @@ public class FsmGraphBuilder {
         for (StateNode state : parent.getChildren()) {
             PosAndBounds stored = state.getPosition();
             if (stored != null) {
-                firstY = Math.max(firstY, stored.position().y + stored.bounds().height
+                firstY = Math.max(firstY, stored.position().y + _stateVisuals.get(state).getSize()._height
                         + getListHeight(parent, state) + GAP_Y);
             }
         }
@@ -171,21 +182,8 @@ public class FsmGraphBuilder {
                 .mapToDouble(fm::stringWidth).max().orElse(0);
     }
 
-    /**
-     * Finds the inner state of "parent" that is or contains "target".
-     *
-     * @return null if the target is outside of the parent or unknown.
-     */
-    private static StateNode getVisibleState(StateNode parent, StateNode target) {
-        StateNode visible = target;
-        while (visible != null && visible.getParent() != parent) {
-            visible = visible.getParent();
-        }
-        return visible;
-    }
-
     private List<StateNode> getVisibleStates(StateNode parent, List<String> ids) {
-        return ids.stream().map(id -> getVisibleState(parent, _document.getState(id))).filter(Objects::nonNull).toList();
+        return ids.stream().map(id -> parent.getChildWith(_document.getState(id))).filter(Objects::nonNull).toList();
     }
 
     /**
@@ -201,7 +199,7 @@ public class FsmGraphBuilder {
     private List<String> getText(StateNode parent, TransitionNode transition) {
         List<String> text = new ArrayList<>(TransitionVisual.getText(transition));
         List<String> outside = transition.getData().targets().stream()
-                .filter(id -> getVisibleState(parent, _document.getState(id)) == null).toList();
+                .filter(id -> parent.getChildWith(_document.getState(id)) == null).toList();
         if (!outside.isEmpty()) {
             text.add("\u2192 " + String.join(" ", outside));
         }
@@ -263,7 +261,7 @@ public class FsmGraphBuilder {
      * @return null if the target is outside of the state.
      */
     private TransitionVisual.Target getTarget(StateNode parent, int index, StateNode target) {
-        StateNode visible = getVisibleState(parent, target);
+        StateNode visible = parent.getChildWith(target);
         return visible == null ? null : new TransitionVisual.Target(index, _stateVisuals.get(visible),
                 visible == target ? null : _stateVisuals.get(target));
     }
@@ -286,9 +284,9 @@ public class FsmGraphBuilder {
         for (TransitionNode transition : state.getTransitions()) {
             if (isListed(parent, transition)) {
                 TransitionRowVisual row = new TransitionRowVisual(source, transition, getListText(parent, transition),
-                        listDistance, _configuration, _styles);
-                if (_editable) {
-                    row.setEditor(new TransitionEditor(transition, _document.getStateIds()));
+                        listDistance, _configuration, transition.isIncluded() ? _includedStyles : _styles);
+                if (_editable && !transition.isIncluded()) {
+                    row.setEditor(new TransitionEditor(transition, _document));
                 }
                 model.addVisual(row);
                 listDistance += TransitionRowVisual.getHeight(_styles);
@@ -309,11 +307,13 @@ public class FsmGraphBuilder {
 
     private TransitionVisual createEdge(Visual source, TransitionNode transition, List<TransitionVisual.Target> targets,
                                         List<String> text, VisualModel model) {
-        TransitionVisual visual = new TransitionVisual(source, transition, targets, text, _configuration, _styles.edge());
+        boolean isIncluded = transition != null && transition.isIncluded();
+        TransitionVisual visual = new TransitionVisual(source, transition, targets, text, _configuration,
+                (isIncluded ? _includedStyles : _styles).edge());
         if (transition != null) {
             setStoredLayout(visual, transition);
-            if (_editable && transition != transition.getSource().getInitial()) {
-                visual.setEditor(new TransitionEditor(transition, _document.getStateIds()));
+            if (_editable && !isIncluded && transition != transition.getSource().getInitial()) {
+                visual.setEditor(new TransitionEditor(transition, _document));
             }
         }
         model.addVisual(visual);
@@ -326,13 +326,15 @@ public class FsmGraphBuilder {
 
     private void setStoredLayout(TransitionVisual visual, TransitionNode transition) {
         Point2D.Float sourcePosition = transition.getSourcePosition();
-        if (sourcePosition != null && visual.getSourceVisual() instanceof StateVisual) {
-            visual.getSourceConnector().setRelativePosition(sourcePosition.x, sourcePosition.y);
+        if (sourcePosition != null && visual.getSourceVisual() instanceof StateVisual source) {
+            Point2D.Float position = source.fromStored(sourcePosition);
+            visual.getSourceConnector().setRelativePosition(position.x, position.y);
         }
         List<Point2D.Float> targetPositions = transition.getTargetPositions();
         if (!targetPositions.isEmpty()) {
             for (ConnectorVisual connector : visual.getTargetConnectors()) {
-                Point2D.Float position = targetPositions.get(visual.getTargetIndex(connector));
+                Point2D.Float position = ((StateVisual) connector.getParentVisual())
+                        .fromStored(targetPositions.get(visual.getTargetIndex(connector)));
                 connector.setRelativePosition(position.x, position.y);
             }
         }

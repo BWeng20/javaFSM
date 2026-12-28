@@ -1,12 +1,15 @@
 package com.bw.fsm.editor;
 
 import com.bw.fsm.editor.document.DocumentException;
+import com.bw.fsm.editor.document.ScxmlChecker;
 import com.bw.fsm.editor.document.ScxmlDocument;
 import com.bw.fsm.editor.document.ScxmlFile;
 import com.bw.fsm.editor.view.FsmGraphPanel;
+import com.bw.fsm.editor.view.ProblemList;
 
 import javax.swing.BorderFactory;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -14,6 +17,7 @@ import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.WindowConstants;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -39,8 +43,11 @@ public class EditorFrame extends JFrame {
 
     private static final String TITLE = "FSM Editor";
     private static final String PREFS_LAST_FILE = "lastFile";
+    private static final String PREFS_RECENT_FILES = "recentFiles";
+    private static final String PREFS_PROBLEMS = "problems";
     private static final String PREFS_ANTIALIASING = "antialiasing";
     private static final String PREFS_FRACTIONAL_METRICS = "fractionalMetrics";
+    private static final String PREFS_STROKE_CONTROL_PURE = "strokeControlPure";
     private static final String NEW_DOCUMENT = """
             <?xml version="1.0" encoding="UTF-8"?>
             <scxml xmlns="http://www.w3.org/2005/07/scxml"
@@ -52,7 +59,12 @@ public class EditorFrame extends JFrame {
             """;
 
     private final transient Preferences preferences = Preferences.userNodeForPackage(EditorFrame.class);
+    // Older versions stored only one file.
+    private final transient RecentFiles recentFiles = new RecentFiles(
+            preferences.get(PREFS_RECENT_FILES, preferences.get(PREFS_LAST_FILE, "")));
+    private final JMenu recentMenu = new JMenu("Open Recent");
     private final FsmGraphPanel panel;
+    private final ProblemList problems;
     private final JLabel status = new JLabel(" ");
     private final JMenuItem undo;
     private final JMenuItem redo;
@@ -80,13 +92,19 @@ public class EditorFrame extends JFrame {
         panel.setPreferredSize(new Dimension(900, 650));
         status.setBorder(BorderFactory.createEmptyBorder(2, 5, 2, 5));
         add(panel, BorderLayout.CENTER);
-        add(status, BorderLayout.SOUTH);
+        problems = new ProblemList(panel::show);
+        JPanel south = new JPanel(new BorderLayout());
+        south.add(problems, BorderLayout.CENTER);
+        south.add(status, BorderLayout.SOUTH);
+        add(south, BorderLayout.SOUTH);
 
         int ctrl = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
         JMenu fileMenu = new JMenu("File");
         fileMenu.setMnemonic('F');
         addItem(fileMenu, "New", KeyStroke.getKeyStroke(KeyEvent.VK_N, ctrl), this::createNew);
         addItem(fileMenu, "Open...", KeyStroke.getKeyStroke(KeyEvent.VK_O, ctrl), this::chooseFile);
+        fileMenu.add(recentMenu);
+        updateRecentMenu();
         addItem(fileMenu, "Save", KeyStroke.getKeyStroke(KeyEvent.VK_S, ctrl), this::save);
         addItem(fileMenu, "Save as...", KeyStroke.getKeyStroke(KeyEvent.VK_S, ctrl | InputEvent.SHIFT_DOWN_MASK),
                 this::saveAs);
@@ -98,17 +116,31 @@ public class EditorFrame extends JFrame {
         undo = addItem(editMenu, "Undo", KeyStroke.getKeyStroke(KeyEvent.VK_Z, ctrl), () -> restore(document::undo));
         redo = addItem(editMenu, "Redo", KeyStroke.getKeyStroke(KeyEvent.VK_Y, ctrl), () -> restore(document::redo));
         editMenu.addSeparator();
+        addItem(editMenu, "Copy", KeyStroke.getKeyStroke(KeyEvent.VK_C, ctrl), panel::copy);
+        addItem(editMenu, "Paste", KeyStroke.getKeyStroke(KeyEvent.VK_V, ctrl), panel::paste);
+        addItem(editMenu, "Select All", KeyStroke.getKeyStroke(KeyEvent.VK_A, ctrl), panel::selectAll);
+        editMenu.addSeparator();
         addItem(editMenu, "New State...", null, panel::addState);
-        addItem(editMenu, "Delete", null, panel::deleteSelected);
+        addItem(editMenu, "Edit Content...", null, panel::editContent);
+        addItem(editMenu, "Delete", KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), panel::deleteSelected);
         editMenu.addSeparator();
         addItem(editMenu, "Arrange States", null, panel::arrangeStates);
 
         JMenu viewMenu = new JMenu("View");
         viewMenu.setMnemonic('V');
+        JMenuItem zoomIn = addItem(viewMenu, "Zoom In", KeyStroke.getKeyStroke(KeyEvent.VK_PLUS, ctrl), () -> panel.zoom(1));
+        JMenuItem zoomOut = addItem(viewMenu, "Zoom Out", KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, ctrl), () -> panel.zoom(-1));
+        // The number pad has its own keys. On US keyboards, "+" is only reachable with Shift.
+        addKeys(zoomIn, KeyStroke.getKeyStroke(KeyEvent.VK_ADD, ctrl), KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, ctrl));
+        addKeys(zoomOut, KeyStroke.getKeyStroke(KeyEvent.VK_SUBTRACT, ctrl));
+        addItem(viewMenu, "Original Size", KeyStroke.getKeyStroke(KeyEvent.VK_0, ctrl), panel::resetZoom);
+        addItem(viewMenu, "Fit to Window", KeyStroke.getKeyStroke(KeyEvent.VK_9, ctrl), panel::fitToWindow);
+        viewMenu.addSeparator();
         var configuration = panel.getGraphConfiguration();
-        addOption(viewMenu, "Antialiasing", PREFS_ANTIALIASING, true, value -> configuration._antialiasing = value);
-        addOption(viewMenu, "Fractional Metrics", PREFS_FRACTIONAL_METRICS, false,
-                value -> configuration._fractionalMetrics = value);
+        addOption(viewMenu, "Problems", PREFS_PROBLEMS, true, problems::setActive);
+        addOption(viewMenu, "Antialiasing", PREFS_ANTIALIASING, true, configuration::setAntialiasing);
+        addOption(viewMenu, "Fractional Metrics", PREFS_FRACTIONAL_METRICS, true, configuration::setFractionalMetrics);
+        addOption(viewMenu, "Stroke Control Pure", PREFS_STROKE_CONTROL_PURE, true, configuration::setStrokeControlPure);
 
         JMenuBar menu = new JMenuBar();
         menu.add(fileMenu);
@@ -136,6 +168,15 @@ public class EditorFrame extends JFrame {
         return item;
     }
 
+    /**
+     * Adds more shortcuts for a menu item.
+     */
+    private void addKeys(JMenuItem item, KeyStroke... keys) {
+        for (KeyStroke key : keys) {
+            getRootPane().registerKeyboardAction(e -> item.doClick(0), key, JComponent.WHEN_IN_FOCUSED_WINDOW);
+        }
+    }
+
     private void addOption(JMenu menu, String text, String key, boolean defaultValue, Consumer<Boolean> setter) {
         JCheckBoxMenuItem item = new JCheckBoxMenuItem(text, preferences.getBoolean(key, defaultValue));
         setter.accept(item.isSelected());
@@ -156,6 +197,7 @@ public class EditorFrame extends JFrame {
     private void updateState() {
         undo.setEnabled(document.canUndo());
         redo.setEnabled(document.canRedo());
+        problems.setProblems(ScxmlChecker.check(document));
         String name = file == null ? "new" : file.getPath().getFileName().toString();
         setTitle((document.isModified() ? "*" : "") + name + " - " + TITLE);
     }
@@ -191,9 +233,32 @@ public class EditorFrame extends JFrame {
      * Opens the file of the last session, if it still exists.
      */
     void openLastFile() {
-        String last = preferences.get(PREFS_LAST_FILE, "");
-        if (!last.isEmpty() && Files.isRegularFile(Path.of(last))) {
-            open(Path.of(last));
+        if (!recentFiles.getFiles().isEmpty() && Files.isRegularFile(recentFiles.getFiles().getFirst())) {
+            open(recentFiles.getFiles().getFirst());
+        }
+    }
+
+    private void addRecentFile(Path path) {
+        recentFiles.add(path);
+        updateRecentMenu();
+    }
+
+    private void updateRecentMenu() {
+        preferences.put(PREFS_RECENT_FILES, recentFiles.toString());
+        recentMenu.removeAll();
+        for (Path path : recentFiles.getFiles()) {
+            addItem(recentMenu, path.toString(), null, () -> openRecentFile(path));
+        }
+        recentMenu.setEnabled(!recentFiles.getFiles().isEmpty());
+    }
+
+    private void openRecentFile(Path path) {
+        if (!Files.isRegularFile(path)) {
+            recentFiles.remove(path);
+            updateRecentMenu();
+            showError(new IOException(path + " doesn't exist anymore"));
+        } else if (canDiscard()) {
+            open(path);
         }
     }
 
@@ -203,8 +268,8 @@ public class EditorFrame extends JFrame {
     public void open(Path path) {
         try {
             ScxmlFile newFile = new ScxmlFile(path.toAbsolutePath());
-            setDocument(new ScxmlDocument(newFile.getText()), newFile);
-            preferences.put(PREFS_LAST_FILE, newFile.getPath().toString());
+            setDocument(new ScxmlDocument(newFile.getText(), newFile.getPath()), newFile);
+            addRecentFile(newFile.getPath());
         } catch (IOException | DocumentException e) {
             showError(e);
         }
@@ -288,9 +353,15 @@ public class EditorFrame extends JFrame {
             showError(e);
             return false;
         }
+        boolean isOtherFile = file == null || !file.getPath().equals(target.getPath());
         file = target;
         document.setSaved();
-        preferences.put(PREFS_LAST_FILE, target.getPath().toString());
+        if (isOtherFile) {
+            // The paths of included files start there.
+            document.setFile(target.getPath());
+            panel.refresh();
+        }
+        addRecentFile(target.getPath());
         updateState();
         return true;
     }

@@ -1,0 +1,11 @@
+package com.bw.graph.editor.action;
+
+import java.util.List;
+
+/**
+ * Several actions that were done together, e.g. if several visuals were moved.
+ *
+ * @param actions The actions.
+ */
+public record MultiAction(List<EditAction> actions) implements EditAction {
+}

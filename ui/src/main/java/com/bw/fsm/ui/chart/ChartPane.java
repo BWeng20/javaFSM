@@ -18,7 +18,6 @@ public class ChartPane extends GraphPane {
 
     public ChartPane() {
         super(new GraphConfiguration());
-        getGraphConfiguration()._antialiasing = true;
         setOpaque(true);
     }
 

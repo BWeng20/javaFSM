@@ -1,9 +1,11 @@
 package com.bw.fsm.editor.document;
 
 import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import java.io.StringReader;
+import java.util.Map;
 
 /**
  * The structure of an XML text with the positions of all elements and attributes.
@@ -27,14 +29,58 @@ final class XmlDocument {
     }
 
     /**
-     * Also finds all errors, so {@link #readElements()} can rely on a correct syntax.
+     * Reads elements without a root element.
+     *
+     * @param namespaces The known namespaces by prefix.
+     * @return The document, its root contains the elements.
+     * @throws DocumentException If the text is not well-formed or contains text outside of elements.
      */
-    private static void checkWellFormed(String text) throws DocumentException {
+    static XmlDocument parseContent(String content, Map<String, String> namespaces) throws DocumentException {
+        StringBuilder start = new StringBuilder("<content");
+        namespaces.forEach((prefix, namespace) -> start.append(" xmlns").append(prefix.isEmpty() ? "" : ":")
+                .append(prefix).append("=\"").append(encode(namespace)).append('"'));
+        String all = start.append('>') + content + "</content>";
+        try {
+            XMLStreamReader reader = createReader(all);
+            int depth = 0;
+            while (reader.hasNext()) {
+                switch (reader.next()) {
+                    case XMLStreamConstants.START_ELEMENT -> ++depth;
+                    case XMLStreamConstants.END_ELEMENT -> --depth;
+                    case XMLStreamConstants.CHARACTERS, XMLStreamConstants.CDATA -> {
+                        if (depth == 1 && !reader.isWhiteSpace()) {
+                            throw new DocumentException("Text is only possible inside of elements: "
+                                    + reader.getText().strip());
+                        }
+                    }
+                    default -> {
+                        // Nothing to check
+                    }
+                }
+            }
+        } catch (XMLStreamException e) {
+            String message = e.getMessage();
+            int position = message.indexOf("Message: ");
+            // The column would include the added element.
+            throw new DocumentException("Line " + e.getLocation().getLineNumber() + ": "
+                    + (position < 0 ? message : message.substring(position + "Message: ".length())), e);
+        }
+        return new XmlDocument(all);
+    }
+
+    private static XMLStreamReader createReader(String text) throws XMLStreamException {
         XMLInputFactory factory = XMLInputFactory.newInstance();
         factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
         factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        return factory.createXMLStreamReader(new StringReader(text));
+    }
+
+    /**
+     * Also finds all errors, so {@link #readElements()} can rely on a correct syntax.
+     */
+    private static void checkWellFormed(String text) throws DocumentException {
         try {
-            XMLStreamReader reader = factory.createXMLStreamReader(new StringReader(text));
+            XMLStreamReader reader = createReader(text);
             while (reader.hasNext()) {
                 reader.next();
             }

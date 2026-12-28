@@ -3,7 +3,9 @@ package com.bw.graph;
 import com.bw.graph.util.Dimension2DFloat;
 import com.bw.graph.util.InsetsFloat;
 
+import java.awt.Graphics2D;
 import java.awt.Paint;
+import java.awt.RenderingHints;
 
 /**
  * Graph configuration.
@@ -14,6 +16,9 @@ public class GraphConfiguration {
      * Creates a new graph configuration.
      */
     public GraphConfiguration() {
+        setAntialiasing( true );
+        setFractionalMetrics(true);
+        setStrokeControlPure(true);
     }
 
     /**
@@ -52,15 +57,31 @@ public class GraphConfiguration {
      */
     public boolean _buffered = false;
 
+    private Object _renderingHint_Antialias;
+    private Object _renderingHint_FractionalMetrics;
+    private Object _renderingHint_StrokeControl;
+
+
     /**
      * Sets ANTIALIASING to ON
      */
-    public boolean _antialiasing = false;
+    public void setAntialiasing(boolean on) {
+        this._renderingHint_Antialias = on ? RenderingHints.VALUE_ANTIALIAS_ON : RenderingHints.VALUE_ANTIALIAS_OFF;
+    }
 
     /**
      * Sets FRACTIONALMETRICS to ON
      */
-    public boolean _fractionalMetrics = false;
+    public void  setFractionalMetrics( boolean on) {
+        this._renderingHint_FractionalMetrics = on ? RenderingHints.VALUE_FRACTIONALMETRICS_ON : RenderingHints.VALUE_FRACTIONALMETRICS_OFF;
+    }
+
+    /**
+     * Sets StrokeControl to PURE
+     */
+    public void setStrokeControlPure(boolean pure) {
+        this._renderingHint_StrokeControl = pure ? RenderingHints.VALUE_STROKE_PURE : RenderingHints.VALUE_STROKE_NORMALIZE;
+    }
 
     /**
      * Installs a wheel-listener that zooms by mouse-wheel if Meta/Ctrl-Key is hold.
@@ -81,4 +102,12 @@ public class GraphConfiguration {
      * Factor for rounding floats.
      */
     public float _precisionFactor = 10 * 10 * 10;
+
+    public void initGraphics(Graphics2D g2) {
+
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, this._renderingHint_Antialias);
+        g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, this._renderingHint_FractionalMetrics);
+        g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, this._renderingHint_StrokeControl);
+
+    }
 }

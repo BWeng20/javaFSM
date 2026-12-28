@@ -21,6 +21,21 @@ public record PosAndBounds(Point2D.Float position, Rectangle2D.Float bounds) {
     private static final float PRECISION_FACTOR = 1000;
 
     /**
+     * Gets the same size at another position.
+     */
+    public PosAndBounds moveTo(Point2D.Float newPosition) {
+        return new PosAndBounds(newPosition, new Rectangle2D.Float(bounds.x + newPosition.x - position.x,
+                bounds.y + newPosition.y - position.y, bounds.width, bounds.height));
+    }
+
+    /**
+     * Scales a relative point from the size of these bounds to another size.
+     */
+    public Point2D.Float scaleTo(Rectangle2D.Float newBounds, Point2D.Float point) {
+        return new Point2D.Float(point.x * newBounds.width / bounds.width, point.y * newBounds.height / bounds.height);
+    }
+
+    /**
      * Gets the XML representation, a sequence of six float values, separated by spaces.
      */
     public String toXml() {

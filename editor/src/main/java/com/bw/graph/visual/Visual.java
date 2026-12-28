@@ -211,6 +211,23 @@ public abstract class Visual {
 
 
     /**
+     * Checks if the size is changed instead of the position if a drag starts at a point.
+     */
+    public boolean isResizedAt(float x, float y) {
+        return false;
+    }
+
+    /**
+     * Gets how far the visual can be dragged to the left and upwards.
+     *
+     * @param g2 The graphics context for calculations.
+     */
+    public Point2D.Float getDragSpace(Graphics2D g2) {
+        Rectangle2D.Float bounds = getAbsoluteBounds2D(g2);
+        return new Point2D.Float(bounds.x, bounds.y);
+    }
+
+    /**
      * Drags the visual by some delta.
      * Base implementation moves the position by the given delta.
      *

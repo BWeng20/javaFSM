@@ -25,6 +25,10 @@ public class ModelPrimitive extends DrawPrimitive {
      */
     protected VisualModel _childModel;
 
+    /**
+     * Size of the box with the image or null for the configured one.
+     */
+    private Dimension2DFloat _boxSize;
 
     /**
      * Creates a new ModelPrimitive.
@@ -58,6 +62,13 @@ public class ModelPrimitive extends DrawPrimitive {
             _childModel.clearFlags(flags);
     }
 
+
+    /**
+     * Sets the size of the box with the image.
+     */
+    public void setBoxSize(Dimension2DFloat size) {
+        _boxSize = size;
+    }
 
     /**
      * Sets the child model.
@@ -128,7 +139,7 @@ public class ModelPrimitive extends DrawPrimitive {
     @Override
     protected Dimension2DFloat getInnerDimension(Graphics2D g2) {
         if (_childModel != null) {
-            return new Dimension2DFloat(_config._innerModelBoxMinDimension);
+            return new Dimension2DFloat(_boxSize == null ? _config._innerModelBoxMinDimension : _boxSize);
         }
         return new Dimension2DFloat(0, 0);
     }
