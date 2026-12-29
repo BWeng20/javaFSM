@@ -9,9 +9,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -41,12 +45,17 @@ class FsmReaderTest {
         return read(write(new ScxmlReader().parse_from_xml(xml)));
     }
 
+    /**
+     * The file was written by rFSM from its "tests/data/simple.scxml".
+     */
     @Test
     void read_file() throws Exception {
         URL source = FsmReaderTest.class.getResource("/simple.rfsm");
         try (InputStream is = source.openStream()) {
             Fsm fsm = new FsmReader(new DefaultProtocolReader(is)).read();
             assertEquals(5, fsm.statesNames.size());
+            // <log> and <script>
+            assertEquals(2, fsm.statesNames.get("end").onentry.getFirst().content.size());
         }
     }
 
@@ -105,6 +114,103 @@ class FsmReaderTest {
         fsm.statesNames.get("s1").doc_id = 0;
         final byte[] content = write(fsm);
         assertThrows(IOException.class, () -> read(content));
+    }
+
+    private static final String NESTED = """
+            <scxml xmlns="http://www.w3.org/2005/07/scxml" initial="p" version="1.0" datamodel="ecmascript">
+             <datamodel><data id="d" expr="[1,2]"/></datamodel>
+             <state id="p" initial="a"><history id="h"><transition target="b"/></history>
+              <onentry><if cond="d"><log expr="1"/><else/><raise event="x"/></if></onentry><onexit><log expr="2"/></onexit>
+              <state id="a"><transition event="go x" cond="true" target="b"/>
+                <invoke type="scxml" src="x.scxml" namelist="d"><param name="n" expr="1"/></invoke></state>
+              <state id="b"><transition event="back" target="h"/><transition event="end" target="end"/></state></state>
+             <final id="end"><donedata><param name="n" expr="1"/></donedata></final>
+            </scxml>""";
+
+    /**
+     * Writes an FSM that was modified to an illegal one and returns the message of the reader.
+     */
+    private static String read_modified(Consumer<Fsm> modification) throws IOException {
+        final Fsm fsm = new ScxmlReader().parse_from_xml(NESTED);
+        modification.accept(fsm);
+        final byte[] content = write(fsm);
+        return assertThrows(IOException.class, () -> read(content)).getMessage();
+    }
+
+    @Test
+    void damaged_references_should_fail() throws IOException {
+        final State missing = new State("missing");
+        missing.doc_id = 0;
+        final State unknown = new State("unknown");
+        unknown.doc_id = 999;
+        final Map<String, Consumer<Fsm>> tests = new LinkedHashMap<>();
+        tests.put("The target of a transition refers to no state",
+                fsm -> fsm.statesNames.get("a").transitions.head().target.add(missing));
+        tests.put("A history of state 'p' refers to no state", fsm -> fsm.statesNames.get("p").history.push(missing));
+        tests.put("A child of state 'p' refers to no state", fsm -> fsm.statesNames.get("p").states.add(missing));
+        tests.put("Unknown state #999", fsm -> fsm.statesNames.get("a").transitions.head().target.add(unknown));
+        // As in files of old rFSM versions
+        tests.put("Executable content of state 'p' is missing", fsm -> fsm.statesNames.get("p").onentry.add(null));
+        tests.put("State 'a' has several parents", fsm -> fsm.statesNames.get("end").states.add(fsm.statesNames.get("a")));
+        tests.put("State 'b' has no parent", fsm -> fsm.statesNames.get("p").states.remove(fsm.statesNames.get("b")));
+        // Would be an endless loop
+        tests.put("State 'p' has several parents", fsm -> fsm.statesNames.get("p").parent = fsm.statesNames.get("a"));
+        for (var test : tests.entrySet()) {
+            final String message = read_modified(test.getValue());
+            assertTrue(message.contains("damaged") && message.contains(test.getKey()), test.getKey() + ": " + message);
+        }
+    }
+
+    /**
+     * Any wrong byte has to be reported or the result has to be a complete FSM.
+     */
+    @Test
+    void damaged_files_should_not_crash() throws IOException {
+        final byte[] content = write(new ScxmlReader().parse_from_xml(NESTED));
+        read(content);
+        int accepted = 0;
+        for (int position = 0; position < content.length; ++position) {
+            for (int bit = 0; bit < 8; ++bit) {
+                final byte[] damaged = content.clone();
+                damaged[position] ^= (byte) (1 << bit);
+                final Fsm fsm;
+                try {
+                    fsm = read(damaged);
+                } catch (IOException e) {
+                    continue;
+                }
+                ++accepted;
+                for (State state : fsm.statesNames.values()) {
+                    final List<Transition> transitions = new ArrayList<>(state.transitions.data);
+                    if (state.initial != null)
+                        transitions.add(state.initial);
+                    for (Transition transition : transitions)
+                        assertTrue(transition.source != null && transition.target.stream().allMatch(fsm.statesNames::containsValue));
+                    assertFalse(state.onentry.contains(null) || state.onexit.contains(null));
+                }
+            }
+        }
+        // E.g. changed names
+        assertTrue(accepted > 0);
+    }
+
+    /**
+     * The sizes in the file must not be used to reserve memory.
+     */
+    @Test
+    void huge_sizes_should_fail() throws IOException {
+        final ByteArrayOutputStream os = new ByteArrayOutputStream();
+        final ProtocolWriter writer = new DefaultProtocolWriter(os);
+        writer.write_str(DefaultProtocolDefinitions.FSM_SERIALIZER_VERSION);
+        writer.write_str("");
+        writer.write_str("null");
+        writer.write_long(BindingType.Early.get_ordinal());
+        writer.write_long(0);
+        // One transition with a wrong number of events
+        for (int value : new int[]{1, 1, 1, 1, 0, Integer.MAX_VALUE})
+            writer.write_long(value);
+        assertTimeoutPreemptively(Duration.ofSeconds(10),
+                () -> assertThrows(IOException.class, () -> read(os.toByteArray())));
     }
 
     /**
