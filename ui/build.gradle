@@ -7,11 +7,13 @@ repositories {
 }
 
 group = 'io.github.bweng20'
+description = 'User interface to monitor and control running SCXML state machines.'
 
 apply plugin: 'java'
 apply from: rootProject.file('java-version.gradle')
 apply plugin: 'distribution'
 apply plugin: 'application'
+apply from: rootProject.file('publish.gradle')
 
 dependencies {
     implementation "com.formdev:flatlaf:3.6.1"

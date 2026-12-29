@@ -11,6 +11,16 @@ plugins {
 
 apply from: rootProject.file('fsm-common.gradle')
 
+description = 'SCXML interpreter (Harel statecharts) with ECMAScript and traces.'
+apply from: rootProject.file('publish.gradle')
+apply from: rootProject.file('runtime-variant.gradle')
+
+// "js-community" has no jar, only dependencies. Gradle recognizes this, but Maven needs the type.
+publishing.publications.maven.pom.withXml {
+    def dependency = asNode().dependencies.dependency.find { it.artifactId.text() == 'js-community' }
+    dependency.appendNode('type', 'pom')
+}
+
 dependencies {
 
     implementation "org.graalvm.polyglot:polyglot:${graalvmVersion}"

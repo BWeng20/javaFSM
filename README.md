@@ -70,6 +70,39 @@ The build needs a JDK 25. Gradle finds it by itself if it is installed in one of
 any other JDK from 17 on. The result runs with Java 21 or newer. Both versions are defined in [java-version.gradle](java-version.gradle), 
 the one for Gradle itself in [gradle-daemon-jvm.properties](gradle/gradle-daemon-jvm.properties).
 
+### Maven Artifacts
+
+Each variant except `javaFSM-test` is an own artifact with the group `io.github.bweng20`, e.g. for Gradle:
+
+```groovy
+implementation 'io.github.bweng20:javaFSM-trace:1.0.0'
+implementation 'io.github.bweng20:javaFSM-webSocket:1.0.0'
+```
+
+or for Maven:
+
+```xml
+<dependency>
+  <groupId>io.github.bweng20</groupId>
+  <artifactId>javaFSM-trace</artifactId>
+  <version>1.0.0</version>
+</dependency>
+```
+
++ **Use either `javaFSM-minimal` or `javaFSM-trace`, never both.** They contain the same classes, compiled with different switches. Gradle reports
+  this as a conflict, Maven doesn't.
++ `javaFSM-webSocket` works with both, so you have to add one of them yourself.
++ `javaFSM-traceServer` already contains the dependency to `javaFSM-trace`.
+
+To publish a new version:
+
+1. Set the version in [gradle.properties](gradle.properties). A published version can't be changed anymore.
+2. `gradlew generateCentralBundle` creates `build/distributions/javaFSM-<version>-bundle.zip` with all artifacts. They are signed, this needs
+   `signing.keyId`, `signing.password` and `signing.secretKeyRingFile` in the `gradle.properties` of your user folder.
+3. Upload the file at https://central.sonatype.com/publishing/deployments, wait for the validation and press "Publish".
+
+The common settings are in [publish.gradle](publish.gradle). `gradlew publishToMavenLocal` installs the artifacts only on your computer and needs no key.
+
 ## About SCXML files
 
 SCXML is an XML format, so you need some parser. FSMs will not get easily huge, but XML parsing is expensive.

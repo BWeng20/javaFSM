@@ -14,6 +14,9 @@ repositories {
 }
 
 group = 'io.github.bweng20'
+description = 'Exchanges events between SCXML state machines of different programs by WebSocket or Unix domain sockets.'
+
+apply from: rootProject.file('publish.gradle')
 
 dependencies {
     // Programs can use any variant of the FSM, so they have to add it themselves.

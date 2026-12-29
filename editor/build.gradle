@@ -14,6 +14,9 @@ repositories {
 }
 
 group = 'io.github.bweng20'
+description = 'Graphical editor for SCXML state machines.'
+
+apply from: rootProject.file('publish.gradle')
 
 dependencies {
     implementation "com.formdev:flatlaf:3.6.1"

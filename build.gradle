@@ -1,0 +1,22 @@
+/**
+ * Main project, the code is built by the subprojects.
+ */
+
+// Remove old content, otherwise files of previous versions end up in the bundle.
+tasks.register('cleanStagingDeploy', Delete) {
+    delete layout.buildDirectory.dir('staging-deploy')
+}
+
+/**
+ * Creates "build/distributions/javaFSM-<version>-bundle.zip" with all published subprojects (see "publish.gradle")
+ * for the manual upload at https://central.sonatype.com/publishing/deployments
+ */
+tasks.register('generateCentralBundle', Zip) {
+    group = 'publishing'
+    description = 'Creates a bundle with all artifacts for the manual upload to Maven Central.'
+    from layout.buildDirectory.dir('staging-deploy')
+    // The portal doesn't accept these files.
+    exclude '**/maven-metadata*'
+    archiveFileName = "javaFSM-${project.version}-bundle.zip"
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+}

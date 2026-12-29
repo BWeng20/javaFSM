@@ -1,0 +1,78 @@
+/**
+ * Publishes a subproject as own artifact to Maven Central. Needs a "description" of the project.
+ * The files are collected by the task "generateCentralBundle" of the main project.
+ */
+
+apply plugin: 'maven-publish'
+apply plugin: 'signing'
+
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
+tasks.named('sourcesJar') {
+    // Creates a part of the sources of the runtime variants.
+    dependsOn tasks.matching { it.name == 'generateStaticOptions' }
+}
+
+tasks.named('javadoc') {
+    options.encoding = 'UTF-8'
+    options.addStringOption('Xdoclint:none', '-quiet')
+}
+
+publishing {
+    repositories {
+        // Only a local folder, the content is uploaded manually.
+        maven {
+            name = 'staging'
+            url = rootProject.layout.buildDirectory.dir('staging-deploy')
+        }
+    }
+    publications {
+        maven(MavenPublication) {
+            from components.java
+            artifactId = project.name
+            // Maven doesn't know the capability of the runtime variants, see "runtime-variant.gradle".
+            suppressPomMetadataWarningsFor('apiElements')
+            suppressPomMetadataWarningsFor('runtimeElements')
+
+            pom {
+                name = project.name
+                description = project.description
+                url = 'https://github.com/BWeng20/javaFSM'
+                licenses {
+                    license {
+                        name = 'unlicense'
+                        url = 'https://unlicense.org'
+                    }
+                }
+                developers {
+                    developer {
+                        id = 'bweng20'
+                        name = 'Bernd Wengenroth'
+                        email = 'Bernd.Wengenroth@gmail.com'
+                    }
+                }
+                scm {
+                    connection = 'scm:git:https://github.com/BWeng20/javaFSM.git'
+                    developerConnection = 'scm:git:https://github.com/BWeng20/javaFSM.git'
+                    url = 'https://github.com/BWeng20/javaFSM'
+                }
+            }
+        }
+    }
+}
+
+signing {
+    // Needs "signing.keyId", "signing.password" and "signing.secretKeyRingFile" in the gradle.properties of the user.
+    required = { gradle.taskGraph.hasTask(':generateCentralBundle') }
+    sign publishing.publications.maven
+}
+
+def publishToStaging = tasks.named('publishMavenPublicationToStagingRepository') {
+    dependsOn rootProject.tasks.named('cleanStagingDeploy')
+}
+rootProject.tasks.named('generateCentralBundle') {
+    dependsOn publishToStaging
+}

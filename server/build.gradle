@@ -4,7 +4,7 @@
  */
 
 plugins {
-    id 'java'
+    id 'java-library'
     id 'application'
 }
 
@@ -15,9 +15,13 @@ repositories {
 }
 
 group = 'io.github.bweng20'
+description = 'Executes SCXML state machines that can be monitored and controlled by trace clients.'
+
+apply from: rootProject.file('publish.gradle')
 
 dependencies {
-    implementation project(':javaFSM-trace')
+    // Programs that contain the server also use the classes of the runtime.
+    api project(':javaFSM-trace')
     implementation project(':javaFSM-webSocket')
     implementation "com.fasterxml.jackson.core:jackson-databind:2.17.2"
     implementation "org.java-websocket:Java-WebSocket:1.6.1"

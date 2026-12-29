@@ -11,6 +11,10 @@ plugins {
 
 apply from: rootProject.file('fsm-common.gradle')
 
+description = 'SCXML interpreter (Harel statecharts), minimal variant without ECMAScript and traces.'
+apply from: rootProject.file('publish.gradle')
+apply from: rootProject.file('runtime-variant.gradle')
+
 
 dependencies {
     compileOnly "org.graalvm.polyglot:polyglot:${graalvmVersion}"

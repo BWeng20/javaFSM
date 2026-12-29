@@ -1,0 +1,10 @@
+/**
+ * All variants of the runtime contain the same classes. If a program uses two of them, Gradle reports a conflict.
+ */
+configurations.matching { it.name in ['apiElements', 'runtimeElements'] }.configureEach {
+    outgoing {
+        // The own name is only a capability by default as long as there is no other one.
+        capability("${project.group}:${project.name}:${project.version}")
+        capability("${project.group}:javaFSM-runtime:${project.version}")
+    }
+}
