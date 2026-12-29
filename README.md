@@ -122,8 +122,24 @@ if no client is needed. `gradlew :javaFSM-traceServer:installDist` creates a ver
 Option `-help` lists all options. If started by Gradle, relative file names refer to the folder `server`.
 
 The tool can only be reached from the same computer. With `-trace:token <text>`, clients have to log in.
-Remind, that clients can execute any code by uploaded FSMs. These have the same rights as all others, so they can also start FSMs 
-from files and from the web.
+
+#### Access of Uploaded FSMs
+
+FSMs that are specified as argument can use all files and web addresses. Uploaded FSMs, and all FSMs invoked by them, are limited:
+
+| Access                                                      | Allowed by default                                                  | Option to allow more                          |
+|-------------------------------------------------------------|---------------------------------------------------------------------|-----------------------------------------------|
+| Files: scripts, data, includes and invoked FSMs             | Files of the uploaded package and of the folders of `-includePaths` | `-access:folders <paths>`                     |
+| The same from the web                                       | None                                                                | `-access:web https://example.com/scripts/`    |
+| [Events to other programs](#events-of-other-programs)       | Programs on the same computer                                       | `-access:events ws://example.com:5600`        |
+
+Several addresses are separated by commas, use quotes in this case. A web address allows all addresses that start with it. All three options
+accept `all`. Answers to a received event are always possible as long as the other program is connected.
+
+CPU time, memory and custom actions are not limited. Scripts can't access files or Java classes. In your own program, use
+[AccessLimits](src/main/java/com/bw/fsm/AccessLimits.java) as argument of the `FsmServer`.
+
+External entities of XML documents are never loaded, independent of these options.
 
 To use the server in your own program, add `javaFSM-traceServer`, which uses the variant `javaFSM-trace`. The variant `javaFSM-minimal` 
 has no traces and can't be used. Set the tracer factory before the first session is started:

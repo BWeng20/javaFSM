@@ -1,5 +1,7 @@
 package com.bw.fsm.websocket;
 
+import com.bw.fsm.AccessLimits;
+import com.bw.fsm.Data;
 import com.bw.fsm.Event;
 import com.bw.fsm.FsmExecutor;
 import com.bw.fsm.FsmPackage;
@@ -31,6 +33,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static com.bw.fsm.websocket.TestProgram.*;
 import static org.testng.Assert.*;
@@ -223,6 +227,67 @@ public class WebSocketEndpointTest {
             for (int id : new int[]{run.run(), bernd.run(), second.run()})
                 server.stop(id);
             assert_passes(program.start("a", failing(light.address("bernd"))));
+        }
+    }
+
+    /**
+     * Uploads an FSM and waits until it enters its final state.
+     */
+    private static void assert_uploaded_passes(TestProgram program, AccessLimits limits, String content)
+            throws Exception {
+        final CompletableFuture<String> result = new CompletableFuture<>();
+        final ActionWrapper actions = new ActionWrapper();
+        actions.add_action("report", (arguments, global) -> {
+            result.complete(arguments.get(0).toString());
+            return Data.Null.NULL;
+        });
+        final FsmServer server = new FsmServer(program.executor, actions, TraceMode.NONE, limits);
+        final String end = "<final id='%1$s'><onentry><script>report('%1$s')</script></onentry></final>";
+        server.upload("p", new FsmPackage("main.scxml", Map.of("main.scxml",
+                "<scxml xmlns='http://www.w3.org/2005/07/scxml' version='1.0' datamodel='rfsm-expression'>"
+                        + content + String.format(end, "pass") + String.format(end, "fail") + "</scxml>")));
+        server.start("p", null, List.of());
+        assertEquals(result.get(30, TimeUnit.SECONDS), "pass");
+    }
+
+    @Test
+    public void targets_of_uploaded_fsms_are_limited() throws Exception {
+        for (TestProgram light : servers()) {
+            try (light; TestProgram program = client()) {
+                light.start("light", ECHO);
+                // Programs on the same computer
+                assert_uploaded_passes(program, AccessLimits.STRICT, ping(light.address("light")));
+            }
+        }
+        final String start = "ws://127.0.0.1:";
+        try (TestProgram light = server(); TestProgram program = client()) {
+            light.start("light", ECHO);
+            // Not recognized as local, so it is handled like another computer.
+            final String other = light.address("light").replace(start, "ws://[::ffff:127.0.0.1]:");
+            assert_uploaded_passes(program, AccessLimits.STRICT, failing(other));
+            final String server = other.substring(0, other.lastIndexOf('/'));
+            assert_uploaded_passes(program, new AccessLimits(List.of(), List.of(), List.of(server)), ping(other));
+            assert_uploaded_passes(program, AccessLimits.UNLIMITED, ping(other));
+            // The connection of the others can't be used.
+            assert_uploaded_passes(program, AccessLimits.STRICT, failing(other));
+        }
+    }
+
+    /**
+     * Answers use the connection of the other program, its address doesn't matter.
+     */
+    @Test
+    public void uploaded_fsms_can_always_answer() throws Exception {
+        final InetAddress localhost = InetAddress.getByAddress(new byte[]{127, 0, 0, 1});
+        try (TestProgram light = server(); TestProgram program = new TestProgram(new WebSocketOptions(
+                new InetSocketAddress(localhost, 0), null, "other.invalid", null, List.of(), WebSocketOptions.DEFAULT_TIMEOUT))) {
+            final FsmServer server = new FsmServer(light.executor, new ActionWrapper(), TraceMode.NONE);
+            server.upload("light", new FsmPackage("main.scxml", Map.of("main.scxml",
+                    "<scxml xmlns='http://www.w3.org/2005/07/scxml' version='1.0' datamodel='rfsm-expression'>"
+                            + ECHO + "<final id='pass'/></scxml>")));
+            server.start("light", null, List.of());
+            assertTrue(program.endpoint.get_location(1).startsWith("ws://other.invalid:"));
+            assert_passes(program.start("a", ping(light.address("light"))));
         }
     }
 

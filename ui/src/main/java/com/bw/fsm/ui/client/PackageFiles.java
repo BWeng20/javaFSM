@@ -164,7 +164,7 @@ public final class PackageFiles {
         Matcher matcher = SCHEME.matcher(reference);
         if (matcher.matches()) {
             if (!"file".equalsIgnoreCase(matcher.group(1))) {
-                // The server loads it from the web.
+                note(file, "\"" + reference + "\" is loaded from the web, the server has to allow this");
                 return;
             }
             path = matcher.group(2);
@@ -172,7 +172,7 @@ public final class PackageFiles {
         // Also with a leading "/" the server searches relative to the file first.
         path = path.replaceFirst("^[/\\\\]+", "");
         if (DRIVE.matcher(path).matches()) {
-            note(file, "\"" + reference + "\" is an absolute path, the server uses the file on its own computer");
+            note(file, "\"" + reference + "\" is an absolute path, the server uses the file on its own computer if this is allowed");
             return;
         }
         if (element.equals("invoke") && path.toLowerCase(Locale.ROOT).endsWith(".rfsm")) {
@@ -184,7 +184,7 @@ public final class PackageFiles {
             if (Files.isRegularFile(referenced)) {
                 readWithReferences(normalize(referenced));
             } else {
-                note(file, "\"" + reference + "\" was not found, the server searches it on its own computer");
+                note(file, "\"" + reference + "\" was not found, the server searches it in its include paths");
             }
         } catch (InvalidPathException | IOException e) {
             note(file, e.getMessage());

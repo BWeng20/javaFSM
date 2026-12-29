@@ -1,5 +1,6 @@
 package com.bw.fsm.websocket;
 
+import com.bw.fsm.AccessLimits;
 import com.bw.fsm.Event;
 import com.bw.fsm.FsmExecutor;
 import com.bw.fsm.Log;
@@ -238,7 +239,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
         final ObjectNode message = RemoteEvents.create_message(address.target(), event);
         final Consumer<String> on_failure = create_failure_handler(event, global);
         while (true) {
-            final Peer peer = get_peer(address);
+            final Peer peer = get_peer(address, global.executor.get_access_limits());
             final boolean added;
             synchronized (peer.connection) {
                 added = peer.connection.send(message, on_failure);
@@ -266,8 +267,11 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
 
     /**
      * Gets the connection to use for an address, a new one is opened if needed.
+     *
+     * @param limits Not used for connected programs that are addressed by their identification, so answers are always
+     *               possible.
      */
-    private @NotNull Peer get_peer(@NotNull RemoteAddress address) throws IOException {
+    private @NotNull Peer get_peer(@NotNull RemoteAddress address, @NotNull AccessLimits limits) throws IOException {
         synchronized (peers) {
             if (closed)
                 throw new IOException("The program ends");
@@ -282,6 +286,7 @@ public final class WebSocketEndpoint implements RemoteEndpoint {
             }
             if (address.server() == null)
                 throw new IOException("The program is not connected anymore");
+            limits.check_event_target(address.server());
             int count = 0;
             for (Peer peer : peers) {
                 if (address.server().equals(peer.server))

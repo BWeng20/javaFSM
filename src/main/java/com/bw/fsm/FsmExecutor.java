@@ -11,10 +11,8 @@ import com.bw.fsm.tracer.TraceMode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URL;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +37,7 @@ public class FsmExecutor {
     public FsmExecutor(boolean withIoProcessors) {
         this.include_paths = new IncludePaths();
         this.run = null;
+        this.access_limits = AccessLimits.UNLIMITED;
         this.add_processor(new ScxmlEventIOProcessor());
         if (withIoProcessors) {
             /* TODO
@@ -118,10 +117,15 @@ public class FsmExecutor {
      */
     private final @Nullable Run run;
 
+    private final AccessLimits access_limits;
+
     /**
      * Creates an executor for a run. The state is shared with the source.
+     *
+     * @param access_limits Used for all FSMs of the run, also for the invoked ones.
      */
-    FsmExecutor(@NotNull FsmExecutor source, @NotNull Run run) {
+    FsmExecutor(@NotNull FsmExecutor source, @NotNull Run run, @NotNull AccessLimits access_limits) {
+        this.access_limits = access_limits;
         this.state = source.state;
         this.include_paths = source.include_paths;
         this.run = run;
@@ -240,10 +244,17 @@ public class FsmExecutor {
     }
 
     /**
+     * What the FSMs of this executor can access.
+     */
+    public @NotNull AccessLimits get_access_limits() {
+        return access_limits;
+    }
+
+    /**
      * Creates a reader that uses the include paths of this executor.
      */
-    @NotNull ScxmlReader create_reader() {
-        return new ScxmlReader().withIncludePaths(this.include_paths);
+    @NotNull ScxmlReader create_reader(@NotNull AccessLimits limits) {
+        return new ScxmlReader().withIncludePaths(this.include_paths).withAccessLimits(limits);
     }
 
     /**
@@ -256,7 +267,7 @@ public class FsmExecutor {
     }
 
     private @NotNull Fsm read(@NotNull String uri, @Nullable SourceFile containing_file) throws IOException {
-        final ScxmlReader reader = create_reader();
+        final ScxmlReader reader = create_reader(access_limits);
         final String extension = IOTool.getFileExtension(uri);
         if ("scxml".equalsIgnoreCase(extension) || "xml".equalsIgnoreCase(extension)) {
             if (StaticOptions.debug)
@@ -271,7 +282,7 @@ public class FsmExecutor {
                     throw new IOException(String.format("'%s': Packages can't contain binary FSMs", file));
                 return FsmReader.read_from_file(file.get_path());
             }
-            try (InputStream is = new BufferedInputStream(new URL(uri).openStream())) {
+            try (InputStream is = access_limits.open(uri)) {
                 return new FsmReader(new DefaultProtocolReader(is)).read();
             }
         }
@@ -315,7 +326,7 @@ public class FsmExecutor {
     ) throws IOException {
         if (StaticOptions.debug)
             Log.debug("Loading FSM from XML");
-        Fsm fsm = create_reader().parse_content(xml, containing_file);
+        Fsm fsm = create_reader(access_limits).parse_content(xml, containing_file);
         return start(fsm, actions, data, parent, invoke_id, trace);
     }
 

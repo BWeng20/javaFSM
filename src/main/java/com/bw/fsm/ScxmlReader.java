@@ -7,6 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.xml.stream.*;
+import javax.xml.stream.events.EntityDeclaration;
 import java.io.*;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -99,9 +100,20 @@ public class ScxmlReader {
     static final Pattern xml_declaration = Pattern.compile("^\\uFEFF?\\s*<\\?xml\\s.*?\\?>", Pattern.DOTALL);
     static final Pattern split_whitespace = Pattern.compile("\\s+");
 
-    static XMLInputFactory factory = XMLInputFactory.newInstance();
+    static XMLInputFactory factory = create_factory();
 
     IncludePaths includePaths = new IncludePaths();
+    private AccessLimits access_limits = AccessLimits.UNLIMITED;
+
+    /**
+     * External entities could be used to read any file, so they are never loaded. The same applies to external DTDs.
+     */
+    private static @NotNull XMLInputFactory create_factory() {
+        final XMLInputFactory factory = XMLInputFactory.newInstance();
+        factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        factory.setXMLResolver((public_id, system_id, base_uri, namespace) -> InputStream.nullInputStream());
+        return factory;
+    }
 
     /**
      * Read and parse the FSM from an XML file
@@ -151,7 +163,7 @@ public class ScxmlReader {
         if (file != null) {
             fsm = parse_from_source_file(file);
         } else {
-            try (InputStream input = new BufferedInputStream(new URL(uri).openStream())) {
+            try (InputStream input = access_limits.open(uri)) {
                 fsm = parse(input, null, false);
             }
         }
@@ -180,13 +192,14 @@ public class ScxmlReader {
         try {
             // Paths can contain characters that are not legal in a URL.
             final Path path = Paths.get(uri);
-            if ((containing_file == null || path.getRoot() != null) && Files.exists(path))
+            if ((containing_file == null || path.getRoot() != null)
+                    && includePaths.is_usable(path, access_limits))
                 return SourceFile.local(path);
         } catch (InvalidPathException e) {
             // Possibly a URL
         }
         final String path = get_local_path(uri);
-        return path == null ? null : includePaths.resolve(path, containing_file, true);
+        return path == null ? null : includePaths.resolve(path, containing_file, true, access_limits);
     }
 
     /**
@@ -256,6 +269,7 @@ public class ScxmlReader {
     private @NotNull Fsm parse(@NotNull StatefulReader statefulReader, @NotNull Object input,
                                boolean search_working_directory) throws IOException {
         statefulReader.include_paths.add(this.includePaths);
+        statefulReader.access_limits = this.access_limits;
         statefulReader.search_working_directory = search_working_directory;
         try {
             statefulReader.process(input instanceof InputStream stream
@@ -360,6 +374,7 @@ public class ScxmlReader {
         Stack<ExecutableContentStackItem> executable_content_stack;
         @Nullable ExecutableContentBlock current_executable_content;
         IncludePaths include_paths = new IncludePaths();
+        AccessLimits access_limits = AccessLimits.UNLIMITED;
 
         public StatefulReader() {
             in_scxml = false;
@@ -420,8 +435,21 @@ public class ScxmlReader {
                             end_element(reader.getLocalName());
                         --depth;
                     }
+                    case XMLStreamConstants.DTD -> check_entities(reader);
                     default -> {
                     }
+                }
+            }
+        }
+
+        /**
+         * Without this check, the content of external entities would be missing without a message.
+         */
+        private static void check_entities(@NotNull XMLStreamReader reader) throws IOException {
+            if (reader.getProperty("javax.xml.stream.entities") instanceof Iterable<?> entities) {
+                for (Object entity : entities) {
+                    if (entity instanceof EntityDeclaration declaration && declaration.getSystemId() != null)
+                        throw new IOException(String.format("The external entity '%s' is not supported", declaration.getName()));
                 }
             }
         }
@@ -655,8 +683,7 @@ public class ScxmlReader {
         }
 
         /**
-         * Reads from a URL or a path.<br>
-         * TODO: Add global restrictions for the files and web addresses an FSM can use.
+         * Reads from a URL or a path.
          */
         protected @NotNull String read_from_uri(@NotNull String uri) throws IOException {
             final String path = get_local_path(uri);
@@ -664,7 +691,7 @@ public class ScxmlReader {
                 return get_resolved_path(path).read();
             if (debug)
                 com.bw.fsm.Log.debug("read from URL %s", uri);
-            try (InputStream is = new URL(uri).openStream()) {
+            try (InputStream is = access_limits.open(uri)) {
                 return new String(is.readAllBytes(), StandardCharsets.UTF_8);
             }
         }
@@ -673,7 +700,7 @@ public class ScxmlReader {
          * Finds the file relative to the current file or include paths.
          */
         private @NotNull SourceFile get_resolved_path(@NotNull String path) throws IOException {
-            return include_paths.resolve(path, this.file, this.search_working_directory);
+            return include_paths.resolve(path, this.file, this.search_working_directory, access_limits);
         }
 
         /**
@@ -1719,6 +1746,14 @@ public class ScxmlReader {
 
     public @NotNull ScxmlReader withIncludePaths(@NotNull IncludePaths includePaths) {
         this.includePaths.add(includePaths);
+        return this;
+    }
+
+    /**
+     * Sets the limits for all files and web addresses. By default, everything is allowed.
+     */
+    public @NotNull ScxmlReader withAccessLimits(@NotNull AccessLimits limits) {
+        this.access_limits = limits;
         return this;
     }
 }

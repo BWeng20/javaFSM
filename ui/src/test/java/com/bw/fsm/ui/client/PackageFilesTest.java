@@ -59,7 +59,8 @@ public class PackageFilesTest {
         write("shared/child.scxml", "<scxml><script src='c.js'/><invoke src='../app/main.scxml'/></scxml>");
         write("shared/c.js", "c");
         PackageFiles files = new PackageFiles(main);
-        assertEquals(files.getNotes(), List.of());
+        assertEquals(files.getNotes(), List.of("main.scxml: \"http://host/x.scxml\" is loaded from the web, "
+                + "the server has to allow this"));
         assertEquals(files.getMainName(), "app/main.scxml");
         assertEquals(List.copyOf(files.getContents().keySet()), List.of("app/data.json", "app/js/a.js", "app/js/b.js",
                 "app/main.scxml", "app/part.xml", "shared/c.js", "shared/child.scxml"));
@@ -102,6 +103,13 @@ public class PackageFilesTest {
             assertTrue(notes.get(i).contains(expected), notes.get(i));
         }
         expectThrows(IOException.class, () -> new PackageFiles(folder.resolve("none.scxml")));
+    }
+
+    @Test
+    public void webAddressesAreNoted() throws IOException {
+        PackageFiles files = new PackageFiles(write("main.scxml", "<scxml><script src='https://host/x.js'/></scxml>"));
+        assertEquals(files.getNotes().size(), 1);
+        assertTrue(files.getNotes().getFirst().contains("\"https://host/x.js\" is loaded from the web"));
     }
 
     @Test

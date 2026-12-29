@@ -1,5 +1,6 @@
 package com.bw.fsm.server;
 
+import com.bw.fsm.AccessLimits;
 import com.bw.fsm.Arguments;
 import com.bw.fsm.FsmExecutor;
 import com.bw.fsm.FsmServer;
@@ -54,6 +55,15 @@ public final class Main {
               -ws:token <text>        Other programs need the same token to exchange events.
               -trace <mode>           What is printed: states, events or all. Default is states.
               -includePaths <paths>   Folders to search for files.
+              -access:folders <paths> Folders uploaded FSMs can use. By default, they can only use files of their
+                                      own package and of the include paths.
+              -access:web <list>      Web addresses uploaded FSMs can load from, e.g. "https://example.com/scripts/",
+                                      separated by commas. All addresses that start with it are allowed.
+                                      By default, none are allowed.
+              -access:events <list>   Programs on other computers uploaded FSMs can send events to, e.g.
+                                      "ws://example.com:5600", separated by commas. By default, only programs on
+                                      the same computer are allowed.
+                                      All three options accept "all". Files specified here have no limits.
               -error:limit <n>        Maximal number of 'error.execution' events a session can raise
                                       without waiting for an event. Default 10, 0 for no limit.
               -datamodel:ecma:strict  Executes ECMAScript in strict mode.
@@ -67,11 +77,13 @@ public final class Main {
         final Arguments arguments;
         final @Nullable TraceServerOptions options;
         final WebSocketOptions event_options;
+        final AccessLimits upload_limits;
         final FsmExecutor executor = new FsmExecutor(true);
         try {
             arguments = new Arguments(args, new Arguments.Option[]{PORT_OPTION, TOKEN_OPTION, HELP_OPTION,
                     WebSocketOptions.PORT_ARGUMENT, WebSocketOptions.TOKEN_ARGUMENT,
                     Arguments.TRACE_ARGUMENT_OPTION, Arguments.INCLUDE_PATH_ARGUMENT_OPTION,
+                    AccessLimits.FOLDERS_ARGUMENT, AccessLimits.WEB_ARGUMENT, AccessLimits.EVENTS_ARGUMENT,
                     FsmExecutor.ERROR_LIMIT_ARGUMENT, new Arguments.Option("datamodel:ecma:strict")});
             if (arguments.options.containsKey(HELP_OPTION.name)) {
                 System.out.println(USAGE);
@@ -83,6 +95,7 @@ public final class Main {
                     : TraceServerOptions.local(parse_port(port), arguments.options.get(TOKEN_OPTION.name));
             event_options = WebSocketOptions.from_arguments(arguments.options);
             executor.set_global_options_from_arguments(arguments.options);
+            upload_limits = AccessLimits.from_arguments(arguments.options);
         } catch (IllegalArgumentException | InternalError e) {
             // Missing values are reported by an InternalError.
             System.err.println(e.getMessage());
@@ -96,7 +109,8 @@ public final class Main {
         NullDatamodel.register();
         RFsmExpressionDatamodel.register();
 
-        final FsmServer fsm_server = new FsmServer(executor, new ActionWrapper(), arguments.getTraceMode());
+        final FsmServer fsm_server = new FsmServer(executor, new ActionWrapper(), arguments.getTraceMode(),
+                upload_limits);
         final TraceHistory history = new TraceHistory(HISTORY_SIZE);
         // Has to be set before the sessions are started, otherwise they are not traced.
         Tracer.set_tracer_factory(RecordTracer.create_factory(history));

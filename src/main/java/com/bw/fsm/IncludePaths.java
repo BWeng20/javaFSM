@@ -4,7 +4,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.FileNotFoundException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.InvalidPathException;
@@ -57,6 +56,15 @@ public class IncludePaths {
      */
     public @NotNull SourceFile resolve(@NotNull String ps, @Nullable SourceFile containing_file,
                                        boolean search_working_directory) throws FileNotFoundException {
+        return resolve(ps, containing_file, search_working_directory, AccessLimits.UNLIMITED);
+    }
+
+    /**
+     * @param limits Other files are treated as missing. The include paths are always allowed.
+     */
+    @NotNull SourceFile resolve(@NotNull String ps, @Nullable SourceFile containing_file,
+                                boolean search_working_directory, @NotNull AccessLimits limits)
+            throws FileNotFoundException {
         // The path of a URL like "file:a.scxml" starts with "/".
         String relative = ps;
         while (relative.startsWith("\\") || relative.startsWith("/")) {
@@ -78,16 +86,26 @@ public class IncludePaths {
         try {
             for (Path folder : folders) {
                 Path file = folder.resolve(relative);
-                if (Files.exists(file))
+                if (limits.is_usable(file, this.includePaths))
                     return SourceFile.local(file);
             }
             Path absolute = Paths.get(ps);
-            if (absolute.getRoot() != null && Files.exists(absolute))
+            if (absolute.getRoot() != null && limits.is_usable(absolute, this.includePaths))
                 return SourceFile.local(absolute);
         } catch (InvalidPathException e) {
             // Can't be a file
         }
-        throw new FileNotFoundException(String.format("Can not resolve '%s'", ps));
+        // Doesn't tell if the file exists.
+        throw new FileNotFoundException(String.format(limits.has_file_limits()
+                ? "Can not resolve '%s', it's missing or not allowed, see option '-%s'"
+                : "Can not resolve '%s'", ps, AccessLimits.FOLDERS_ARGUMENT.name));
+    }
+
+    /**
+     * Returns true if the file exists and is allowed.
+     */
+    boolean is_usable(@NotNull Path file, @NotNull AccessLimits limits) {
+        return limits.is_usable(file, this.includePaths);
     }
 
     /**

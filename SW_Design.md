@@ -102,6 +102,10 @@ don't affect the delays.
 The [FsmServer](src/main/java/com/bw/fsm/FsmServer.java) keeps uploaded FSMs ("packages") in memory and starts them as "runs". A run consists of the
 started session and all sessions that are invoked by it. Sessions of different runs can't send events to each other, except by other I/O processors.
 
+Uploaded FSMs can only access what is allowed by the [AccessLimits](src/main/java/com/bw/fsm/AccessLimits.java) of the server. The limits belong to the run: each run
+has its own `FsmExecutor`, which passes them to the reader of all invoked FSMs. Files are checked in `IncludePaths`, web addresses with all their redirections in `AccessLimits`
+and the targets of events in the `WebSocketEndpoint`.
+
 ### Traces
 
 A _trace_ is the message that something has happened inside a session, e.g. "state `red` was entered" or "event `next` was received".

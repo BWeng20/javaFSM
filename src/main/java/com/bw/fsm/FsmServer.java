@@ -22,9 +22,10 @@ import java.util.regex.Pattern;
  * Each start creates a "run": the started session with all sessions that are invoked by it, directly or indirectly.
  * Runs can't send events to each other, except by other I/O processors and by the addresses of a
  * {@link com.bw.fsm.eventIoProcessor.RemoteEndpoint}.<br>
- * All runs use the same I/O processors and custom actions.
+ * All runs use the same I/O processors and custom actions.<br>
+ * Uploaded FSMs can only use what is allowed by the {@link AccessLimits}, the ones of
+ * {@link #add_document(String)} can use everything.
  */
-// TODO: Global restrictions, e.g. which files and web addresses can be used by FSMs.
 public final class FsmServer {
 
     /**
@@ -82,12 +83,14 @@ public final class FsmServer {
      *
      * @param default_name Used if the run gets no name.
      */
-    private record Prepared(@NotNull String package_name, int version, @NotNull String default_name, @NotNull Fsm fsm) {
+    private record Prepared(@NotNull String package_name, int version, @NotNull String default_name, @NotNull Fsm fsm,
+                            @NotNull AccessLimits limits) {
     }
 
     private final FsmExecutor executor;
     private final ActionWrapper actions;
     private final TraceMode trace;
+    private final AccessLimits upload_limits;
 
     /**
      * All versions of the packages by name. The first version is 1.
@@ -100,7 +103,19 @@ public final class FsmServer {
      */
     private int restarts = 0;
 
+    /**
+     * Creates a server with {@link AccessLimits#STRICT} for uploaded FSMs.
+     */
     public FsmServer(@NotNull FsmExecutor executor, @NotNull ActionWrapper actions, @NotNull TraceMode trace) {
+        this(executor, actions, trace, AccessLimits.STRICT);
+    }
+
+    /**
+     * @param upload_limits What uploaded FSMs and all FSMs invoked by them can access.
+     */
+    public FsmServer(@NotNull FsmExecutor executor, @NotNull ActionWrapper actions, @NotNull TraceMode trace,
+                     @NotNull AccessLimits upload_limits) {
+        this.upload_limits = upload_limits;
         this.executor = executor;
         this.actions = actions;
         this.trace = trace;
@@ -144,7 +159,7 @@ public final class FsmServer {
             return;
         final Fsm fsm;
         try {
-            fsm = executor.create_reader().parse_from_source_file(file);
+            fsm = executor.create_reader(upload_limits).parse_from_source_file(file);
         } catch (IOException | RuntimeException e) {
             errors.add(String.format("%s: %s", file, get_message(e)));
             return;
@@ -154,7 +169,8 @@ public final class FsmServer {
                 if (invoke.src == null || invoke.src.is_empty())
                     continue;
                 try {
-                    final SourceFile child = executor.create_reader().find_file(invoke.src.toString(), file);
+                    final SourceFile child = executor.create_reader(upload_limits)
+                            .find_file(invoke.src.toString(), file);
                     if (child == null)
                         continue;
                     if (!child.is_binary())
@@ -264,10 +280,12 @@ public final class FsmServer {
             if (source.content == null) {
                 fsm = executor.load(source.uri, null);
             } else {
-                fsm = executor.create_reader().parse_from_source_file(SourceFile.main_of(source.content));
+                fsm = executor.create_reader(upload_limits).parse_from_source_file(SourceFile.main_of(source.content));
                 fsm.file = source.content.get_main();
             }
-            return new Prepared(name, used_version, source.content == null ? get_name_of_file(name) : name, fsm);
+            return source.content == null
+                    ? new Prepared(name, used_version, get_name_of_file(name), fsm, AccessLimits.UNLIMITED)
+                    : new Prepared(name, used_version, name, fsm, upload_limits);
         } catch (IOException | RuntimeException e) {
             throw new RequestException(String.format("Can't read '%s': %s", name, get_message(e)));
         }
@@ -280,7 +298,7 @@ public final class FsmServer {
             throw new RequestException(String.format("The name '%s' is already used", name));
         final Run run = new Run(RUN_ID_COUNTER.getAndIncrement());
         final ScxmlSession session = prepared.fsm.start_fsm_with_data(
-                actions, new FsmExecutor(executor, run), data, trace);
+                actions, new FsmExecutor(executor, run, prepared.limits), data, trace);
         executor.set_session_name(session.session_id, name == null ? prepared.default_name : name);
         final RunEntry entry = new RunEntry(run, name, prepared.package_name, prepared.version, session.session_id);
         runs.put(run.id, entry);
