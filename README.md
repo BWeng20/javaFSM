@@ -4,7 +4,7 @@
 
 
 For a RUST version of the same implementation see [ruFSM](https://github.com/BWeng20/ruFSM).<br>
-Both versions (if productive) will have the same features and API and can in fact work together.
+Both versions have the same features and API and can in fact work together.
 
 This project implements an embeddable and extendable Harel Statechart interpreter.</br>
 Multiple state machines can be read into the runtime and executed in parallel.
@@ -61,7 +61,7 @@ Build them via their gradle tasks - the tasks also support creating distribution
 | javaFSM-minimal       | A minimal build without ECMA support and without traceing.                                               |
 | javaFSM-trace         | A build with traces of sessions, states, transitions and events.                                         |
 | javaFSM-test          | A build to execute the W3C Test suit and to debug the runtime itself, with all debug output and traces.  |
-| javaFSM-webSocket     | Exchanges events with FSMs of other programs, see [Events of other Programs](#events-of-other-programs). |
+| javaFSM-webSocket     | Exchanges events with FSMs of other programs, see [Event I/O Processors](#event-io-processors).         |
 | javaFSM-traceServer   | A tool to execute FSMs that can be monitored and controlled, see [Trace Server](#trace-server).          |
 | javaFSM-traceServerUI | A UI to monitor and control running FSMs, see [Trace UI](#trace-ui).                                     |
 | javaFSM-editor        | A graphical editor for SCXML files, see [Graphical Editor](#graphical-editor).                           |
@@ -144,7 +144,7 @@ FSMs that are specified as argument can use all files and web addresses. Uploade
 |-------------------------------------------------------------|---------------------------------------------------------------------|-----------------------------------------------|
 | Files: scripts, data, includes and invoked FSMs             | Files of the uploaded package and of the folders of `-includePaths` | `-access:folders <paths>`                     |
 | The same from the web                                       | None                                                                | `-access:web https://example.com/scripts/`    |
-| [Events to other programs](#events-of-other-programs)       | Programs on the same computer                                       | `-access:events ws://example.com:5600`        |
+| [Events to other programs](#event-io-processors)            | Programs on the same computer                                       | `-access:events ws://example.com:5600`        |
 
 Several addresses are separated by commas, use quotes in this case. A web address allows all addresses that start with it. All three options
 accept `all`. Answers to a received event are always possible as long as the other program is connected.
@@ -268,40 +268,67 @@ The paths are separated by the path separator of the system, ";" for Windows and
 
 Limits: the list of transitions below a state can't be moved separately.
 
-## Events of other Programs
+## Event I/O Processors
 
-FSMs can send events to FSMs of other programs with a normal `<send>`, the target is an address:
+Event I/O Processors transport the events of `<send>` to other sessions or programs. These are supported:
+
+| Processor            | `type` of `<send>`                                                 | Receivers                                                                           | Needed Subproject   |
+|----------------------|--------------------------------------------------------------------|-------------------------------------------------------------------------------------|---------------------|
+| SCXML                | none, `scxml` or `http://www.w3.org/TR/scxml/#SCXMLEventProcessor` | The own session, its parent, invoked sessions and other sessions of the same program | always available    |
+| SCXML with WebSocket | the same                                                           | Also FSMs of other programs, by WebSocket or domain socket                          | `javaFSM-webSocket` |
+
+The Basic HTTP Event I/O Processor of the W3C is not implemented, in contrast to [rFSM](https://github.com/BWeng20/ruFSM#event-io-processors).
+
+**Selection:** at runtime, the attribute `type` (or `typeexpr`) of each `<send>` selects the processor. Without it, the SCXML processor is used.
+WebSocket has no own type, here the SCXML processor decides by the target:
 
 ```xml
+<!-- To the own session, to the parent and to an FSM of another program -->
+<send event="next"/>
+<send target="#_parent" event="next"/>
 <send target="ws://127.0.0.1:5600/light" event="next"/>
 ```
 
-The receiver can answer with `targetexpr="_event.origin"`. The protocol, the addresses and all rules are described in the 
-[Event Protocol](https://github.com/BWeng20/ruFSM/blob/main/doc/EventProtocol.md) of rFSM, so FSMs of both projects can exchange events.
+If the type is unknown, the sender gets `error.execution`. The same happens for `ws:` targets if WebSocket is not used.
+If the event can't be delivered, the sender gets `error.communication`.
 
-The [tool](#trace-server) contains this feature. This starts the same FSM two times, other programs reach them by 
+**Receiving:** the system variable `_ioprocessors` contains the available processors and the address of the session for each of them,
+e.g. `_ioprocessors['scxml'].location`. The receiver of an event can answer with `targetexpr="_event.origin"`.
+In the FSM server, sessions of different [runs](SW_Design.md#packages-and-runs) can only reach each other by WebSocket.
+
+### WebSocket and Domain Sockets
+
+The protocol, the addresses and all rules are described in the [Event Protocol](https://github.com/BWeng20/ruFSM/blob/main/doc/EventProtocol.md)
+of rFSM, so FSMs of both projects can exchange events.
+
+The [tool](#trace-server) contains this feature. This starts the same FSM two times, other programs reach them by
 `ws://127.0.0.1:5600/bernd` and `ws://127.0.0.1:5600/anna`:
 
 ```
 gradlew :javaFSM-traceServer:run --args="-ws:port 5600 bernd=light.scxml anna=light.scxml"
 ```
 
-Without `-ws:port`, FSMs can only send events and get answers. With `-ws:token <text>`, all programs need the same token.
+Without an own name, it is the name of the package in the [FsmServer](src/main/java/com/bw/fsm/FsmServer.java) or the name of the file
+without its extension.
 
-Programs on the same computer can also use a domain socket, which is faster: start the receiver with a path, e.g. 
-`-ws:port /run/user/1000/fsm.sock`, and send to `ws+unix:///run/user/1000/fsm.sock:/bernd`. This also works on Windows.
++ Without `-ws:port`, FSMs can only send events and get answers.
++ With `-ws:token <text>`, all programs need the same token.
++ Programs on the same computer can also use a domain socket, which is faster: start the receiver with a path, e.g.
+  `-ws:port /run/user/1000/fsm.sock`, and send to `ws+unix:///run/user/1000/fsm.sock:/bernd`. This also works on Windows.
 
-To use it in your own program, add the subproject `javaFSM-webSocket` and start it before the first session:
+### Processors in your own Programs
+
+A new `FsmExecutor` only contains the SCXML processor. To use WebSocket, add the subproject `javaFSM-webSocket` and start it before the first session:
 
 ```java
 WebSocketEndpoint.start(WebSocketOptions.local(5600, null), executor);
 ```
 
-`WebSocketOptions.local` also accepts the `Path` of a domain socket.
-
-The name of a session is the name of the package in the [FsmServer](src/main/java/com/bw/fsm/FsmServer.java) or the name of 
-the file without its extension. Use `FsmExecutor.set_session_name` to set your own one. 
+`WebSocketOptions.local` also accepts the `Path` of a domain socket. Use `FsmExecutor.set_session_name` to set the name of a session.
 `FsmExecutor.shutdown` waits up to two seconds until the last events are delivered.
+
+Own processors extend the class [EventIOProcessor](src/main/java/com/bw/fsm/eventIoProcessor/EventIOProcessor.java) and are added by
+`FsmExecutor.add_processor` before the FSM is started. Their `get_types` returns the values of `type` that select them.
 
 ## How To Use
 
@@ -359,4 +386,4 @@ repository start page.
 
 More complex tests are done by test scripts that executes SCXML-files provided by the W3C.</br>
 Currently, the project passed all 160 of the mandatory automated tests from the W3C test-suite.
-For the detailed test process see [W3C Test Readme](W3C_TESTS_README.md) and for the results [Test Report](w3ctest/REPORT.MD).
+For the detailed test process see [W3C Test Readme](W3C_TESTS_README.md) and for the results [Test Report](W3C_TEST_REPORT.MD).

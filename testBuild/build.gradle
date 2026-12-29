@@ -72,7 +72,7 @@ tasks.register('w3cTestWithOptionals', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath + sourceSets.main.runtimeClasspath
 
     // jvmArgs = ['-Xmx512m']
-    args = [layout.projectDirectory.asFile.absolutePath + '/w3ctest', "-report", layout.projectDirectory.asFile.absolutePath + "/W3C_TEST_REPORT.MD", "-parallel", "-logOnlyFailure", "-optionals"]
+    args = [layout.projectDirectory.asFile.absolutePath + '/../w3ctest', "-report", layout.projectDirectory.asFile.absolutePath + "/../W3C_TEST_REPORT.MD", "-parallel", "-logOnlyFailure", "-optionals"]
 }
 
 sourceSets {

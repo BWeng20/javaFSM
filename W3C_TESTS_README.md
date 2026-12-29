@@ -11,7 +11,9 @@ The run the default test application, use the gradle task `w3cTest` of subprojec
 It will print the progress to the console.<br> 
 Log output of each test is also redirected to a file in folder "w3ctest/logs".<br>
 
-This task also writes the report-file, see the link below _Current status_.
+The task `w3cTestWithOptionals` also executes the optional tests. It fails, as not all of them succeed, see [Current status](#current-status).
+
+Both tasks write the report file `W3C_TEST_REPORT.MD`. The one in the repository was written by `w3cTestWithOptionals`, so use this task to update it.
 
 ### Manually call
 
@@ -27,7 +29,7 @@ During development, it is useful to manually call these tests.
 | `-parallel`       | Use a parallel stream to process the tests.<br> Without this option the tests waits for each FSM to terminate.<br> The order of execution of different tests is not deterministic.<br>Useful for pipelines.                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `-optionals`      | Run also the tests in "optional_scxml".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `-help`           | Prints usage message and exists.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `-report <file>`  | Creates a report file (not yet).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `-report <file>`  | Writes the results of all executed tests to this file, as Markdown.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `testDirectory`   | Folder to put all tests files.<br> Must contain at least the test-config "test_config.json".<br>Created sub-folders:<br><ul><li>`logs`: main and test logs. One for each test file</li><li>`txml`: downloaded manifest, transformation and test files</li><li>`scxml`: transformed scxml test files</li><li>`dependencies`: downloaded includes</li><li>`dependencies/scxml`: transformed includes</li><li>`manual_txml`: downloaded manual tests</li><li>`manual_scxml`: transformed manual tests (not used)</li><li>`optional_txml`: downloaded optional tests</li><li>`optional_scxml`: transformed optional tests (not used)</li></ul> |
 
 Very useful if fixing broken w3c tests after some "minor" change in your data model implementation:<br>
@@ -66,6 +68,9 @@ All transformed test-files in the folder `w3ctest/scxml` and (with `-optionals`)
 
 ## Current status
 
-The following table gives the current test result for javaFSM:
+The current test results for javaFSM: [W3C_TEST_REPORT.MD](W3C_TEST_REPORT.MD)
 
-[REPORT.MD](w3ctest/REPORT.MD)
+All mandatory tests succeed. The optional tests that fail need features that javaFSM doesn't support:
+
++ The Basic HTTP Event I/O Processor: tests 201, 509, 510, 518, 519, 520, 522, 531, 532, 534, 567 and 577.
++ XML data as DOM object in ECMAScript: tests 557 and 561.

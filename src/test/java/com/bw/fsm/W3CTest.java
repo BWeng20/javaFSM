@@ -13,6 +13,7 @@ import java.nio.file.StandardOpenOption;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 /**
@@ -20,8 +21,9 @@ import java.util.stream.Stream;
  */
 public class W3CTest {
 
-    static int succeededCount = 0;
-    static int failedCount = 0;
+    // The tests can run in parallel.
+    static final AtomicInteger succeededCount = new AtomicInteger();
+    static final AtomicInteger failedCount = new AtomicInteger();
 
     public static void usage(PrintStream os) {
         os.println(
@@ -53,7 +55,7 @@ public class W3CTest {
                         
                             -help           Prints this message and exists.
                         
-                            -report         Creates a report file (not yet).
+                            -report <file>  Writes the results of all executed tests to this file, as Markdown.
                         
                             testDirectory   Folder to store all tests files.
                                             Must contain at least the test-config "test_config.json".
@@ -71,7 +73,7 @@ public class W3CTest {
                         Examples:
                         
                         In a CI/CD pipeline you may want:
-                           java com.bw.fsm.W3CTest w3cTests w3cTestReport.md -parallel -optionals
+                           java com.bw.fsm.W3CTest w3cTests -report w3cTestReport.md -parallel -optionals
                         
                         During local development to test your code you may want (after an initial full run):
                            java com.bw.fsm.W3CTest w3cTests -dry -logOnlyFailure -stopOnError
@@ -178,6 +180,7 @@ public class W3CTest {
             log = Log.getPrintStream();
         }
 
+        final W3CTestReport report = new W3CTestReport();
         try {
             TestSpecification config = Tester.load_test_config(testDirectory.resolve("test_config.json"));
 
@@ -185,7 +188,7 @@ public class W3CTest {
 
             s.forEach(scxmlFile -> {
 
-                if (stopOnError && failedCount > 0)
+                if (stopOnError && failedCount.get() > 0)
                     return;
 
                 ByteArrayOutputStream os = null;
@@ -199,17 +202,20 @@ public class W3CTest {
                     if (tester.runTest(Tester.load_fsm(scxmlFile, includePaths), includePaths, TraceMode.ALL)) {
                         log.println("===== Test " + scxmlFile + " succeeded");
                         succeeded = true;
-                        ++succeededCount;
+                        succeededCount.incrementAndGet();
                     } else {
                         log.println("===== Test " + scxmlFile + " failed");
-                        ++failedCount;
+                        failedCount.incrementAndGet();
                     }
-                } catch (Exception e) {
+                } catch (Exception | InternalError e) {
+                    // "InternalError" is used by Log.panic.
                     log.println("===== Test " + scxmlFile + " failed due to exception: " + e);
                     Log.exception("===== Test " + scxmlFile + " failed due to exception.", e);
-                    ++failedCount;
+                    failedCount.incrementAndGet();
                 } finally {
                     Log.releaseStream();
+                    report.add(scxmlFile.startsWith(downloader.optionalScxml) ? "Optional Tests" : "Mandatory Tests",
+                            scxmlFile, succeeded);
                     if (os != null) {
                         if (!(logOnlyFailure && succeeded)) {
                             if (dry)
@@ -228,7 +234,17 @@ public class W3CTest {
 
         } catch (Exception e) {
             Log.exception("Failed in Test loop.", e);
-            ++failedCount;
+            failedCount.incrementAndGet();
+        }
+
+        if (reportFile != null && !dry) {
+            try {
+                report.write(reportFile);
+                log.println("Report written to " + reportFile);
+            } catch (IOException e) {
+                log.println("Failed to write report '" + reportFile + "': " + e);
+                failedCount.incrementAndGet();
+            }
         }
 
         // Ensure console stream are in sync
@@ -241,7 +257,7 @@ public class W3CTest {
 
         if (logPrintStream != null)
             logPrintStream.close();
-        System.exit(failedCount > 0 ? 1 : 0);
+        System.exit(failedCount.get() > 0 ? 1 : 0);
 
     }
 }
