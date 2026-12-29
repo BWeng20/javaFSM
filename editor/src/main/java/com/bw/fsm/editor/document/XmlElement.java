@@ -52,10 +52,17 @@ final class XmlElement {
     }
 
     /**
+     * True for the root of a text that has no root element. It has no tags and can't get attributes.
+     */
+    boolean isVirtual() {
+        return name.isEmpty();
+    }
+
+    /**
      * True for elements like &lt;state/>.
      */
     boolean hasNoEndTag() {
-        return contentEnd == end;
+        return contentEnd == end && !isVirtual();
     }
 
     @Nullable XmlAttribute getAttribute(@NotNull String attributeName) {

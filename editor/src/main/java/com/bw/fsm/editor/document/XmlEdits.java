@@ -53,6 +53,9 @@ final class XmlEdits {
      */
     void setAttribute(@NotNull XmlElement element, @NotNull String name, @Nullable String value) {
         checkOwner(element);
+        if (element.isVirtual()) {
+            throw new IllegalArgumentException("There is no element for the attribute \"" + name + '"');
+        }
         XmlAttribute old = element.getAttribute(name);
         if (value == null) {
             if (old != null) {
@@ -183,6 +186,9 @@ final class XmlEdits {
     }
 
     private @NotNull String getFormattedContent(@NotNull XmlElement parent, @NotNull String xml) {
+        if (parent.isVirtual()) {
+            return (parent.contentStart == 0 ? "" : lineBreak) + format(xml, "") + lineBreak;
+        }
         String indent = getIndent(parent);
         String innerIndent = indent + getIndentStep();
         return lineBreak + innerIndent + format(xml, innerIndent) + lineBreak + indent;

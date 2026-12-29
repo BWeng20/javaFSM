@@ -2,6 +2,7 @@ package com.bw.fsm.editor.view;
 
 import com.bw.fsm.editor.document.PosAndBounds;
 import com.bw.fsm.editor.document.StateNode;
+import com.bw.fsm.editor.view.TextPlacement.Side;
 import com.bw.graph.Alignment;
 import com.bw.graph.VisualModel;
 import com.bw.graph.editor.action.EditAction;
@@ -28,6 +29,8 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -54,6 +57,11 @@ public class StateVisual extends GenericPrimitiveVisual {
      * The connectors at this state.
      */
     private final List<ConnectorVisual> _connectors = new ArrayList<>();
+    /**
+     * The transitions that start at this state.
+     */
+    private final List<TransitionVisual> _transitionsWithText = new ArrayList<>();
+    private final List<Slot> _slots = new ArrayList<>();
     /**
      * Bounds before the size was changed. Null if the size is not changed by the user at the moment.
      */
@@ -274,19 +282,31 @@ public class StateVisual extends GenericPrimitiveVisual {
     }
 
     /**
-     * The sides of a state where transitions can be connected.
-     */
-    private enum Side {
-        LEFT, RIGHT, TOP, BOTTOM
-    }
-
-    /**
      * A connector without a stored position.
      *
+     * @param edge      The edge the connector belongs to.
      * @param connector The connector.
      * @param other     The point the edge leads to: the next point of the path or the center of the visuals at the other end.
      */
-    private record OpenConnector(@NotNull ConnectorVisual connector, @NotNull Point2D.Double other) {
+    private record OpenConnector(@NotNull EdgeVisual edge, @NotNull ConnectorVisual connector,
+                                 @NotNull Point2D.Double other) {
+
+        boolean hasText() {
+            return edge instanceof TransitionVisual transition && connector == edge.getSourceConnector()
+                    && transition.hasText();
+        }
+
+        float getNeededHeight() {
+            return hasText() ? ((TransitionVisual) edge).getNeededHeight() : TransitionVisual.EDGE_HEIGHT;
+        }
+    }
+
+    /**
+     * The vertical space for a transition with text.
+     *
+     * @param height The height that is needed.
+     */
+    private record Slot(@NotNull TransitionVisual transition, float start, float end, float height) {
     }
 
     private static @NotNull Point2D.Double getCenter(@NotNull List<Visual> visuals) {
@@ -310,7 +330,10 @@ public class StateVisual extends GenericPrimitiveVisual {
         return point == null ? getCenter(visuals) : new Point2D.Double(point.x, point.y);
     }
 
-    private @NotNull Side getSide(@NotNull Point2D.Double other) {
+    /**
+     * Gets the side that shows to a point.
+     */
+    @NotNull Side getSide(@NotNull Point2D.Double other) {
         Rectangle2D.Float bounds = getPosAndBounds().bounds();
         if (other.x > bounds.getMaxX()) {
             return Side.RIGHT;
@@ -330,17 +353,21 @@ public class StateVisual extends GenericPrimitiveVisual {
         edgeVisuals.stream().flatMap(edge -> Stream.concat(Stream.of(edge.getSourceConnector()),
                         edge.getTargetConnectors().stream()))
                 .filter(connector -> connector.getParentVisual() == this).forEach(_connectors::add);
+        edgeVisuals.stream().filter(edge -> edge.getSourceConnector().getParentVisual() == this
+                        && edge instanceof TransitionVisual transition && transition.hasText())
+                .map(TransitionVisual.class::cast).forEach(_transitionsWithText::add);
         Map<Side, List<OpenConnector>> sides = new EnumMap<>(Side.class);
         for (EdgeVisual edgeVisual : edgeVisuals) {
             ConnectorVisual source = edgeVisual.getSourceConnector();
             if (source.getParentVisual() == this && source.getRelativePosition() == null) {
                 Point2D.Double other = getOther(edgeVisual, source, edgeVisual.getTargetVisuals());
-                sides.computeIfAbsent(getSide(other), side -> new ArrayList<>()).add(new OpenConnector(source, other));
+                sides.computeIfAbsent(getSide(other), side -> new ArrayList<>()).add(new OpenConnector(edgeVisual, source, other));
             }
             for (ConnectorVisual target : edgeVisual.getTargetConnectors()) {
                 if (target.getParentVisual() == this && target.getRelativePosition() == null) {
                     Point2D.Double other = getOther(edgeVisual, target, List.of(source.getParentVisual()));
-                    sides.computeIfAbsent(getSide(other), side -> new ArrayList<>()).add(new OpenConnector(target, other));
+                    sides.computeIfAbsent(getSide(other), side -> new ArrayList<>())
+                            .add(new OpenConnector(edgeVisual, target, other));
                 }
             }
         }
@@ -348,12 +375,13 @@ public class StateVisual extends GenericPrimitiveVisual {
     }
 
     private void placeConnectors(@NotNull Side side, @NotNull List<OpenConnector> connectors) {
-        boolean isVertical = side == Side.LEFT || side == Side.RIGHT;
+        boolean isVertical = side.isVertical();
         connectors.sort(Comparator.comparingDouble(c -> isVertical ? c.other().y : c.other().x));
         InsetsFloat insets = _configuration._innerModelBoxInsets;
-        float distance = (isVertical ? _size._height : _size._width) / connectors.size();
-        float position = distance / 2f;
-        for (OpenConnector open : connectors) {
+        List<Float> positions = isVertical ? getVerticalPositions(connectors) : getPositions(_size._width, connectors.size());
+        for (int i = 0; i < connectors.size(); ++i) {
+            OpenConnector open = connectors.get(i);
+            float position = positions.get(i);
             // If the real target is an inner state, the edge ends at the image of the inner states.
             boolean isInner = open.connector().getTargetedParentChild() != null;
             switch (side) {
@@ -364,8 +392,93 @@ public class StateVisual extends GenericPrimitiveVisual {
                 case BOTTOM -> open.connector().setRelativePosition(position,
                         _size._height - (isInner ? insets._bottom : 0));
             }
-            position += distance;
         }
+    }
+
+    private static @NotNull List<Float> getPositions(float length, int count) {
+        return IntStream.range(0, count).mapToObj(i -> length * (i + 0.5f) / count).toList();
+    }
+
+    /**
+     * Each connector gets the space that is needed for its text.
+     */
+    private @NotNull List<Float> getVerticalPositions(@NotNull List<OpenConnector> connectors) {
+        float distance = _size._height / connectors.size();
+        if (connectors.stream().noneMatch(open -> open.hasText() && 2 * open.getNeededHeight() > distance)) {
+            return getPositions(_size._height, connectors.size());
+        }
+        float border = getConnectorBorder();
+        float length = _size._height - 2 * border;
+        float needed = (float) connectors.stream().mapToDouble(OpenConnector::getNeededHeight).sum();
+        float scale = Math.min(1, length / needed);
+        float extra = Math.max(0, length - needed) / connectors.size();
+        List<Float> positions = new ArrayList<>();
+        float start = border;
+        for (OpenConnector open : connectors) {
+            float height = open.getNeededHeight() * scale;
+            float end = start + height + extra;
+            positions.add((start + end) / 2);
+            if (open.hasText()) {
+                _slots.add(new Slot((TransitionVisual) open.edge(), start, end, height));
+            }
+            start = end;
+        }
+        return positions;
+    }
+
+    /**
+     * Moves the transitions inside of their space, so there is enough of it for the text. This depends on the direction
+     * of the transition, so all connectors have to be placed before.
+     */
+    void alignConnectors() {
+        for (Slot slot : _slots) {
+            ConnectorVisual connector = slot.transition().getSourceConnector();
+            Point2D.Float position = connector.getRelativePosition();
+            // The text is below edges that go up
+            float y = slot.transition().isUpward() ? Math.min(position.y, slot.end() - slot.height())
+                    : Math.max(position.y, slot.start() + slot.height());
+            connector.setRelativePosition(position.x, y);
+        }
+        _slots.clear();
+    }
+
+    /**
+     * Connectors shall not be placed at the round corners.
+     */
+    private float getConnectorBorder() {
+        return _configuration._stateCornerArcSize / 2;
+    }
+
+    /**
+     * Enlarges the state if there are too many transitions at one side.
+     *
+     * @param needed The height that is needed for the transitions.
+     * @return True if the state was too small.
+     */
+    boolean enlargeFor(float needed) {
+        if (needed + 2 * getConnectorBorder() <= _size._height) {
+            return false;
+        }
+        _size._height = needed + 2 * getConnectorBorder();
+        removeAllDrawingPrimitives();
+        createPrimitives(_childModel, _editable);
+        return true;
+    }
+
+    /**
+     * Gets the bounds for the text of a transition that starts here. All texts at this state share the space.
+     */
+    @NotNull Rectangle2D.Float getTextBounds(@NotNull TransitionVisual transition) {
+        TransitionVisual.TextPlace place = transition.getTextPlace();
+        Rectangle2D.Float bounds = place.bounds();
+        // The order must not depend on the transition, otherwise two texts could get the same place.
+        Map<Side, List<Rectangle2D.Float>> texts = _transitionsWithText.stream()
+                .map(other -> other == transition ? place : other.getTextPlace())
+                .sorted(Comparator.comparingDouble(TransitionVisual.TextPlace::sourceY))
+                .collect(Collectors.groupingBy(TransitionVisual.TextPlace::side,
+                        Collectors.mapping(TransitionVisual.TextPlace::bounds, Collectors.toList())));
+        return new Rectangle2D.Float(bounds.x, bounds.y + TextPlacement.getOffsets(texts).getOrDefault(bounds, 0f),
+                bounds.width, bounds.height);
     }
 
     /**

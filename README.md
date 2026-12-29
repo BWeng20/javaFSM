@@ -249,10 +249,22 @@ The layout is stored inside the SCXML file, by additional attributes with the na
 | `path-control-pos` | transition                      | Control points of the path, only with a single target.                  |
 
 States without position are arranged automatically, in the direction of the transitions from left to right. "Arrange States" in the 
-context menu removes all stored positions and sizes of the shown diagram and arranges it again.
+context menu removes all stored positions and sizes of the shown diagram and arranges it again. States with many transitions get more space for 
+their texts.
 
-The content of included files (`xi:include`) is shown in gray and can only be changed in these files. They are searched relative to the file 
-that contains them, the include paths are not used.
+The content of included files (`xi:include`) is shown in gray and can only be changed in these files. "Open ..." in the context menu of a gray 
+state or transition opens the file that contains it. Such files are also edited if they have no `<scxml>` element, but they need at least 
+one state. Their initial state is defined by the file that includes them. Positions that are stored in such a file are used by all diagrams 
+that include it.
+
+Included files are searched like by the runtime: relative to the file that includes them, then in the include paths. These are set with 
+"Include Paths..." in the "File" menu or by an option, also for the export:
+
+```
+editor/build/install/fsm-editor/bin/fsm-editor -includePaths "lib;other/lib" file.scxml
+```
+
+The paths are separated by the path separator of the system, ";" for Windows and ":" for others.
 
 Limits: the list of transitions below a state can't be moved separately.
 

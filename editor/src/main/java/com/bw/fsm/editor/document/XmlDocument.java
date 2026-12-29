@@ -9,11 +9,15 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import java.io.StringReader;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The structure of an XML text with the positions of all elements and attributes.
  */
 final class XmlDocument {
+
+    private static final Pattern XML_DECLARATION = Pattern.compile("^\\s*<\\?xml\\s[^>]*\\?>");
 
     final String text;
     final XmlElement root;
@@ -28,7 +32,42 @@ final class XmlDocument {
     XmlDocument(@NotNull String text) throws DocumentException {
         checkWellFormed(text);
         this.text = text;
-        this.root = readElements();
+        this.root = readElements(null);
+    }
+
+    /**
+     * @param root The virtual root.
+     */
+    private XmlDocument(@NotNull String text, @NotNull XmlElement root) {
+        this.text = text;
+        this.root = root;
+        readElements(root);
+    }
+
+    /**
+     * Reads a text that possibly has several elements at the top level, like the files for "xi:include".
+     *
+     * @return The document, its root is virtual.
+     * @throws DocumentException If the text is not well-formed or contains text outside of elements.
+     */
+    static @NotNull XmlDocument parseFragment(@NotNull String text) throws DocumentException {
+        checkContent(removeDeclaration(text), Map.of());
+        XmlElement root = new XmlElement("", null, 0, 0);
+        Matcher declaration = XML_DECLARATION.matcher(text);
+        root.contentStart = declaration.find() ? declaration.end() : 0;
+        root.contentEnd = root.end = text.length();
+        return new XmlDocument(text, root);
+    }
+
+    static @NotNull String removeDeclaration(@NotNull String text) {
+        return XML_DECLARATION.matcher(text).replaceFirst("");
+    }
+
+    /**
+     * Reads a changed version of this document.
+     */
+    @NotNull XmlDocument parseChanged(@NotNull String newText) throws DocumentException {
+        return root.isVirtual() ? parseFragment(newText) : new XmlDocument(newText);
     }
 
     /**
@@ -39,6 +78,14 @@ final class XmlDocument {
      * @throws DocumentException If the text is not well-formed or contains text outside of elements.
      */
     static @NotNull XmlDocument parseContent(@NotNull String content, @NotNull Map<String, String> namespaces)
+            throws DocumentException {
+        return new XmlDocument(checkContent(content, namespaces));
+    }
+
+    /**
+     * @return The text with a root element.
+     */
+    private static @NotNull String checkContent(@NotNull String content, @NotNull Map<String, String> namespaces)
             throws DocumentException {
         StringBuilder start = new StringBuilder("<content");
         namespaces.forEach((prefix, namespace) -> start.append(" xmlns").append(prefix.isEmpty() ? "" : ":")
@@ -69,7 +116,7 @@ final class XmlDocument {
             throw new DocumentException("Line " + e.getLocation().getLineNumber() + ": "
                     + (position < 0 ? message : message.substring(position + "Message: ".length())), e);
         }
-        return new XmlDocument(all);
+        return all;
     }
 
     private static @NotNull XMLStreamReader createReader(@NotNull String text) throws XMLStreamException {
@@ -80,7 +127,7 @@ final class XmlDocument {
     }
 
     /**
-     * Also finds all errors, so {@link #readElements()} can rely on a correct syntax.
+     * Also finds all errors, so {@link #readElements(XmlElement)} can rely on a correct syntax.
      */
     private static void checkWellFormed(@NotNull String text) throws DocumentException {
         try {
@@ -93,9 +140,11 @@ final class XmlDocument {
         }
     }
 
-    private @NotNull XmlElement readElements() {
-        XmlElement first = null;
-        XmlElement current = null;
+    /**
+     * @param first The virtual root or null.
+     */
+    private @NotNull XmlElement readElements(@Nullable XmlElement first) {
+        XmlElement current = first;
         while ((position = text.indexOf('<', position)) >= 0) {
             if (text.startsWith("<?", position)) {
                 skipBehind("?>");

@@ -37,8 +37,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import javax.swing.JComponent;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -83,6 +86,11 @@ public class FsmGraphPanelTest {
             @Override
             public void message(String message) {
                 messages.add(message);
+            }
+
+            @Override
+            public void openIncludedFile(Path file, String stateId) {
+                messages.add("open " + file.getFileName() + " " + stateId);
             }
         }) {
             @Override
@@ -572,6 +580,13 @@ public class FsmGraphPanelTest {
             assertFalse(document.isModified());
             assertEquals(getBounds("i"), i);
             assertTrue(messages.getLast().contains("part.xml"), messages.toString());
+            // It can be opened instead
+            send(MouseEvent.MOUSE_PRESSED, i.getCenterX(), i.getCenterY(), 1);
+            send(MouseEvent.MOUSE_RELEASED, i.getCenterX(), i.getCenterY(), 1);
+            JPopupMenu menu = panel.createPopup(new Point2D.Float());
+            assertFalse(menu.getComponent(0).isEnabled());
+            ((JMenuItem) menu.getComponent(1)).doClick(0);
+            assertEquals(messages.getLast(), "open part.xml i");
             // No editor is opened
             pane.setDialogHandler(new TestDialogHandler(new ArrayList<>()));
             doubleClick(i.getCenterX(), i.y + 10);
@@ -587,6 +602,74 @@ public class FsmGraphPanelTest {
             Files.deleteIfExists(file);
             Files.delete(folder);
         }
+    }
+
+    @Test
+    public void fragmentIsEdited() throws Exception {
+        document = ScxmlDocument.open("<state id='a'><transition event='x' target='b'/></state>\n<state id='b'/>\n",
+                Path.of("part.xml"), List.of());
+        panel.setDocument(document);
+        paint();
+        assertTrue(pane.getModel().getVisuals().stream().noneMatch(StartVisual.class::isInstance));
+        Rectangle2D.Float a = getBounds("a");
+        drag(a.getCenterX(), a.getCenterY(), a.getCenterX() + 40, a.getCenterY() + 100);
+        assertEquals(getBounds("a").x, a.x + 40);
+        assertTrue(document.isFragment());
+        panel.showState("b");
+        assertEquals(((StateVisual) pane.getSelectedVisual()).getState(), document.getState("b"));
+        panel.showState("unknown");
+        panel.editContent();
+        assertTrue(messages.getLast().contains("part of a state machine"), messages.toString());
+    }
+
+    private List<Rectangle2D.Float> getTexts() {
+        return pane.getModel().getVisuals().stream()
+                .filter(visual -> visual instanceof TransitionVisual transition && transition.hasText())
+                .map(visual -> ((StateVisual) ((TransitionVisual) visual).getSourceVisual())
+                        .getTextBounds((TransitionVisual) visual)).toList();
+    }
+
+    private void checkTexts(int count) {
+        List<Rectangle2D.Float> texts = getTexts();
+        assertEquals(texts.size(), count);
+        for (int i = 0; i < texts.size(); ++i) {
+            for (int j = 0; j < i; ++j) {
+                assertFalse(texts.get(i).intersects(texts.get(j)), texts.get(i) + " and " + texts.get(j));
+            }
+        }
+    }
+
+    @Test
+    public void textsDontCoverEachOther() throws Exception {
+        String transitions = """
+                <transition event="e1.long.name" cond="x &gt; 1" target="b"/><transition event="e2" target="c"/>
+                <transition event="e3" target="b"/><transition event="e4" cond="y" target="d"/>
+                <transition event="e5" target="d"/><transition event="e6" cond="z" target="c"/>
+                """;
+        document = new ScxmlDocument("<scxml><state id='a'>" + transitions + "</state><state id='b'>"
+                + "<transition event='back' cond='ok' target='a'/></state><state id='c'/><state id='d'/></scxml>");
+        panel.setDocument(document);
+        checkTexts(7);
+        // There is enough space, so the size of the state is stored with the next change.
+        Rectangle2D.Float a = getBounds("a");
+        assertTrue(a.height > getBounds("c").height, a.toString());
+        paint();
+        drag(a.getCenterX(), a.getCenterY(), a.getCenterX() + 10, a.getCenterY());
+        assertEquals(getBounds("a").height, a.height);
+        checkTexts(7);
+
+        // The stored states are too small and at all sides
+        StringBuilder text = new StringBuilder("<scxml xmlns:md='http://berndwengenroth.de/GraphExtension/1.0'>"
+                + "<state id='a' md:pos='300 300 300 300 60 80'>");
+        Map<String, String> targets = Map.of("l", "50 300", "r", "550 300", "t", "300 50", "u", "300 600");
+        targets.keySet().forEach(target -> text.append(transitions.replaceAll("target=\"\\w\"", "target='" + target + "'")));
+        text.append("</state>");
+        targets.forEach((id, position) -> text.append("<state id='").append(id).append("' md:pos='").append(position)
+                .append(' ').append(position).append(" 60 80'/>"));
+        document = new ScxmlDocument(text.append("</scxml>").toString());
+        panel.setDocument(document);
+        assertEquals(getBounds("a").height, 80f);
+        checkTexts(24);
     }
 
     @Test

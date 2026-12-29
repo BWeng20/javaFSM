@@ -46,6 +46,7 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -77,6 +78,13 @@ public class FsmGraphPanel extends JPanel {
          * Something else to tell the user.
          */
         void message(@NotNull String message);
+
+        /**
+         * The user wants to edit an included file.
+         *
+         * @param stateId The state to show or null.
+         */
+        void openIncludedFile(@NotNull Path file, @Nullable String stateId);
     }
 
     /**
@@ -275,11 +283,24 @@ public class FsmGraphPanel extends JPanel {
      * Shows and selects the state or transition with a problem.
      */
     public void show(@NotNull Problem problem) {
-        StateNode state = problem.state();
+        show(problem.state(), problem.transition());
+    }
+
+    /**
+     * Shows and selects a state. Ignored if there is no such state.
+     */
+    public void showState(@NotNull String id) {
+        StateNode state = document.getState(id);
+        if (state != null) {
+            show(state, null);
+        }
+    }
+
+    private void show(@NotNull StateNode state, @Nullable TransitionNode transition) {
         show(state.getParent() == null ? state : state.getParent());
-        Visual visual = problem.transition() == null ? graph.getVisual(state)
+        Visual visual = transition == null ? graph.getVisual(state)
                 : pane.getModel().getVisuals().stream()
-                .filter(v -> getTransition(v) == problem.transition()).findFirst().orElse(null);
+                .filter(v -> getTransition(v) == transition).findFirst().orElse(null);
         if (visual != null) {
             pane.setSelectedVisual(visual);
             pane.scrollTo(visual);
@@ -297,7 +318,8 @@ public class FsmGraphPanel extends JPanel {
                 breadcrumbs.add(new JLabel(">"));
             }
             String name = node.getDisplayName();
-            JButton button = new JButton(name.isEmpty() ? "(" + node.getKind().name().toLowerCase(Locale.ROOT) + ")" : name);
+            JButton button = new JButton(name.isEmpty()
+                    ? "(" + (node.isFragment() ? "fragment" : node.getKind().name().toLowerCase(Locale.ROOT)) + ")" : name);
             button.setEnabled(node != level);
             button.addActionListener(e -> show(node));
             breadcrumbs.add(button);
@@ -442,6 +464,8 @@ public class FsmGraphPanel extends JPanel {
         change(() -> document.renameState(state, newName, position));
         if (oldName != null && document.isUsedInExpressions(oldName)) {
             listener.message("\"" + oldName + "\" is still used by In() in an expression or script");
+        } else if (oldName != null && document.isFragment()) {
+            listener.message("If other files use \"" + oldName + "\", they have to be changed too");
         }
     }
 
@@ -598,7 +622,7 @@ public class FsmGraphPanel extends JPanel {
         createPopup(position).show(pane, e.getX(), e.getY());
     }
 
-    private @NotNull JPopupMenu createPopup(@NotNull Point2D.Float position) {
+    @NotNull JPopupMenu createPopup(@NotNull Point2D.Float position) {
         JPopupMenu menu = new JPopupMenu();
         List<StateNode> selected = getSelectedStates();
         if (selected.size() > 1) {
@@ -613,6 +637,10 @@ public class FsmGraphPanel extends JPanel {
         if (include != null) {
             addItem(menu, "Part of " + include, () -> {
             }).setEnabled(false);
+            StateNode shown = state != null ? state : transition != null ? getTransition(transition).getSource() : level;
+            Path file = state != null || transition == null ? shown.getIncludedPath()
+                    : getTransition(transition).getIncludedPath();
+            addItem(menu, "Open " + file.getFileName(), () -> listener.openIncludedFile(file, shown.getId()));
             return menu;
         }
         if (state != null) {
@@ -625,7 +653,7 @@ public class FsmGraphPanel extends JPanel {
                 addItem(menu, "Edit Content...", () -> pane.editVisual(graph.getVisual(state)));
             }
             menu.add(createTypeMenu(state));
-            if (state.getParent().getKind() != StateNode.Kind.PARALLEL) {
+            if (state.getParent().getKind() != StateNode.Kind.PARALLEL && !state.getParent().isFragment()) {
                 addItem(menu, "Set as Initial State", () -> changeWithMessage(() -> document.setInitial(state)))
                         .setEnabled(!state.isInitial());
             }
@@ -646,7 +674,9 @@ public class FsmGraphPanel extends JPanel {
             addItem(menu, "New State...", () -> addState(level, position));
             addItem(menu, "Paste", () -> paste(position));
             addItem(menu, "Arrange States", this::arrangeStates);
-            addItem(menu, "Edit " + ContentForm.getTitle(level) + "...", this::editContent);
+            if (!level.isFragment()) {
+                addItem(menu, "Edit " + ContentForm.getTitle(level) + "...", this::editContent);
+            }
         }
         return menu;
     }
@@ -763,6 +793,10 @@ public class FsmGraphPanel extends JPanel {
     public void editContent() {
         if (level.isIncluded()) {
             listener.message("The included file \"" + level.getIncludedFile() + "\" can't be changed here");
+            return;
+        }
+        if (level.isFragment()) {
+            listener.message("This file is only a part of a state machine, edit the content of its states");
             return;
         }
         ContentForm form = new ContentForm(level, document.getContent(level));

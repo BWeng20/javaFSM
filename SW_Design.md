@@ -226,6 +226,10 @@ not lose content that the runtime ignores.
   created again from the unchanged text.
 + **Included files:** their states are read into the same model, but they know the include element they come from. All changes of them are rejected,
   because their text positions belong to another file.
++ **Fragments:** a file without `<scxml>` element gets a virtual root element that has no text. So all other code can handle it like a complete
+  document, only attributes of the root are not possible.
++ **Texts of transitions:** [TextPlacement](editor/src/main/java/com/bw/fsm/editor/view/TextPlacement.java) moves the texts at a state, so they 
+  don't cover each other. States without a stored size are enlarged before.
 + **Layout:** `com.bw.layout` only knows boxes and edges. [LevelLayout](editor/src/main/java/com/bw/fsm/editor/view/LevelLayout.java) uses it for 
   the states without a stored position, one diagram at a time. The trace server UI uses the same package for all levels at once, see
   [ChartGraph](ui/src/main/java/com/bw/fsm/ui/chart/ChartGraph.java).

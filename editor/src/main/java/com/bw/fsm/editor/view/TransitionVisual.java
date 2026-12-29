@@ -42,6 +42,11 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
     static final float SELF_TRANSITION_SIZE = 20;
 
     /**
+     * The vertical space that is needed for an edge without text.
+     */
+    static final float EDGE_HEIGHT = 12;
+
+    /**
      * A target in the shown model.
      *
      * @param index  Index of the target in the transition.
@@ -166,11 +171,66 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
     }
 
     /**
-     * Gets the position of the first line of text. The text is placed outside the source, beside the edge.
+     * True if the edge goes up from the source.
+     */
+    boolean isUpward() {
+        final List<ConnectorVisual> targets = getTargetConnectors();
+        final Point2D.Float routePoint = getRoutePointAt(_source);
+        final Point2D.Float target = routePoint != null ? routePoint : Geometry.averagePointFloat(
+                targets.stream()
+                        .map(c -> {
+                            Point2D.Float pt = new Point2D.Float();
+                            c.getControlPosition(pt);
+                            return pt;
+                        }), targets.size());
+        final Point2D.Float source = new Point2D.Float();
+        _source.getControlPosition(source);
+        return target.y < source.y;
+    }
+
+    boolean hasText() {
+        return !_text.isEmpty();
+    }
+
+    /**
+     * Gets the vertical space that is needed at the source for text and edge.
+     */
+    float getNeededHeight() {
+        return getNeededHeight(_text, _style);
+    }
+
+    static float getNeededHeight(@NotNull List<String> text, @NotNull DrawStyle style) {
+        return text.isEmpty() ? EDGE_HEIGHT : text.size() * style.getFontMetrics().getHeight() + 2.5f * TEXT_DISTANCE;
+    }
+
+    /**
+     * The place of the text at the source.
+     *
+     * @param side    The side of the source.
+     * @param sourceY The start of the edge.
+     * @param bounds  The bounds of all lines.
+     */
+    record TextPlace(@NotNull TextPlacement.Side side, float sourceY, @NotNull Rectangle2D.Float bounds) {
+    }
+
+    private @NotNull TextPlace createTextPlace(@NotNull TextPlacement.Side side, float sourceY, float x, float y) {
+        return new TextPlace(side, sourceY, new Rectangle2D.Float(x, y, getTextWidth(),
+                _text.size() * _style.getFontMetrics().getHeight()));
+    }
+
+    /**
+     * Gets the position of the first line of text.
      */
     private @NotNull Point2D.Float getTextPosition() {
-        final FontMetrics fm = _style.getFontMetrics();
-        final float linesHeight = (_text.size() - 1) * fm.getHeight();
+        // Other texts are possibly at the same place.
+        Rectangle2D.Float bounds = ((StateVisual) _source.getParentVisual()).getTextBounds(this);
+        return new Point2D.Float(bounds.x, bounds.y + _style.getFontMetrics().getAscent());
+    }
+
+    /**
+     * Gets the best place for the text, regardless of others. It is outside the source, beside the edge.
+     */
+    @NotNull TextPlace getTextPlace() {
         final Point2D.Float source = new Point2D.Float();
         _source.getControlPosition(source);
         final StateVisual sourceState = (StateVisual) _source.getParentVisual();
@@ -179,30 +239,20 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
         var tc = getTargetConnectors();
         if (tc.stream().allMatch(c -> c.getParentVisual() == _source.getParentVisual())) {
             // Beside the loop
-            source.x += SELF_TRANSITION_SIZE + TEXT_DISTANCE;
-            source.y += fm.getAscent();
-            return source;
+            return createTextPlace(TextPlacement.Side.RIGHT, source.y,
+                    source.x + SELF_TRANSITION_SIZE + TEXT_DISTANCE, source.y);
         }
-        final Point2D.Float routePoint = getRoutePointAt(_source);
-        final Point2D.Float target = routePoint != null ? routePoint : Geometry.averagePointFloat(
-                tc.stream()
-                        .map(c -> {
-                            Point2D.Float pt = new Point2D.Float();
-                            c.getControlPosition(pt);
-                            return pt;
-                        }), tc.size());
-
+        final float above = source.y - TEXT_DISTANCE - _text.size() * _style.getFontMetrics().getHeight();
         final boolean isLeft = source.x <= state.x + 1;
         if (isLeft || source.x >= state.x + state.width - 1) {
-            source.x += isLeft ? -TEXT_DISTANCE - getTextWidth() : TEXT_DISTANCE;
-            // The edge goes in the direction of the target
-            source.y += target.y < source.y ? TEXT_DISTANCE + fm.getAscent() : -TEXT_DISTANCE - fm.getDescent() - linesHeight;
-        } else {
-            source.x += TEXT_DISTANCE;
-            source.y += source.y > state.getCenterY() ? TEXT_DISTANCE + fm.getAscent() + sourceState.getListHeight()
-                    : -TEXT_DISTANCE - fm.getDescent() - linesHeight;
+            return createTextPlace(isLeft ? TextPlacement.Side.LEFT : TextPlacement.Side.RIGHT, source.y,
+                    isLeft ? source.x - TEXT_DISTANCE - getTextWidth() : source.x + TEXT_DISTANCE,
+                    // The edge goes in the direction of the target
+                    isUpward() ? source.y + TEXT_DISTANCE : above);
         }
-        return source;
+        final boolean isBottom = source.y > state.getCenterY();
+        return createTextPlace(isBottom ? TextPlacement.Side.BOTTOM : TextPlacement.Side.TOP, source.y,
+                source.x + TEXT_DISTANCE, isBottom ? source.y + TEXT_DISTANCE + sourceState.getListHeight() : above);
     }
 
     /**

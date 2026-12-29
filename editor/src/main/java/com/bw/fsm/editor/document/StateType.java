@@ -41,7 +41,8 @@ public enum StateType {
 
     boolean isAllowedIn(@NotNull StateNode parent) {
         return switch (parent.getKind()) {
-            case SCXML -> kind != StateNode.Kind.HISTORY;
+            // It is unknown where a fragment is included.
+            case SCXML -> kind != StateNode.Kind.HISTORY || parent.isFragment();
             case STATE -> true;
             case PARALLEL -> kind != StateNode.Kind.FINAL;
             case FINAL, HISTORY -> false;

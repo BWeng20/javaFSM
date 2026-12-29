@@ -35,9 +35,13 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.prefs.Preferences;
+import java.util.stream.Collectors;
 
 /**
  * Window to edit one SCXML file.
@@ -47,6 +51,7 @@ public class EditorFrame extends JFrame {
     private static final String TITLE = "FSM Editor";
     private static final String PREFS_LAST_FILE = "lastFile";
     private static final String PREFS_RECENT_FILES = "recentFiles";
+    private static final String PREFS_INCLUDE_PATHS = "includePaths";
     private static final String PREFS_PROBLEMS = "problems";
     private static final String PREFS_ANTIALIASING = "antialiasing";
     private static final String PREFS_FRACTIONAL_METRICS = "fractionalMetrics";
@@ -66,6 +71,10 @@ public class EditorFrame extends JFrame {
     private final transient RecentFiles recentFiles = new RecentFiles(
             preferences.get(PREFS_RECENT_FILES, preferences.get(PREFS_LAST_FILE, "")));
     private final JMenu recentMenu = new JMenu("Open Recent");
+    /**
+     * The folders to search for included files.
+     */
+    private transient List<Path> includePaths;
     private final FsmGraphPanel panel;
     private final ProblemList problems;
     private final JLabel status = new JLabel(" ");
@@ -79,7 +88,15 @@ public class EditorFrame extends JFrame {
     private transient @Nullable ScxmlFile file;
 
     public EditorFrame() {
+        this(null);
+    }
+
+    /**
+     * @param includePaths The folders to search for included files, null to use the stored ones.
+     */
+    public EditorFrame(@Nullable List<Path> includePaths) {
         super(TITLE);
+        this.includePaths = includePaths != null ? includePaths : getStoredIncludePaths();
         AppIcon.set(this, "fsm-editor");
         panel = new FsmGraphPanel(new FsmGraphPanel.Listener() {
             @Override
@@ -91,6 +108,13 @@ public class EditorFrame extends JFrame {
             @Override
             public void message(@NotNull String message) {
                 status.setText(message);
+            }
+
+            @Override
+            public void openIncludedFile(@NotNull Path path, @Nullable String stateId) {
+                if (openFile(path, EditorFrame.this::canDiscard) && stateId != null) {
+                    panel.showState(stateId);
+                }
             }
         });
         panel.setPreferredSize(new Dimension(900, 650));
@@ -113,6 +137,7 @@ public class EditorFrame extends JFrame {
         addItem(fileMenu, "Save as...", KeyStroke.getKeyStroke(KeyEvent.VK_S, ctrl | InputEvent.SHIFT_DOWN_MASK),
                 this::saveAs);
         fileMenu.addSeparator();
+        addItem(fileMenu, "Include Paths...", null, this::editIncludePaths);
         addItem(fileMenu, "Export SVG...", null, this::exportSvg);
 
         JMenu editMenu = new JMenu("Edit");
@@ -226,7 +251,9 @@ public class EditorFrame extends JFrame {
 
     private void setNewDocument() {
         try {
-            setDocument(new ScxmlDocument(NEW_DOCUMENT), null);
+            ScxmlDocument newDocument = new ScxmlDocument(NEW_DOCUMENT);
+            newDocument.setIncludePaths(includePaths);
+            setDocument(newDocument, null);
         } catch (DocumentException e) {
             throw new IllegalStateException(e);
         }
@@ -275,13 +302,62 @@ public class EditorFrame extends JFrame {
      * Opens a file.
      */
     public void open(@NotNull Path path) {
+        openFile(path, () -> true);
+    }
+
+    /**
+     * @param canReplace Called if the file is correct, returns false to keep the current document.
+     * @return True if the file was opened.
+     */
+    private boolean openFile(@NotNull Path path, @NotNull BooleanSupplier canReplace) {
         try {
             ScxmlFile newFile = new ScxmlFile(path.toAbsolutePath());
-            setDocument(new ScxmlDocument(newFile.getText(), newFile.getPath()), newFile);
+            ScxmlDocument newDocument = ScxmlDocument.open(newFile.getText(), newFile.getPath(), includePaths);
+            if (!canReplace.getAsBoolean()) {
+                return false;
+            }
+            setDocument(newDocument, newFile);
             addRecentFile(newFile.getPath());
+            return true;
         } catch (IOException | DocumentException e) {
             showError(e);
+            return false;
         }
+    }
+
+    private @NotNull List<Path> getStoredIncludePaths() {
+        try {
+            return IncludePathForm.parse(preferences.get(PREFS_INCLUDE_PATHS, ""), File.pathSeparator);
+        } catch (InvalidPathException e) {
+            // Written by something else
+            return List.of();
+        }
+    }
+
+    private void editIncludePaths() {
+        IncludePathForm form = new IncludePathForm(includePaths);
+        while (JOptionPane.showConfirmDialog(this, form, "Include Paths", JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+            try {
+                setIncludePaths(form.getPaths());
+                return;
+            } catch (IllegalArgumentException e) {
+                showError(e);
+            }
+        }
+    }
+
+    private void setIncludePaths(@NotNull List<Path> newPaths) {
+        String text = newPaths.stream().map(Path::toString).collect(Collectors.joining(File.pathSeparator));
+        // The space for preferences is limited.
+        if (text.length() > Preferences.MAX_VALUE_LENGTH) {
+            throw new IllegalArgumentException("The paths are too long");
+        }
+        preferences.put(PREFS_INCLUDE_PATHS, text);
+        includePaths = newPaths;
+        document.setIncludePaths(includePaths);
+        panel.refresh();
+        updateState();
     }
 
     private @NotNull JFileChooser createFileChooser(@NotNull String description, @NotNull String... extensions) {

@@ -3,6 +3,7 @@ package com.bw.fsm.editor.document;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -34,12 +35,18 @@ public final class StateNode {
      * The include element in the document that contains this state. Null if it is part of the document itself.
      */
     final @Nullable XmlElement include;
+    private final @Nullable Path includedPath;
     private final @Nullable StateNode parent;
     private final Kind kind;
 
-    StateNode(@NotNull XmlElement element, @NotNull Kind kind, @Nullable StateNode parent, @Nullable XmlElement include) {
+    /**
+     * @param includedPath The file that contains the element or null if this is the document itself.
+     */
+    StateNode(@NotNull XmlElement element, @NotNull Kind kind, @Nullable StateNode parent, @Nullable XmlElement include,
+              @Nullable Path includedPath) {
         this.element = element;
         this.include = include;
+        this.includedPath = includedPath;
         this.kind = kind;
         this.parent = parent;
     }
@@ -58,6 +65,22 @@ public final class StateNode {
      */
     public @Nullable String getIncludedFile() {
         return include == null ? null : include.getValue("href");
+    }
+
+    /**
+     * Gets the file that really contains this state, also if it is included by another included file.
+     *
+     * @return null if this is part of the document itself.
+     */
+    public @Nullable Path getIncludedPath() {
+        return includedPath;
+    }
+
+    /**
+     * True for the root of a file without an &lt;scxml> element, that is made to be included by others.
+     */
+    public boolean isFragment() {
+        return element.isVirtual();
     }
 
     /**
@@ -105,7 +128,8 @@ public final class StateNode {
      * True if only this state is entered with the parent.
      */
     public boolean isInitial() {
-        if (parent == null || parent.kind == Kind.PARALLEL) {
+        // The initial state of a fragment is defined by the file that includes it.
+        if (parent == null || parent.kind == Kind.PARALLEL || parent.isFragment()) {
             return false;
         }
         List<String> ids = parent.initial == null ? parent.getInitialIds() : parent.initial.getData().targets();

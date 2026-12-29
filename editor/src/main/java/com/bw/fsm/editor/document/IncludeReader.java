@@ -7,9 +7,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 /**
  * Reads the files of "xi:include" elements. Each file is read only once.
@@ -25,9 +26,15 @@ final class IncludeReader {
     record IncludedFile(@NotNull Path path, @NotNull XmlElement root) {
     }
 
-    private static final Pattern XML_DECLARATION = Pattern.compile("^\\s*<\\?xml\\s[^>]*\\?>");
-
     private final Map<Path, IncludedFile> files = new HashMap<>();
+    private final List<Path> includePaths;
+
+    /**
+     * @param includePaths The folders to search if a file is not found beside the file that includes it.
+     */
+    IncludeReader(@NotNull List<Path> includePaths) {
+        this.includePaths = includePaths;
+    }
 
     /**
      * Reads the file of an element. Same limits as in the runtime: only complete files, included as text.
@@ -43,22 +50,16 @@ final class IncludeReader {
         if (!"text".equals(include.getValue("parse")) || include.getValue("xpointer") != null) {
             throw new DocumentException("\"" + href + "\" can't be included, only parse=\"text\" without \"xpointer\" is supported");
         }
-        if (containingFile == null) {
-            throw new DocumentException("\"" + href + "\" can't be found before the document is stored");
-        }
         try {
-            // Same as in the runtime: first as relative path, also with a leading "/".
-            Path path = containingFile.toAbsolutePath().resolveSibling(href.replaceFirst("^[/\\\\]+", "")).normalize();
-            Path original = Path.of(href);
-            if (!Files.isRegularFile(path) && original.isAbsolute()) {
-                path = original.normalize();
+            Path path = find(href, containingFile);
+            if (path == null) {
+                throw new DocumentException(containingFile == null
+                        ? "\"" + href + "\" can't be found before the document is stored"
+                        : "The included file \"" + href + "\" doesn't exist");
             }
             IncludedFile file = files.get(path);
             if (file == null) {
-                if (!Files.isRegularFile(path)) {
-                    throw new DocumentException("The included file \"" + href + "\" doesn't exist");
-                }
-                String text = XML_DECLARATION.matcher(new ScxmlFile(path).getText()).replaceFirst("");
+                String text = XmlDocument.removeDeclaration(new ScxmlFile(path).getText());
                 file = new IncludedFile(path, XmlDocument.parseContent(text, Map.of()).root);
                 files.put(path, file);
             }
@@ -66,5 +67,26 @@ final class IncludeReader {
         } catch (IOException | InvalidPathException e) {
             throw new DocumentException("The included file \"" + href + "\" can't be read: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Same order as in the runtime: beside the file that includes it, in the include paths, then as absolute path.
+     *
+     * @return null if there is no such file.
+     */
+    private @Nullable Path find(@NotNull String href, @Nullable Path containingFile) {
+        // Also a path with a leading "/" is relative.
+        String relative = href.replaceFirst("^[/\\\\]+", "");
+        List<Path> candidates = new ArrayList<>();
+        if (containingFile != null) {
+            candidates.add(containingFile.toAbsolutePath().resolveSibling(relative));
+        }
+        includePaths.forEach(folder -> candidates.add(folder.resolve(relative)));
+        Path original = Path.of(href);
+        if (original.getRoot() != null) {
+            candidates.add(original);
+        }
+        return candidates.stream().filter(Files::isRegularFile).findFirst()
+                .map(path -> path.toAbsolutePath().normalize()).orElse(null);
     }
 }

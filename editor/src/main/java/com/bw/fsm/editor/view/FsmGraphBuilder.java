@@ -17,8 +17,10 @@ import org.jetbrains.annotations.Nullable;
 import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -92,13 +94,15 @@ public class FsmGraphBuilder {
         for (StateNode state : parent.getChildren()) {
             createTransitions(parent, state, layout, model);
         }
-        if (!parent.getChildren().isEmpty()) {
+        // The initial state of a fragment is defined by the file that includes it.
+        if (!parent.getChildren().isEmpty() && !parent.isFragment()) {
             createStart(parent, model);
         }
         for (StateNode state : parent.getChildren()) {
             StateVisual visual = _stateVisuals.get(state);
             visual.placeConnectors(model.getEdgesAt(visual));
         }
+        parent.getChildren().forEach(state -> _stateVisuals.get(state).alignConnectors());
         return model;
     }
 
@@ -136,6 +140,62 @@ public class FsmGraphBuilder {
         states.addAll(parent.getChildren());
         states.removeIf(state -> state.getPosition() != null);
 
+        LevelLayout layout = arrangeStates(parent, states, firstY);
+        // The sides of the transitions are known now.
+        return enlargeStates(parent, states, layout) ? arrangeStates(parent, states, firstY) : layout;
+    }
+
+    /**
+     * Enlarges states without stored size, if their transitions need more space.
+     *
+     * @return False if nothing was changed.
+     */
+    private boolean enlargeStates(@NotNull StateNode parent, @NotNull Set<StateNode> states, @NotNull LevelLayout layout) {
+        Map<StateVisual, Map<TextPlacement.Side, Float>> needed = new HashMap<>();
+        for (StateNode state : parent.getChildren()) {
+            StateVisual source = _stateVisuals.get(state);
+            for (TransitionNode transition : state.getTransitions()) {
+                List<TransitionVisual.Target> targets = getTargets(parent, transition.getData().targets()).stream()
+                        // Loops have a fixed place
+                        .filter(target -> target.visual() != source).toList();
+                for (TransitionVisual.Target target : targets) {
+                    List<Point2D.Float> route = layout.getRoute(transition, target.index());
+                    addNeededHeight(needed, target.visual(),
+                            route.isEmpty() ? getCenter(source) : getPoint(route.getLast()), TransitionVisual.EDGE_HEIGHT);
+                    if (target == targets.getFirst()) {
+                        addNeededHeight(needed, source,
+                                route.isEmpty() ? getCenter(target.visual()) : getPoint(route.getFirst()),
+                                TransitionVisual.getNeededHeight(getText(parent, transition), _styles.edge()));
+                    }
+                }
+            }
+        }
+        boolean isEnlarged = false;
+        for (StateNode state : states) {
+            Map<TextPlacement.Side, Float> sides = needed.getOrDefault(_stateVisuals.get(state), Map.of());
+            float height = (float) sides.entrySet().stream().filter(entry -> entry.getKey().isVertical())
+                    .mapToDouble(Map.Entry::getValue).max().orElse(0);
+            isEnlarged |= _stateVisuals.get(state).enlargeFor(height);
+        }
+        return isEnlarged;
+    }
+
+    private static void addNeededHeight(@NotNull Map<StateVisual, Map<TextPlacement.Side, Float>> needed,
+                                        @NotNull StateVisual state, @NotNull Point2D.Double other, float height) {
+        needed.computeIfAbsent(state, key -> new EnumMap<>(TextPlacement.Side.class))
+                .merge(state.getSide(other), height, Float::sum);
+    }
+
+    private static @NotNull Point2D.Double getPoint(@NotNull Point2D.Float point) {
+        return new Point2D.Double(point.x, point.y);
+    }
+
+    private static @NotNull Point2D.Double getCenter(@NotNull StateVisual state) {
+        Rectangle2D.Float bounds = state.getPosAndBounds().bounds();
+        return new Point2D.Double(bounds.getCenterX(), bounds.getCenterY());
+    }
+
+    private @NotNull LevelLayout arrangeStates(@NotNull StateNode parent, @NotNull Set<StateNode> states, float firstY) {
         LevelLayout layout = new LevelLayout();
         for (StateNode state : states) {
             StateVisual visual = _stateVisuals.get(state);

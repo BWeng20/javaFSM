@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.awt.geom.Point2D;
+import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -16,12 +17,18 @@ public final class TransitionNode {
      * The include element in the document that contains this transition. Null if it is part of the document itself.
      */
     final @Nullable XmlElement include;
+    private final @Nullable Path includedPath;
     private final StateNode source;
 
-    TransitionNode(@NotNull XmlElement element, @NotNull StateNode source, @Nullable XmlElement include) {
+    /**
+     * @param includedPath The file that contains the element or null if this is the document itself.
+     */
+    TransitionNode(@NotNull XmlElement element, @NotNull StateNode source, @Nullable XmlElement include,
+                   @Nullable Path includedPath) {
         this.element = element;
         this.source = source;
         this.include = include;
+        this.includedPath = includedPath;
     }
 
     /**
@@ -38,6 +45,15 @@ public final class TransitionNode {
      */
     public @Nullable String getIncludedFile() {
         return include == null ? null : include.getValue("href");
+    }
+
+    /**
+     * Gets the file that really contains this transition, also if it is included by another included file.
+     *
+     * @return null if this is part of the document itself.
+     */
+    public @Nullable Path getIncludedPath() {
+        return includedPath;
     }
 
     /**

@@ -7,6 +7,7 @@ import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
 import com.bw.fsm.Fsm;
+import com.bw.fsm.IncludePaths;
 import com.bw.fsm.ScxmlReader;
 
 import org.testng.annotations.AfterMethod;
@@ -21,6 +22,7 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 public class IncludeTest {
@@ -82,6 +84,57 @@ public class IncludeTest {
         for (String id : document.getStateIds()) {
             assertTrue(fsm.statesNames.containsKey(id), id);
         }
+    }
+
+    @Test
+    public void realFilesAreKnown() {
+        assertEquals(document.getState("i1").getIncludedPath(), folder.resolve("sub/states.xml").toAbsolutePath().normalize());
+        assertEquals(document.getState("i1a").getIncludedPath(), folder.resolve("sub/inner.xml").toAbsolutePath().normalize());
+        assertEquals(document.getState("a").getTransitions().get(1).getIncludedPath(),
+                folder.resolve("sub/transitions.xml").toAbsolutePath().normalize());
+        assertNull(document.getState("a").getIncludedPath());
+        assertNull(document.getState("a").getTransitions().getFirst().getIncludedPath());
+    }
+
+    @Test
+    public void includePathsAreSearched() throws IOException, DocumentException {
+        Files.createDirectories(folder.resolve("lib1/x"));
+        Files.createDirectory(folder.resolve("lib2"));
+        // The first one is used
+        Files.writeString(folder.resolve("lib1/x/part.xml"), "<state id='p1'><include href='/more.xml' parse='text'/></state>");
+        Files.createDirectory(folder.resolve("lib2/x"));
+        Files.writeString(folder.resolve("lib2/x/part.xml"), "<state id='wrong'/>");
+        Files.writeString(folder.resolve("lib2/more.xml"), "<state id='p2'/>");
+        String text = "<scxml><state id='a'/><include href='x/part.xml' parse='text'/></scxml>";
+        List<Path> paths = List.of(folder.resolve("lib1"), folder.resolve("lib2"));
+
+        document = ScxmlDocument.open(text, file, List.of());
+        assertFalse(document.isComplete());
+        document.setIncludePaths(paths);
+        assertTrue(document.isComplete());
+        assertEquals(document.getStateIds(), Set.of("a", "p1", "p2"));
+        assertEquals(ScxmlDocument.open(text, file, paths).getStateIds(), document.getStateIds());
+
+        // Same order as in the runtime
+        Files.writeString(file, text);
+        ScxmlReader reader = new ScxmlReader().withIncludePaths(new IncludePaths(paths));
+        for (int i = 0; i < 2; ++i) {
+            Fsm fsm = reader.parse_from_xml_file(file);
+            for (String id : document.getStateIds()) {
+                assertTrue(fsm.statesNames.containsKey(id), id);
+            }
+            // Files beside the document are preferred
+            Files.createDirectories(folder.resolve("x"));
+            Files.writeString(folder.resolve("x/part.xml"), "<state id='beside'/>");
+            document.setIncludePaths(paths);
+            assertEquals(document.getStateIds(), Set.of("a", "beside"));
+        }
+
+        // Also possible before the document is stored
+        document = new ScxmlDocument("<scxml><include href='more.xml' parse='text'/></scxml>");
+        assertFalse(document.isComplete());
+        document.setIncludePaths(paths);
+        assertEquals(document.getStateIds(), Set.of("p2"));
     }
 
     @Test

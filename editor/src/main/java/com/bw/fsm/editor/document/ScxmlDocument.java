@@ -34,6 +34,7 @@ public final class ScxmlDocument {
 
     private static final String NS_SCXML = "http://www.w3.org/2005/07/scxml";
     private static final String NS_XINCLUDE = "http://www.w3.org/2001/XInclude";
+    private static final String INCLUDE = "include";
     private static final Pattern ID = Pattern.compile("[\\p{L}_][\\p{L}\\p{M}\\p{N}._-]*");
     private static final String DONE_STATE = "done.state.";
     private static final int MAX_UNDO = 200;
@@ -54,9 +55,14 @@ public final class ScxmlDocument {
      */
     private static final Set<String> DIAGRAM_ELEMENTS = Set.of("state", "parallel", "final", "history", "transition",
             "initial");
+    private static final Set<String> FRAGMENT_STATES = Set.of("state", "parallel", "final", "history");
+    /**
+     * All elements that are possible in a file for "xi:include".
+     */
+    private static final Set<String> FRAGMENT_ELEMENTS = Set.of("onentry", "onexit", "transition", "initial", "datamodel",
+            "data", "invoke", "donedata", "raise", "if", "foreach", "log", "assign", "script", "send", "cancel", INCLUDE);
     private static final Set<String> EXECUTABLE_CONTENT = Set.of("raise", "if", "foreach", "log", "assign", "script",
             "send", "cancel");
-    private static final String INCLUDE = "include";
 
     private XmlDocument xml;
     private StateNode root;
@@ -66,7 +72,8 @@ public final class ScxmlDocument {
      * Null if the document is not stored.
      */
     private @Nullable Path file;
-    private IncludeReader includeReader = new IncludeReader();
+    private List<Path> includePaths = List.of();
+    private IncludeReader includeReader = new IncludeReader(includePaths);
     private final List<Problem> includeProblems = new ArrayList<>();
 
     private final Deque<XmlDocument> undoStack = new ArrayDeque<>();
@@ -95,8 +102,45 @@ public final class ScxmlDocument {
         savedText = text;
     }
 
+    private ScxmlDocument(@NotNull XmlDocument xml, @NotNull Path file, @NotNull List<Path> includePaths)
+            throws DocumentException {
+        this.file = file.toAbsolutePath().normalize();
+        this.includePaths = List.copyOf(includePaths);
+        includeReader = new IncludeReader(this.includePaths);
+        setXml(xml);
+        savedText = xml.text;
+    }
+
+    /**
+     * Reads a document or a file that is made to be included by others. Such a fragment has no &lt;scxml> element, but
+     * at least one state.
+     *
+     * @param includePaths The folders to search if an included file is not found beside the file that includes it.
+     * @throws DocumentException If the text is no SCXML.
+     */
+    public static @NotNull ScxmlDocument open(@NotNull String text, @NotNull Path file, @NotNull List<Path> includePaths)
+            throws DocumentException {
+        XmlDocument fragment;
+        try {
+            fragment = XmlDocument.parseFragment(text);
+        } catch (DocumentException e) {
+            // For example with a DOCTYPE. If it is really wrong, the message has to fit to a complete document.
+            return new ScxmlDocument(new XmlDocument(text), file, includePaths);
+        }
+        List<String> names = fragment.root.children.stream().map(ScxmlDocument::getScxmlName).toList();
+        if (names.stream().anyMatch(FRAGMENT_STATES::contains)) {
+            return new ScxmlDocument(fragment, file, includePaths);
+        }
+        if (!names.isEmpty() && names.stream().allMatch(FRAGMENT_ELEMENTS::contains)) {
+            throw new DocumentException("\"" + file.getFileName() + "\" contains no states, only "
+                    + names.stream().distinct().map(name -> '<' + name + '>').collect(Collectors.joining(", "))
+                    + ". Such a file can only be changed with a text editor");
+        }
+        return new ScxmlDocument(new XmlDocument(text), file, includePaths);
+    }
+
     private void setXml(@NotNull XmlDocument newXml) throws DocumentException {
-        if (!"scxml".equals(getScxmlName(newXml.root))) {
+        if (!newXml.root.isVirtual() && !"scxml".equals(getScxmlName(newXml.root))) {
             throw new DocumentException("The root element is no <scxml>");
         }
         xml = newXml;
@@ -117,7 +161,7 @@ public final class ScxmlDocument {
 
     private @NotNull StateNode readState(@NotNull XmlElement element, @NotNull StateNode.Kind kind,
                                          @Nullable StateNode parent, @NotNull Source source) {
-        StateNode state = new StateNode(element, kind, parent, source.include());
+        StateNode state = new StateNode(element, kind, parent, source.include(), source.getIncludedPath());
         if (state.getId() != null) {
             states.putIfAbsent(state.getId(), state);
         }
@@ -141,11 +185,12 @@ public final class ScxmlDocument {
                 case "parallel" -> state.children.add(readState(child, StateNode.Kind.PARALLEL, state, source));
                 case "final" -> state.children.add(readState(child, StateNode.Kind.FINAL, state, source));
                 case "history" -> state.children.add(readState(child, StateNode.Kind.HISTORY, state, source));
-                case "transition" -> state.transitions.add(new TransitionNode(child, state, source.include()));
+                case "transition" -> state.transitions.add(new TransitionNode(child, state, source.include(),
+                        source.getIncludedPath()));
                 case "initial" -> {
                     for (XmlElement transition : child.children) {
                         if (state.initial == null && "transition".equals(getScxmlName(transition))) {
-                            state.initial = new TransitionNode(transition, state, source.include());
+                            state.initial = new TransitionNode(transition, state, source.include(), source.getIncludedPath());
                         }
                     }
                 }
@@ -177,13 +222,24 @@ public final class ScxmlDocument {
      * @param files   The document, all files that include each other and the file with the element.
      */
     private record Source(@Nullable XmlElement include, @NotNull List<@Nullable Path> files) {
+
+        @Nullable Path getIncludedPath() {
+            return include == null ? null : files.getLast();
+        }
     }
 
     /**
-     * Checks if all states are known. This is not the case if included files can't be read.
+     * Checks if all states are known. This is not the case for fragments and if included files can't be read.
      */
     public boolean isComplete() {
-        return includeProblems.isEmpty();
+        return !isFragment() && includeProblems.isEmpty();
+    }
+
+    /**
+     * True if this file has no &lt;scxml> element, because it is made to be included by others.
+     */
+    public boolean isFragment() {
+        return root.isFragment();
     }
 
     /**
@@ -200,7 +256,20 @@ public final class ScxmlDocument {
      */
     public void setFile(@Nullable Path newFile) {
         file = newFile == null ? null : newFile.toAbsolutePath().normalize();
-        includeReader = new IncludeReader();
+        readIncludes();
+    }
+
+    /**
+     * Sets the folders to search if an included file is not found beside the file that includes it. Reads all included
+     * files again.
+     */
+    public void setIncludePaths(@NotNull List<Path> newPaths) {
+        includePaths = List.copyOf(newPaths);
+        readIncludes();
+    }
+
+    private void readIncludes() {
+        includeReader = new IncludeReader(includePaths);
         try {
             setXml(xml);
         } catch (DocumentException e) {
@@ -301,7 +370,7 @@ public final class ScxmlDocument {
             return;
         }
         XmlDocument old = xml;
-        setXml(new XmlDocument(text));
+        setXml(old.parseChanged(text));
         pushUndo(old);
         redoStack.clear();
     }
@@ -320,6 +389,10 @@ public final class ScxmlDocument {
 
         private final XmlEdits edits;
         private @Nullable String declaredPrefix;
+        /**
+         * The elements that got the declaration of the namespace.
+         */
+        private final Set<XmlElement> declaringElements = new HashSet<>();
 
         LayoutEdits(@NotNull XmlEdits edits) {
             this.edits = edits;
@@ -348,7 +421,7 @@ public final class ScxmlDocument {
          * The layout of included files is not changed.
          */
         void set(@NotNull StateNode state, @NotNull String attribute, @Nullable String value) {
-            if (!state.isIncluded()) {
+            if (!state.isIncluded() && !state.isFragment()) {
                 set(state.element, attribute, value);
             }
         }
@@ -403,15 +476,39 @@ public final class ScxmlDocument {
             if (prefix != null) {
                 return prefix;
             }
+            // In a fragment, each state at the top level needs its own declaration.
+            XmlElement declaring = element;
+            while (declaring.parent != null && !declaring.parent.isVirtual()) {
+                declaring = declaring.parent;
+            }
+            if (declaringElements.add(declaring)) {
+                edits.setAttribute(declaring, "xmlns:" + getNewPrefix(), GraphExtension.NAMESPACE);
+            }
+            return getNewPrefix();
+        }
+
+        private @NotNull String getNewPrefix() {
             if (declaredPrefix == null) {
                 declaredPrefix = GraphExtension.DEFAULT_PREFIX;
                 // The prefix must not be used for something else anywhere.
-                for (int i = 1; xml.text.contains("xmlns:" + declaredPrefix); ++i) {
+                for (int i = 1; isUsedForOther(declaredPrefix); ++i) {
                     declaredPrefix = GraphExtension.DEFAULT_PREFIX + i;
                 }
-                edits.setAttribute(xml.root, "xmlns:" + declaredPrefix, GraphExtension.NAMESPACE);
             }
             return declaredPrefix;
+        }
+
+        private boolean isUsedForOther(@NotNull String prefix) {
+            return Pattern.compile("xmlns:" + prefix + "\\s*=\\s*[\"'](.*?)[\"']").matcher(xml.text).results()
+                    .anyMatch(result -> !result.group(1).equals(GraphExtension.NAMESPACE));
+        }
+
+        /**
+         * Gets the text of a layout attribute for a new state.
+         */
+        @NotNull String getAttribute(@NotNull XmlElement parent, @NotNull String attribute, @NotNull String value) {
+            return (parent.isVirtual() ? "xmlns:" + getNewPrefix() + "=\"" + GraphExtension.NAMESPACE + "\" "
+                    + getNewPrefix() : getPrefix(parent)) + ':' + attribute + "=\"" + value + '"';
         }
     }
 
@@ -626,8 +723,7 @@ public final class ScxmlDocument {
             attributes += " type=\"deep\"";
         }
         if (position != null) {
-            attributes += ' ' + layout.getPrefix(parent.element) + ':' + GraphExtension.ATTR_POS + "=\""
-                    + position.toXml() + '"';
+            attributes += ' ' + layout.getAttribute(parent.element, GraphExtension.ATTR_POS, position.toXml());
         }
         edits.append(parent.element, '<' + getName(parent.element, type.getElementName()) + attributes + "/>");
         apply(edits);
@@ -701,6 +797,9 @@ public final class ScxmlDocument {
         StateNode parent = state.getParent();
         if (parent == null || parent.getKind() == StateNode.Kind.PARALLEL) {
             throw new DocumentException("Only one of several alternative states can be the initial one");
+        }
+        if (parent.isFragment()) {
+            throw new DocumentException("The initial state is defined by the file that includes this one");
         }
         if (state.getId() == null) {
             throw new DocumentException("The initial state needs a name");
@@ -925,7 +1024,7 @@ public final class ScxmlDocument {
                     // Without any namespace, everything is handled as SCXML.
                     || prefix.isEmpty() && existing == null && NS_SCXML.equals(namespace.getValue())
                     || !prefix.isEmpty() && !xml.text.contains(prefix + ':')
-                    || GraphExtension.NAMESPACE.equals(namespace.getValue())
+                    || GraphExtension.NAMESPACE.equals(namespace.getValue()) && !target.isVirtual()
                     && prefix.equals(targetLayout.getPrefix(target));
             if (!isKnown) {
                 String name = prefix.isEmpty() ? "xmlns" : "xmlns:" + prefix;
@@ -965,6 +1064,10 @@ public final class ScxmlDocument {
      * @return Empty if the state can't have such content.
      */
     public static @NotNull Set<String> getContentElements(@NotNull StateNode state) {
+        if (state.isFragment()) {
+            // Depends on the place where it is included.
+            return Set.of();
+        }
         Set<String> names = new TreeSet<>(CONTENT.get(state.getKind()));
         names.removeAll(DIAGRAM_ELEMENTS);
         return names;
