@@ -8,14 +8,20 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 /**
- * Writes FSM definitions as binary file.
+ * Writes FSM definitions as binary file. The ids in the file depend only on the FSM, not on other documents that were
+ * read before. rFSM uses the same rules, so both projects create identical files.
  */
 public class FsmWriter implements DefaultProtocolDefinitions {
 
@@ -35,6 +41,10 @@ public class FsmWriter implements DefaultProtocolDefinitions {
      * The ids used in the file. The ids of the transitions are possibly not set.
      */
     protected final Map<Transition, Integer> transition_ids = new IdentityHashMap<>();
+    /**
+     * The document ids used in the file. They start at 1 and keep their order.
+     */
+    private final Map<Integer, Integer> doc_ids = new HashMap<>();
     protected final List<ExecutableContentBlock> executableContentBlocks = new ArrayList<>();
 
     /**
@@ -53,6 +63,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         // Sorted to get always the same file for the same FSM.
         final List<State> states = new ArrayList<>(fsm.statesNames.values());
         states.sort(Comparator.comparingInt(state -> state.doc_id));
+        collect_doc_ids(states);
         write_size(states.size());
         for (State state : states) {
             write_state(state);
@@ -77,8 +88,31 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         if (StaticOptions.debug_serializer)
             Log.debug("%d executable content blocks written", executableContentBlocks.size());
 
-        write_int(fsm.pseudo_root.doc_id);
+        write_doc_id(fsm.pseudo_root.doc_id);
         write_executable_content_block_id(fsm.script);
+    }
+
+    private void collect_doc_ids(@NotNull List<State> states) {
+        final SortedSet<Integer> ids = new TreeSet<>();
+        for (State state : states) {
+            ids.add(state.doc_id);
+            if (state.initial != null && !state.states.isEmpty())
+                ids.add(state.initial.doc_id);
+            state.transitions.data.forEach(transition -> ids.add(transition.doc_id));
+            state.invoke.data.forEach(invoke -> ids.add(invoke.doc_id));
+        }
+        // Id 0 is used for "none"
+        ids.remove(0);
+        doc_ids.clear();
+        ids.forEach(this::get_file_doc_id);
+    }
+
+    private int get_file_doc_id(int doc_id) {
+        return doc_id == 0 ? 0 : doc_ids.computeIfAbsent(doc_id, id -> doc_ids.size() + 1);
+    }
+
+    private void write_doc_id(int doc_id) throws IOException {
+        write_int(get_file_doc_id(doc_id));
     }
 
     /**
@@ -210,11 +244,11 @@ public class FsmWriter implements DefaultProtocolDefinitions {
             Log.debug(">>Transition #%s", transition.id);
 
         write_int(getTransitionId(transition));
-        write_int(transition.doc_id);
-        write_int(transition.source.doc_id);
+        write_doc_id(transition.doc_id);
+        write_doc_id(transition.source.doc_id);
         write_size(transition.target.size());
         for (State t : transition.target) {
-            write_int(t.doc_id);
+            write_doc_id(t.doc_id);
         }
         if (transition.events == null) {
             write_size(0);
@@ -242,9 +276,18 @@ public class FsmWriter implements DefaultProtocolDefinitions {
             Log.debug("<<Transition");
     }
 
+    /**
+     * The entries of a map, sorted by the bytes of the key as in rFSM. The same map always creates the same file.
+     */
+    static @NotNull List<Map.Entry<String, Data>> sorted_entries(@NotNull Map<String, Data> map) {
+        return map.entrySet().stream().sorted(Map.Entry.comparingByKey(
+                (a, b) -> Arrays.compareUnsigned(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8))
+        )).toList();
+    }
+
     protected void write_data_map(@NotNull Map<String, Data> value) throws IOException {
         write_size(value.size());
-        for (var entry : value.entrySet()) {
+        for (var entry : sorted_entries(value)) {
             writer.write_str(entry.getKey());
             writer.write_data(entry.getValue());
         }
@@ -254,7 +297,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         if (StaticOptions.debug_serializer)
             Log.debug(">>State %s", state.name);
 
-        write_int(state.doc_id);
+        write_doc_id(state.doc_id);
         writer.write_str(state.name);
 
         int flags = state.history_type.get_ordinal() // 0 - 2
@@ -275,7 +318,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
                 transitions.add(state.initial);
             write_size(state.states.size());
             for (State s : state.states) {
-                write_int(s.doc_id);
+                write_doc_id(s.doc_id);
             }
         }
 
@@ -308,7 +351,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         if (state.history.size() > 0) {
             write_size(state.history.size());
             for (var history : state.history.data) {
-                write_int(history.doc_id);
+                write_doc_id(history.doc_id);
             }
         }
 
@@ -316,7 +359,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
             write_data_map(state.data);
         }
 
-        write_int(state.parent == null ? 0 : state.parent.doc_id);
+        write_doc_id(state.parent == null ? 0 : state.parent.doc_id);
 
         if (state.donedata != null) {
             write_done_data(state.donedata);
@@ -339,7 +382,7 @@ public class FsmWriter implements DefaultProtocolDefinitions {
         if (invoke.invoke_id == null || invoke.invoke_id.isEmpty()) {
             write_str(invoke.parent_state_name);
         }
-        write_int(invoke.doc_id);
+        write_doc_id(invoke.doc_id);
         writer.write_data(invoke.src_expr);
         writer.write_data(invoke.src);
         writer.write_data(invoke.type_expr);

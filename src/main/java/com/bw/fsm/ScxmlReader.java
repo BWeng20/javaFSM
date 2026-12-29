@@ -1389,10 +1389,16 @@ public class ScxmlReader {
                         else
                             xml.append(c);
                     }
-                    case '>' -> xml.append(!is_attribute && i > 1 && text.startsWith("]]", i - 2) ? "&gt;" : ">");
+                    // "]]" is possibly part of the previous text event.
+                    case '>' -> xml.append(!is_attribute && ends_with_brackets(xml) ? "&gt;" : ">");
                     default -> xml.append(c);
                 }
             }
+        }
+
+        private static boolean ends_with_brackets(@NotNull StringBuilder xml) {
+            final int length = xml.length();
+            return length > 1 && xml.charAt(length - 1) == ']' && xml.charAt(length - 2) == ']';
         }
 
         private static void append_attribute(@NotNull StringBuilder xml, @NotNull String name, @Nullable String value) {

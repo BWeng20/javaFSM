@@ -89,7 +89,7 @@ java -cp fsm-trace-client.jar com.bw.fsm.serializer.ScxmlToFsm <scxml-file> <rfs
 
 Use the option `-includePaths <paths>` if included files are in other folders. An FSM without the attribute `name` gets the name of the
 file, without folder and extension. The tool `scxml_to_fsm` of 
-[rFSM](https://github.com/BWeng20/ruFSM) has the same arguments, and the files can be exchanged between both projects.
+[rFSM](https://github.com/BWeng20/ruFSM) has the same arguments and creates identical files.
 Texts inside the binary format, e.g. scripts, are limited to 4095 bytes.
 
 Relative paths of scripts, data, includes and invoked FSMs start at the file that contains them. 

@@ -6,9 +6,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -38,6 +42,36 @@ class ScxmlToFsmTest {
         assertEquals(0, ScxmlToFsm.run(new String[]{source.toString(), target.toString()}));
         final Fsm fsm = FsmReader.read_from_file(target);
         assertSame(fsm.statesNames.get("b"), fsm.statesNames.get("a").transitions.head().target.getFirst());
+    }
+
+    /**
+     * The folder "binary" is the same in rFSM ("tests/data/binary"), so both projects create identical files.
+     * Changed documents have to be converted again and copied to the other project.
+     */
+    @Test
+    void files_are_identical_to_rfsm() throws Exception {
+        final Path expected_files = Path.of(Objects.requireNonNull(getClass().getResource("/binary")).toURI());
+        final List<Path> documents;
+        try (Stream<Path> files = Files.list(expected_files)) {
+            documents = files.filter(file -> file.toString().endsWith(".scxml")).toList();
+        }
+        assertEquals(3, documents.size());
+        for (Path document : documents) {
+            final String name = document.getFileName().toString();
+            final byte[] expected = Files.readAllBytes(
+                    expected_files.resolve(name.substring(0, name.lastIndexOf('.')) + ".rfsm"));
+            final String xml = Files.readString(document).replace("\r\n", "\n");
+            source = folder.resolve(name);
+            for (String content : new String[]{xml, xml.replace("\n", "\r\n")}) {
+                Files.writeString(source, content);
+                ScxmlToFsm.convert(source.toString(), target, new IncludePaths());
+                assertArrayEquals(expected, Files.readAllBytes(target), name);
+            }
+            // The ids don't change if a binary file is written again.
+            final ByteArrayOutputStream copy = new ByteArrayOutputStream();
+            new FsmWriter(new DefaultProtocolWriter(copy)).write(FsmReader.read_from_file(target));
+            assertArrayEquals(expected, copy.toByteArray(), name);
+        }
     }
 
     /**

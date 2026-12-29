@@ -9,10 +9,16 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 
 public class DefaultProtocolWriter implements ProtocolWriter, DefaultProtocolDefinitions {
 
     private final OutputStream writer;
+    /**
+     * The ids of sources are replaced by numbers in the order they are written.
+     */
+    private final Map<Integer, Integer> source_ids = new HashMap<>();
 
     public DefaultProtocolWriter(@NotNull OutputStream writer) {
         this.writer = writer;
@@ -85,7 +91,7 @@ public class DefaultProtocolWriter implements ProtocolWriter, DefaultProtocolDef
                 Data.Map map = (Data.Map) value;
                 write_long(6);
                 write_long(map.values.size());
-                for (var entry : map.values.entrySet()) {
+                for (var entry : FsmWriter.sorted_entries(map.values)) {
                     write_str(entry.getKey());
                     write_data(entry.getValue());
                 }
@@ -99,7 +105,9 @@ public class DefaultProtocolWriter implements ProtocolWriter, DefaultProtocolDef
                 Data.Source source = (Data.Source) value;
                 write_long(source.source.is_text ? 10 : 8);
                 write_str(source.source.source);
-                write_long(source.source.source_id);
+                final int id = source.source.source_id;
+                // Id 0 is used for "none"
+                write_long(id == 0 ? 0 : source_ids.computeIfAbsent(id, k -> source_ids.size() + 1));
             }
             case Fsm -> {
                 // The FSM is parsed again if it is invoked.

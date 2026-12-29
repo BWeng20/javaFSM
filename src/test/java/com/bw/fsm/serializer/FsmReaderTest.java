@@ -148,7 +148,8 @@ class FsmReaderTest {
                 fsm -> fsm.statesNames.get("a").transitions.head().target.add(missing));
         tests.put("A history of state 'p' refers to no state", fsm -> fsm.statesNames.get("p").history.push(missing));
         tests.put("A child of state 'p' refers to no state", fsm -> fsm.statesNames.get("p").states.add(missing));
-        tests.put("Unknown state #999", fsm -> fsm.statesNames.get("a").transitions.head().target.add(unknown));
+        // The writer replaces the id
+        tests.put("Unknown state #", fsm -> fsm.statesNames.get("a").transitions.head().target.add(unknown));
         // As in files of old rFSM versions
         tests.put("Executable content of state 'p' is missing", fsm -> fsm.statesNames.get("p").onentry.add(null));
         tests.put("State 'a' has several parents", fsm -> fsm.statesNames.get("end").states.add(fsm.statesNames.get("a")));
