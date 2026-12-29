@@ -1140,7 +1140,8 @@ public class GraphPane extends JComponent {
                     _dialogHandler = new DefaultDialogHandler();
                 }
 
-                _dialogHandler.openEditor(this, _selectedEditorComponent, this::endEdit, this::cancelEdit);
+                _dialogHandler.openEditor(this, _selectedEditor.getTitle(), _selectedEditorComponent, this::endEdit,
+                        this::cancelEdit);
             }
 
         }

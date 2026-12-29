@@ -8,6 +8,7 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.WindowConstants;
 import java.awt.BorderLayout;
 import java.awt.Dialog;
@@ -29,18 +30,20 @@ public class DefaultDialogHandler implements DialogHandler {
     private @Nullable JDialog _dialog;
 
     @Override
-    public void openEditor(@NotNull GraphPane graph, @NotNull JComponent editor, @NotNull Runnable endEdit,
-                           @NotNull Runnable cancelEdit) {
+    public void openEditor(@NotNull GraphPane graph, @NotNull String title, @NotNull JComponent editor,
+                           @NotNull Runnable endEdit, @NotNull Runnable cancelEdit) {
         if (_dialog != null)
             closeEditor();
 
-        final JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(graph), Dialog.ModalityType.APPLICATION_MODAL);
+        final JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(graph), title,
+                Dialog.ModalityType.APPLICATION_MODAL);
         _dialog = dialog;
 
         dialog.setLayout(new BorderLayout());
 
-        JButton ok = new JButton("Ok");
-        JButton cancel = new JButton("Cancel");
+        // The same texts as in all other dialogs, they depend on the language of the system.
+        JButton ok = new JButton(UIManager.getString("OptionPane.okButtonText"));
+        JButton cancel = new JButton(UIManager.getString("OptionPane.cancelButtonText"));
         ok.addActionListener(e -> endEdit.run());
         cancel.addActionListener(e -> cancelEdit.run());
 

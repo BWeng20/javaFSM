@@ -30,6 +30,14 @@ class ContentForm extends JPanel {
         add(new JScrollPane(content), BorderLayout.CENTER);
     }
 
+    /**
+     * Gets the title for the dialog.
+     */
+    static @NotNull String getTitle(@NotNull StateNode state) {
+        String name = state.getDisplayName();
+        return "Content of " + (name.isEmpty() ? "State Machine" : '"' + name + '"');
+    }
+
     static @NotNull JTextArea createXmlField(int rows, int columns, @NotNull String text) {
         JTextArea field = new JTextArea(text, rows, columns);
         field.setFont(new Font(Font.MONOSPACED, Font.PLAIN, field.getFont().getSize()));

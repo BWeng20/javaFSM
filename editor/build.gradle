@@ -18,6 +18,8 @@ version = '1.0-SNAPSHOT'
 
 dependencies {
     implementation "com.formdev:flatlaf:3.6.1"
+    // Draws the icon of the program.
+    implementation "io.github.bweng20:jSVGIcon:1.7.1"
 
     // The runtime has to understand the edited files.
     testImplementation project(':javaFSM-minimal')

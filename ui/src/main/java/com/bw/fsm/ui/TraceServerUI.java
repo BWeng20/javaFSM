@@ -1,5 +1,6 @@
 package com.bw.fsm.ui;
 
+import com.bw.fsm.editor.AppIcon;
 import com.bw.fsm.ui.chart.ChartPane;
 import com.bw.fsm.ui.chart.StateChart;
 import com.bw.fsm.ui.client.BrowserConnection;
@@ -418,6 +419,7 @@ public class TraceServerUI extends JPanel {
             FlatDarkLaf.setup();
 
             JFrame frame = new JFrame("FSM Trace Client");
+            AppIcon.set(frame, "fsm-trace-client");
             TraceServerUI panel = new TraceServerUI();
             frame.setContentPane(panel);
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);

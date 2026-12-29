@@ -420,7 +420,8 @@ public class FsmGraphPanelTest {
         List<JComponent> editors = new ArrayList<>();
         pane.setDialogHandler(new DialogHandler() {
             @Override
-            public void openEditor(GraphPane pane, JComponent editor, Runnable ok, Runnable cancel) {
+            public void openEditor(GraphPane pane, String title, JComponent editor, Runnable ok, Runnable cancel) {
+                assertEquals(title, "Content of \"b\"");
                 accept.add(ok);
                 editors.add(editor);
             }
@@ -816,7 +817,7 @@ public class FsmGraphPanelTest {
     private record TestDialogHandler(List<Runnable> accept) implements DialogHandler {
 
         @Override
-        public void openEditor(GraphPane pane, JComponent editor, Runnable ok, Runnable cancel) {
+        public void openEditor(GraphPane pane, String title, JComponent editor, Runnable ok, Runnable cancel) {
             accept.add(ok);
         }
 

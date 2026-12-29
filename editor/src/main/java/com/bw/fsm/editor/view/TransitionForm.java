@@ -13,6 +13,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -82,6 +83,16 @@ class TransitionForm extends JPanel {
         gc.weighty = weightY;
         gc.fill = GridBagConstraints.BOTH;
         add(component, gc);
+    }
+
+    /**
+     * Shows the selected target, it is possibly outside the visible part of the list.
+     */
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        // The list has no size before the dialog is shown.
+        SwingUtilities.invokeLater(() -> targets.ensureIndexIsVisible(targets.getSelectedIndex()));
     }
 
     /**

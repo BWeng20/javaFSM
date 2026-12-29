@@ -32,6 +32,11 @@ class ContentEditor implements Editor<JComponent> {
     }
 
     @Override
+    public @NotNull String getTitle() {
+        return ContentForm.getTitle(state);
+    }
+
+    @Override
     public @NotNull JComponent getEditor() {
         form = new ContentForm(state, document.getContent(state));
         return form;

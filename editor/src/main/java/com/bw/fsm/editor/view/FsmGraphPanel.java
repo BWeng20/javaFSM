@@ -646,9 +646,7 @@ public class FsmGraphPanel extends JPanel {
             addItem(menu, "New State...", () -> addState(level, position));
             addItem(menu, "Paste", () -> paste(position));
             addItem(menu, "Arrange States", this::arrangeStates);
-            String name = level.getDisplayName();
-            addItem(menu, "Edit Content of " + (name.isEmpty() ? "State Machine" : '"' + name + '"') + "...",
-                    this::editContent);
+            addItem(menu, "Edit " + ContentForm.getTitle(level) + "...", this::editContent);
         }
         return menu;
     }
@@ -768,8 +766,8 @@ public class FsmGraphPanel extends JPanel {
             return;
         }
         ContentForm form = new ContentForm(level, document.getContent(level));
-        while (JOptionPane.showConfirmDialog(this, form, "Content", JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION
+        while (JOptionPane.showConfirmDialog(this, form, ContentForm.getTitle(level),
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION
                 && !changeWithMessage(() -> document.setContent(find(level), form.getContent()))) {
             // The input was wrong
         }

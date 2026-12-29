@@ -20,6 +20,13 @@ public interface Editor<C> {
     boolean isInPlace();
 
     /**
+     * Gets the title of the dialog. Only used if the editor is not shown in-place.
+     */
+    default @NotNull String getTitle() {
+        return "";
+    }
+
+    /**
      * Gets the editor component.
      *
      * @return The editor component, with preset data.

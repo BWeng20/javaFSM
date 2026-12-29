@@ -80,6 +80,7 @@ public class EditorFrame extends JFrame {
 
     public EditorFrame() {
         super(TITLE);
+        AppIcon.set(this, "fsm-editor");
         panel = new FsmGraphPanel(new FsmGraphPanel.Listener() {
             @Override
             public void documentChanged() {

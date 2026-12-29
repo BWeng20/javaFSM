@@ -32,6 +32,11 @@ class TransitionEditor implements Editor<JComponent> {
     }
 
     @Override
+    public @NotNull String getTitle() {
+        return "Edit Transition";
+    }
+
+    @Override
     public @NotNull JComponent getEditor() {
         form = new TransitionForm(transition.getData(), document.getContent(transition), document.getStateIds());
         return form;
