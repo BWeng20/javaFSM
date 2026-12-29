@@ -26,7 +26,7 @@ public class RunConfiguration {
     public static final class TraceOptions {
 
         @JsonProperty("mode")
-        public TraceMode mode = TraceMode.STATES;
+        public @Nullable TraceMode mode = TraceMode.STATES;
 
     }
 
@@ -51,13 +51,22 @@ public class RunConfiguration {
         @JsonProperty("options")
         public @Nullable Options options;
 
+        /**
+         * The trace mode of this machine.
+         *
+         * @param default_mode Used if the machine doesn't specify a mode.
+         */
+        public @NotNull TraceMode get_trace_mode(@NotNull TraceMode default_mode) {
+            return options == null || options.trace == null || options.trace.mode == null
+                    ? default_mode : options.trace.mode;
+        }
     }
 
     @JsonProperty("machines")
     public List<Machine> machines;
 
     @JsonProperty("includes")
-    public List<String> includes;
+    public @Nullable List<String> includes;
 
     @JsonProperty("global_options")
     public @Nullable Map<String, String> globalOptions;

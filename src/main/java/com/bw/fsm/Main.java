@@ -6,7 +6,6 @@ import com.bw.fsm.datamodel.expression_engine.RFsmExpressionDatamodel;
 import com.bw.fsm.datamodel.null_datamodel.NullDatamodel;
 import com.bw.fsm.serializer.FsmReader;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
 import java.io.IOException;
@@ -72,16 +71,26 @@ public class Main {
             String arg = arguments.final_args.getFirst();
 
             Path runConfigPath = Paths.get(arg);
-            Path runConfigFolder = runConfigPath.getParent().toAbsolutePath();
-            RunConfiguration config = load_run_config(runConfigPath);
+            RunConfiguration config;
+            try {
+                config = load_run_config(runConfigPath);
+            } catch (IllegalArgumentException ia) {
+                System.err.println(ia.getMessage());
+                System.exit(1);
+                // Will never been reached:
+                return;
+            }
+            Path runConfigFolder = get_folder(runConfigPath);
 
             IncludePaths ic = new IncludePaths();
-            for (String p : config.includes) {
-                Path icp = Paths.get(p);
-                if (!icp.isAbsolute()) {
-                    icp = runConfigFolder.resolve(icp);
+            if (config.includes != null) {
+                for (String p : config.includes) {
+                    Path icp = Paths.get(p);
+                    if (!icp.isAbsolute()) {
+                        icp = runConfigFolder.resolve(icp);
+                    }
+                    ic.add(icp);
                 }
-                ic.add(icp);
             }
 
             FsmExecutor executor = new FsmExecutor(true);
@@ -97,7 +106,7 @@ public class Main {
 
                 final ScxmlSession session = fsm.start_fsm_with_data(
                         new ActionWrapper(),
-                        executor, Collections.emptyList(), m.options.trace.mode
+                        executor, Collections.emptyList(), m.get_trace_mode(arguments.getTraceMode())
                 );
 
                 if (m.timeoutMS > 0) {
@@ -141,14 +150,33 @@ public class Main {
     }
 
 
-    public static @Nullable RunConfiguration load_run_config(@NotNull Path path) throws IOException {
-        RunConfiguration config = null;
+    /**
+     * Loads a run configuration.
+     *
+     * @throws IllegalArgumentException If the type of the file is not supported or if required entries are missing.
+     */
+    public static @NotNull RunConfiguration load_run_config(@NotNull Path path) throws IOException {
         String ext = IOTool.getFileExtension(path);
-        switch (ext.toLowerCase(Locale.CANADA)) {
-            case "yaml", "yml" -> config = RunConfiguration.fromYaml(path);
-            case "json", "js" -> config = RunConfiguration.fromJson(path);
+        RunConfiguration config = switch (ext.toLowerCase(Locale.CANADA)) {
+            case "yaml", "yml" -> RunConfiguration.fromYaml(path);
+            case "json", "js" -> RunConfiguration.fromJson(path);
+            default -> throw new IllegalArgumentException(String.format(
+                    "No reader to load the run configuration '%s', expected json, js, yaml or yml", path));
+        };
+        if (config.machines == null)
+            throw new IllegalArgumentException(String.format("'machines' is missing in '%s'", path));
+        for (RunConfiguration.Machine m : config.machines) {
+            if (m.path == null)
+                throw new IllegalArgumentException(String.format("A machine without 'path' in '%s'", path));
         }
         return config;
+    }
+
+    /**
+     * The absolute folder of a file, also if the path contains only the name of the file.
+     */
+    static @NotNull Path get_folder(@NotNull Path file) {
+        return file.toAbsolutePath().getParent();
     }
 
 }
