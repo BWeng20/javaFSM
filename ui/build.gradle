@@ -40,8 +40,8 @@ tasks.named('test') {
 }
 
 application {
-    mainClass = 'com.bw.fsm.ui.TraceServerUI'
-    applicationName = 'fsm-trace-server-ui'
+    mainClass = 'com.bw.fsm.ui.TraceClient'
+    applicationName = 'fsm-trace-client'
 }
 
 /**

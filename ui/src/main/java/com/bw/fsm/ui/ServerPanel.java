@@ -95,7 +95,7 @@ class ServerPanel extends JPanel {
         JLabel dataLabel = new JLabel("Start data (JSON)");
         dataLabel.setLabelFor(data);
 
-        JPanel startControls = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 5));
+        JPanel startControls = new ControlRow();
         startControls.add(upload);
         startControls.add(packageLabel);
         startControls.add(packages);

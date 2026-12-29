@@ -30,7 +30,7 @@ import java.util.function.Consumer;
 /**
  * A basic UI to monitor, control, upload and start FSMs. Connects to the trace server of a running program.
  */
-public class TraceServerUI extends JPanel {
+public class TraceClient extends JPanel {
 
     private static final String DEFAULT_ADDRESS = "127.0.0.1:4711";
     /**
@@ -55,13 +55,14 @@ public class TraceServerUI extends JPanel {
     private transient @Nullable Connection connection;
     private transient @Nullable TraceProtocol protocol;
 
-    public TraceServerUI() {
+    public TraceClient() {
         super(new BorderLayout(5, 5));
 
         connectionStatusLabel = new JLabel(IconTool.getIcon("connection"));
         address = new JTextField(DEFAULT_ADDRESS, 24);
         token = new JPasswordField(12);
         startStop = new JButton("Connect");
+        ControlRow.reserveSpace(startStop, "Disconnect");
         startStop.addActionListener(e -> toggle());
         waitForBrowser = new JButton("Wait for a browser");
         waitForBrowser.setToolTipText("Web pages with rFSM have to connect to ws://127.0.0.1:" + BROWSER_PORT);
@@ -75,7 +76,7 @@ public class TraceServerUI extends JPanel {
         tokenLabel.setLabelFor(token);
         token.setToolTipText("Only needed if the server was started with a token");
 
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 5));
+        JPanel controls = new ControlRow();
         controls.add(addressLabel);
         controls.add(address);
         controls.add(tokenLabel);
@@ -94,9 +95,12 @@ public class TraceServerUI extends JPanel {
                 new JScrollPane(traceTable));
         left.setResizeWeight(0.4);
         left.setPreferredSize(new Dimension(420, 600));
+        left.setMinimumSize(new Dimension(200, 100));
         controlPanel = new ControlPanel(new ControlListener());
         JPanel right = new JPanel(new BorderLayout());
-        right.add(BorderLayout.CENTER, createScrollPane(chartPane));
+        JScrollPane chartScrollPane = createScrollPane(chartPane);
+        chartScrollPane.setMinimumSize(new Dimension(200, 100));
+        right.add(BorderLayout.CENTER, chartScrollPane);
         right.add(BorderLayout.SOUTH, controlPanel);
         JSplitPane center = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
         center.setPreferredSize(new Dimension(1100, 700));
@@ -116,6 +120,20 @@ public class TraceServerUI extends JPanel {
         add(BorderLayout.CENTER, center);
         add(BorderLayout.SOUTH, status);
         setStatus(Color.RED, "Not connected");
+    }
+
+    /**
+     * Contains the space for the panel of the server, also if it is not visible yet.
+     */
+    @Override
+    public Dimension getMinimumSize() {
+        Dimension size = super.getMinimumSize();
+        if (!serverPanel.isVisible()) {
+            Dimension serverSize = serverPanel.getMinimumSize();
+            size.width = Math.max(size.width, serverSize.width);
+            size.height += serverSize.height;
+        }
+        return size;
     }
 
     private static @NotNull JScrollPane createScrollPane(@NotNull ChartPane pane) {
@@ -420,10 +438,12 @@ public class TraceServerUI extends JPanel {
 
             JFrame frame = new JFrame("FSM Trace Client");
             AppIcon.set(frame, "fsm-trace-client");
-            TraceServerUI panel = new TraceServerUI();
+            TraceClient panel = new TraceClient();
             frame.setContentPane(panel);
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.pack();
+            // All controls have to be visible.
+            frame.setMinimumSize(frame.getMinimumSize());
             frame.setLocationByPlatform(true);
             frame.setVisible(true);
             if (args.length > 0) {

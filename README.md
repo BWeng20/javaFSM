@@ -63,7 +63,7 @@ Build them via their gradle tasks - the tasks also support creating distribution
 | javaFSM-test          | A build to execute the W3C Test suit and to debug the runtime itself, with all debug output and traces.  |
 | javaFSM-webSocket     | Exchanges events with FSMs of other programs, see [Event I/O Processors](#event-io-processors).         |
 | javaFSM-traceServer   | A tool to execute FSMs that can be monitored and controlled, see [Trace Server](#trace-server).          |
-| javaFSM-traceServerUI | A UI to monitor and control running FSMs, see [Trace UI](#trace-ui).                                     |
+| javaFSM-traceClient   | A UI to monitor and control running FSMs, see [Trace Client](#trace-client).                             |
 | javaFSM-editor        | A graphical editor for SCXML files, see [Graphical Editor](#graphical-editor).                           |
 
 The build needs a JDK 25. Gradle finds it by itself if it is installed in one of the usual places, `JAVA_HOME` can point to 
@@ -81,7 +81,7 @@ But you need to convert your SCXML files with the tool [ScxmlToFsm](src/main/jav
 gradlew :javaFSM-minimal:scxmlToFsm --args="<scxml-file> <rfsm-file>"
 ```
 
-It is also part of the [fat jar of the Trace UI](#trace-ui):
+It is also part of the [fat jar of the Trace Client](#trace-client):
 
 ```
 java -cp fsm-trace-client.jar com.bw.fsm.serializer.ScxmlToFsm <scxml-file> <rfsm-file>
@@ -127,7 +127,7 @@ It uses the same [Trace Protocol](https://github.com/BWeng20/ruFSM/blob/main/doc
 gradlew :javaFSM-traceServer:run --args="-trace:port 4711 light.scxml"
 ```
 
-Now a client, e.g. the [Trace UI](#trace-ui), can connect to `127.0.0.1:4711`. The option `-trace` is not needed, it only selects what is printed.
+Now a client, e.g. the [Trace Client](#trace-client), can connect to `127.0.0.1:4711`. The option `-trace` is not needed, it only selects what is printed.
 
 Without a file, the tool waits for clients that upload and start FSMs, and runs until it is stopped. With files 
 (`[<name>=]<scxml-file> ...`), it starts them immediately and ends if all runs have ended. In this case, `-trace:port` can be omitted 
@@ -168,28 +168,28 @@ This class can also be used without a trace server.
 
 TODO: Global restrictions, e.g. which files and web addresses can be used by FSMs.
 
-### Trace UI
+### Trace Client
 
-The subproject `javaFSM-traceServerUI` shows the sessions of a running program, their traces and a diagram with the active 
+The subproject `javaFSM-traceClient` shows the sessions of a running program, their traces and a diagram with the active 
 states. It can also send events to the sessions, pause them, execute them step 
 by step, evaluate expressions and cancel them. FSMs can be uploaded with all files they need, started, stopped and 
 restarted. It is not designed for production, but you can use it as base for own extensions.
 
 It connects to a trace server via WebSocket, either the [one of this project](#trace-server) or the one of 
-[ruFSM](https://github.com/BWeng20/ruFSM). Start the server with `-trace:port 4711` and then the UI: 
+[ruFSM](https://github.com/BWeng20/ruFSM). Start the server with `-trace:port 4711` and then the client: 
 
 ```
-gradlew :javaFSM-traceServerUI:run --args="127.0.0.1:4711"
+gradlew :javaFSM-traceClient:run --args="127.0.0.1:4711"
 ```
 
 FSMs that ruFSM executes [in a web page](https://github.com/BWeng20/ruFSM/blob/main/wasm/README.md) can't accept connections.
 For them, press "Wait for a browser", then the page can connect to `ws://127.0.0.1:4712`. Only pages of a web server on the 
 same computer are accepted.
 
-To get a single file with the UI, the [converter for SCXML files](#about-scxml-files) and all libraries, use
+To get a single file with the client, the [converter for SCXML files](#about-scxml-files) and all libraries, use
 
 ```
-gradlew :javaFSM-traceServerUI:fatJar
+gradlew :javaFSM-traceClient:fatJar
 ```
 
 The result `ui/build/dist/fsm-trace-client.jar` can be started with `java -jar` and is also part of ruFSM (folder `tools`). 

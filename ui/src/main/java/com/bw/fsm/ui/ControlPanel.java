@@ -76,10 +76,10 @@ class ControlPanel extends JPanel {
         step.setToolTipText("Handles one event. If there is none, the next one that arrives");
         expression.setToolTipText("Evaluated in the datamodel of the session, can also change data");
         result.setEditable(false);
-        // The buttons shall not move if the text changes.
-        Dimension size = pause.getPreferredSize();
-        size.width = Math.max(size.width, new JButton(RESUME).getPreferredSize().width);
-        pause.setPreferredSize(size);
+        ControlRow.reserveSpace(pause, RESUME);
+        // Long texts shall not change the minimum size of the panel.
+        result.setMinimumSize(new Dimension(100, result.getPreferredSize().height));
+        error.setMinimumSize(new Dimension(0, 0));
         error.setForeground(Color.RED);
         error.setBorder(BorderFactory.createEmptyBorder(0, 5, 3, 5));
 
@@ -88,21 +88,21 @@ class ControlPanel extends JPanel {
         JLabel dataLabel = new JLabel("Data (JSON)");
         dataLabel.setLabelFor(data);
 
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 5));
+        JPanel controls = new ControlRow();
         controls.add(eventLabel);
         controls.add(event);
         controls.add(dataLabel);
         controls.add(data);
         controls.add(send);
 
-        JPanel sessionControls = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 5));
+        JPanel sessionControls = new ControlRow();
         sessionControls.add(pause);
         sessionControls.add(step);
         sessionControls.add(cancel);
 
         JLabel expressionLabel = new JLabel("Expression");
         expressionLabel.setLabelFor(expression);
-        JPanel input = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 5));
+        JPanel input = new ControlRow();
         input.add(expressionLabel);
         input.add(expression);
         input.add(evaluate);

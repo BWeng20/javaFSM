@@ -12,7 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Icon of a program, created from an SVG file. Also used by the UI of the trace server.
+ * Icon of a program, created from an SVG file. Also used by the trace client.
  */
 public final class AppIcon {
 

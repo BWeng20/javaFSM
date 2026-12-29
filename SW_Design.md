@@ -113,7 +113,7 @@ The FSM reports this to its [Tracer](src/main/java/com/bw/fsm/tracer/Tracer.java
 
 |                | Printed Traces                                                      | Structured Traces                                                                                                  |
 |----------------|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
-| Made for       | People, as text in the log                                          | Programs like the Trace UI, as JSON                                                                                |
+| Made for       | People, as text in the log                                          | Programs like the Trace Client, as JSON                                                                            |
 | Content        | Selected by the trace mode, e.g. `-trace events`                    | Always all sessions, states, transitions and events                                                                |
 | Implemented by | [DefaultTracer](src/main/java/com/bw/fsm/tracer/DefaultTracer.java) | [RecordTracer](server/src/main/java/com/bw/fsm/server/RecordTracer.java), it stores the traces in a `TraceHistory` |
 | Part of        | All variants with the switch `trace`                                | `javaFSM-traceServer`                                                                                              |
@@ -189,7 +189,7 @@ Tracer.set_tracer_factory(RecordTracer.create_factory(history));
 #### TraceServer
 
 The [TraceServer](server/src/main/java/com/bw/fsm/server/TraceServer.java) creates no traces. It makes the structured ones available for other
-programs, e.g. the [Trace UI](README.md#trace-ui), and also works in the other direction:
+programs, e.g. the [Trace Client](README.md#trace-client), and also works in the other direction:
 
 + **Monitor:** the server sends the traces of the `TraceHistory` to its clients by WebSocket. The history keeps a fixed number of traces, so a client that
   connects later can also get the older ones that are still kept. A slow client never blocks the FSM, instead it misses the oldest traces.
@@ -231,7 +231,7 @@ not lose content that the runtime ignores.
 + **Texts of transitions:** [TextPlacement](editor/src/main/java/com/bw/fsm/editor/view/TextPlacement.java) moves the texts at a state, so they 
   don't cover each other. States without a stored size are enlarged before.
 + **Layout:** `com.bw.layout` only knows boxes and edges. [LevelLayout](editor/src/main/java/com/bw/fsm/editor/view/LevelLayout.java) uses it for 
-  the states without a stored position, one diagram at a time. The trace server UI uses the same package for all levels at once, see
+  the states without a stored position, one diagram at a time. The trace client uses the same package for all levels at once, see
   [ChartGraph](ui/src/main/java/com/bw/fsm/ui/chart/ChartGraph.java).
 + The SVG export uses the same visuals, but its own colors, and needs no screen.
 
