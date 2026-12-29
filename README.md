@@ -222,8 +222,8 @@ To get a single file with the client, the [converter for SCXML files](#about-scx
 gradlew :javaFSM-traceClient:fatJar
 ```
 
-The result `ui/build/dist/fsm-trace-client.jar` can be started with `java -jar` and is also part of ruFSM (folder `tools`). 
-It has to be copied to ruFSM manually after changes. 
+The result `ui/build/dist/fsm-trace-client.jar` can be started with `java -jar`. It is also attached to the [releases](https://github.com/BWeng20/javaFSM/releases). 
+The README of ruFSM links to the file of a specific release.
 
 ## Graphical Editor
 
