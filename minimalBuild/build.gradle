@@ -49,6 +49,16 @@ ext.'StaticOptionsConfig' =
                         ]
         ]
 
+tasks.register('scxmlToFsm', JavaExec) {
+    group = 'application'
+    description = 'Converts an SCXML file to a binary file, use --args="<scxml-file> <rfsm-file>"'
+
+    mainClass = 'com.bw.fsm.serializer.ScxmlToFsm'
+    classpath = sourceSets.main.runtimeClasspath
+    // Relative paths start at the project folder.
+    workingDir = rootProject.projectDir
+}
+
 sourceSets {
     main {
         java {

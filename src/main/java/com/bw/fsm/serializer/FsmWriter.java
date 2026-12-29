@@ -2,6 +2,7 @@ package com.bw.fsm.serializer;
 
 import com.bw.fsm.*;
 import com.bw.fsm.Log;
+import com.bw.fsm.datamodel.null_datamodel.NullDatamodel;
 import com.bw.fsm.executableContent.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -45,7 +46,8 @@ public class FsmWriter implements DefaultProtocolDefinitions {
     public void write(@NotNull Fsm fsm) throws IOException {
         writer.write_str(FSM_SERIALIZER_VERSION);
         write_str(fsm.name);
-        write_str(fsm.datamodel);
+        // rFSM doesn't accept an empty name
+        write_str(fsm.datamodel == null || fsm.datamodel.isEmpty() ? NullDatamodel.NULL_DATAMODEL : fsm.datamodel);
         write_int(fsm.binding.get_ordinal());
 
         // Sorted to get always the same file for the same FSM.

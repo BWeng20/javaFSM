@@ -22,6 +22,10 @@ dependencies {
     implementation "com.fasterxml.jackson.core:jackson-databind:2.17.2"
     // Arranges and draws the state charts.
     implementation project(':javaFSM-editor')
+    // Only for the converter "ScxmlToFsm" in the fat jar, which needs no other libraries.
+    runtimeOnly(project(':javaFSM-minimal')) {
+        transitive = false
+    }
     // Only needed to accept connections of web pages.
     implementation "org.java-websocket:Java-WebSocket:1.6.1"
     runtimeOnly "org.slf4j:slf4j-nop:2.0.18"
@@ -69,10 +73,11 @@ def mergeServices = tasks.register('mergeServices') {
 
 /**
  * A single file with the UI and all libraries, started with "java -jar".
+ * Also contains the converter "com.bw.fsm.serializer.ScxmlToFsm".
  * The same sources always create the same file.
  */
 tasks.register('fatJar', Jar) {
-    description = 'Builds a jar with the UI and all libraries.'
+    description = 'Builds a jar with the UI, the converter for SCXML files and all libraries.'
     group = 'distribution'
     archiveFileName = 'fsm-trace-client.jar'
     destinationDirectory = layout.buildDirectory.dir('dist')

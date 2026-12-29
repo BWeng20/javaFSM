@@ -75,8 +75,21 @@ the one for Gradle itself in [gradle-daemon-jvm.properties](gradle/gradle-daemon
 SCXML is an XML format, so you need some parser. FSMs will not get easily huge, but XML parsing is expensive.
 As alternative this project has a binary (but platform independent) file format. 
 It has no XML parser dependency, and it is much faster.</br>
-But you need to convert your SCXML files with the `scxml_to_fsm` application of [rFSM](https://github.com/BWeng20/ruFSM) 
-or with the class [FsmWriter](src/main/java/com/bw/fsm/serializer/FsmWriter.java). The files can be exchanged between both projects.
+But you need to convert your SCXML files with the tool [ScxmlToFsm](src/main/java/com/bw/fsm/serializer/ScxmlToFsm.java):
+
+```
+gradlew :javaFSM-minimal:scxmlToFsm --args="<scxml-file> <rfsm-file>"
+```
+
+It is also part of the [fat jar of the Trace UI](#trace-ui):
+
+```
+java -cp fsm-trace-client.jar com.bw.fsm.serializer.ScxmlToFsm <scxml-file> <rfsm-file>
+```
+
+Use the option `-includePaths <paths>` if included files are in other folders. An FSM without the attribute `name` gets the name of the
+file, without folder and extension. The tool `scxml_to_fsm` of 
+[rFSM](https://github.com/BWeng20/ruFSM) has the same arguments, and the files can be exchanged between both projects.
 Texts inside the binary format, e.g. scripts, are limited to 4095 bytes.
 
 Relative paths of scripts, data, includes and invoked FSMs start at the file that contains them. 
@@ -173,7 +186,7 @@ FSMs that rFSM executes [in a web page](https://github.com/BWeng20/ruFSM/blob/ma
 For them, press "Wait for a browser", then the page can connect to `ws://127.0.0.1:4712`. Only pages of a web server on the 
 same computer are accepted.
 
-To get a single file with the UI and all libraries, use
+To get a single file with the UI, the [converter for SCXML files](#about-scxml-files) and all libraries, use
 
 ```
 gradlew :javaFSM-traceServerUI:fatJar

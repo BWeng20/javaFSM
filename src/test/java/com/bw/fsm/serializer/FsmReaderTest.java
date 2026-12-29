@@ -231,6 +231,15 @@ class FsmReaderTest {
     }
 
     /**
+     * rFSM can't start an FSM with an empty name of the datamodel.
+     */
+    @Test
+    void missing_datamodel_is_written_as_null() throws IOException {
+        assertEquals("NULL", convert("<scxml><final id='f'/></scxml>").datamodel);
+        assertEquals("ecmascript", convert("<scxml datamodel='ecmascript'><final id='f'/></scxml>").datamodel);
+    }
+
+    /**
      * The length of texts is limited by the format.
      */
     @Test
