@@ -57,7 +57,10 @@ The xsl transformation need XSLT 2.0 support, the default jdk Xalan implementati
 For this reason we use Saxon as maven dependency.
 
 To spare time and costs, all needed w3c files are added to the repository with their version dated 2025-08-01.
-`TestDownloader` never downloads an existing file, to update to newer versions, someone can delete the folder `w3ctest` and execute the w3c-test.
+`TestDownloader` never downloads an existing file, to update to newer versions, delete all sub-folders of `w3ctest`
+(but not the file `test_config.json`) and execute the w3c-test.
+The server of the W3C refuses further requests for some time after about 180 files, so this can need several runs. If it happens, start
+the test again later or restore the missing files from git. Only missing files are downloaded.
 
 The transformed test are placed in the sub-folder `w3ctest/scxml`.
 

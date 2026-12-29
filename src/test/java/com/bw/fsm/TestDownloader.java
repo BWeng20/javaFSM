@@ -12,6 +12,7 @@ import javax.xml.xpath.XPathExpression;
 import javax.xml.xpath.XPathFactory;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,9 +53,14 @@ public class TestDownloader {
             }
 
             Log.info(" downloading " + urlSource + " (-> " + local + ")");
-            URL url = new URL(urlSource);
+            HttpURLConnection connection = (HttpURLConnection) new URL(urlSource).openConnection();
+            if (connection.getResponseCode() == 429) {
+                // The block can last longer than some minutes, so waiting here doesn't help.
+                throw new IOException("The server refuses further downloads for some time (HTTP status 429). "
+                        + "Start again later, the " + downloaded + " files downloaded now are kept. Refused: " + urlSource);
+            }
 
-            try (InputStream in = url.openStream()) {
+            try (InputStream in = connection.getInputStream()) {
                 Files.copy(in, local, StandardCopyOption.REPLACE_EXISTING);
             }
             ++downloaded;

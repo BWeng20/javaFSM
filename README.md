@@ -87,8 +87,7 @@ It is also part of the [fat jar of the Trace Client](#trace-client):
 java -cp fsm-trace-client.jar com.bw.fsm.serializer.ScxmlToFsm <scxml-file> <rfsm-file>
 ```
 
-Use the option `-includePaths <paths>` if included files are in other folders. An FSM without the attribute `name` gets the name of the
-file, without folder and extension. The tool `scxml_to_fsm` of 
+Use the option `-includePaths <paths>` if included files are in other folders. An FSM without the attribute `name` gets the name of the file, without folder and extension. The tool `scxml_to_fsm` of 
 [ruFSM](https://github.com/BWeng20/ruFSM) has the same arguments and creates identical files.
 Texts inside the binary format, e.g. scripts, are limited to 4095 bytes.
 
@@ -165,8 +164,6 @@ TraceServer server = new TraceServer(history, TraceServerOptions.local(4711, nul
 
 The last argument is an optional [FsmServer](src/main/java/com/bw/fsm/FsmServer.java), needed to upload and start FSMs. 
 This class can also be used without a trace server.
-
-TODO: Global restrictions, e.g. which files and web addresses can be used by FSMs.
 
 ### Trace Client
 
@@ -354,16 +351,16 @@ You can also find some examples inside folder "src/examples".<br/>
 Each Datamodel has a unique identifier, that can be selected in the SCXML-source, so you can provide multiple model-implementation in
 one binary and use them in parallel in different FSMs.
 
-To add new data-models, use function ``.
+To add new data-models, use the function `register_datamodel` of [DatamodelFactory](src/main/java/com/bw/fsm/datamodel/DatamodelFactory.java).
 
 ### Provided Datamodel Implementations
 
-+ EMCAScript-Datamodel, use `datamodel="ecmascript"`. Available if feature _"ECMAScriptModel"_ is turned on.
++ ECMAScript-Datamodel, use `datamodel="ecmascript"`. Available if the switch `ecma` is turned on.
   Scripts are executed in strict mode only if option `-datamodel:ecma:strict` is set. 
   It uses GraalJS 25.0, tested with Java 21 and 24 to 27. Since Java 24, the JVM shows warnings about native access
   and `sun.misc.Unsafe`. The first ones can be avoided with the JVM option `--enable-native-access=ALL-UNNAMED`.
 + The Null-Datamodel, use `datamodel="null"`
-+ Internal Expression Engine Datamodel, use `datamodel="rfsm-expression"`. Available if switch _"rfsm_expression_model"_ is turned on.
++ Internal Expression Engine Datamodel, use `datamodel="rfsm-expression"`. It is always available.
 
 As interpreting JavaScript is expensive and if you need only basic logic in your scripts, 
 use "rfsm-expression" instead.
