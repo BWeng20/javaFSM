@@ -14,7 +14,6 @@ repositories {
 }
 
 group = 'io.github.bweng20'
-version = '1.0-SNAPSHOT'
 
 dependencies {
     // Programs can use any variant of the FSM, so they have to add it themselves.

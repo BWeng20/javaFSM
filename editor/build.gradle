@@ -14,7 +14,6 @@ repositories {
 }
 
 group = 'io.github.bweng20'
-version = '1.0-SNAPSHOT'
 
 dependencies {
     implementation "com.formdev:flatlaf:3.6.1"

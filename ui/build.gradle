@@ -7,7 +7,6 @@ repositories {
 }
 
 group = 'io.github.bweng20'
-version = '1.0-SNAPSHOT'
 
 apply plugin: 'java'
 apply from: rootProject.file('java-version.gradle')

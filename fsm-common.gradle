@@ -16,7 +16,6 @@ ext {
 }
 
 group = 'io.github.bweng20'
-version = '1.0-SNAPSHOT'
 
 println "Configure <$project.name>, Gradle version $project.gradle.gradleVersion"
 println "maven: $project.group : $project.version"
