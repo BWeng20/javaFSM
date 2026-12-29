@@ -65,10 +65,11 @@ public class Tester {
             tester = new Tester(config);
             if (fsms.isEmpty())
                 tester.abort_test("no FSMs given.");
+            boolean succeeded = true;
             for (Fsm fsm : fsms)
-                tester.runTest(fsm, include_paths, arguments.getTraceMode());
+                succeeded &= tester.runTest(fsm, include_paths, arguments.getTraceMode());
 
-            System.exit(0);
+            System.exit(succeeded ? 0 : 1);
 
         } catch (Exception e) {
             e.printStackTrace();

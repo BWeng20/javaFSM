@@ -1,0 +1,38 @@
+# Release Notes
+
+## 1.0.0
+
+The first release of javaFSM, an interpreter for SCXML state machines (Harel statecharts) in Java.
+
+### Runtime
+
++ Executes SCXML files according to the [W3C Recommendation](https://www.w3.org/TR/scxml/). All 160 mandatory automated tests of the W3C succeed,
+  see the [Test Report](W3C_TEST_REPORT.MD).
++ Datamodels: ECMAScript (by GraalJS), a small expression language without additional libraries and the null datamodel. Applications can add their own.
++ [Custom Actions](README.md#custom-actions): scripts can call functions of the application.
++ A platform-independent [binary format](README.md#about-scxml-files) as alternative to XML, with a converter. ruFSM creates identical files.
++ FSMs can exchange events with FSMs of other programs, also with ruFSM, by WebSocket or Unix domain sockets, see
+  [Event I/O Processors](README.md#event-io-processors).
++ Features that are not needed can be removed by [static switches](README.md#main-features). The variant `javaFSM-minimal` contains neither ECMAScript nor traces.
+
+### Tools
+
++ [Trace Server](README.md#trace-server): executes FSMs that can be monitored and controlled by clients. Files, web addresses and other programs
+  that uploaded FSMs can use are limited.
++ [Trace Client](README.md#trace-client): shows sessions, traces and a diagram with the active states, sends events, executes sessions step by step
+  and uploads FSMs. Works with javaFSM, ruFSM and FSMs in web pages.
++ [Graphical Editor](README.md#graphical-editor): shows and changes SCXML files as diagram, keeps all other content of the file and exports SVG images.
+
+### Requirements
+
++ Java 21 or newer. The build needs a JDK 25.
+
+### Known Limits
+
++ The Basic HTTP Event I/O Processor is not implemented.
++ XML data is not available as DOM object in ECMAScript.
++ Because of these two, 14 of the 33 optional W3C tests fail, see [W3C Tests](W3C_TESTS_README.md#current-status).
++ A session gets at most 10 `error.execution` events before it waits for the next external event, so errors can't cause endless loops.
+  The option `-error:limit` changes this.
++ CPU time and memory of uploaded FSMs are not limited.
++ Since Java 24, the JVM shows warnings if ECMAScript is used, see [Datamodels](README.md#provided-datamodel-implementations).

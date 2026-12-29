@@ -237,26 +237,49 @@ not lose content that the runtime ignores.
 
 ### Logging
 
-_TODO_
+All messages of the runtime use the class [Log](src/main/java/com/bw/fsm/Log.java), also the default tracer. No logging library is needed.
+
++ The levels are `debug`, `info`, `warn`, `error` and `panic`. Each line contains the level, the thread and the milliseconds since the start.
+  As each session has its own thread, e.g. `sm_2`, the thread shows which session wrote the line.
++ `debug` is only printed if the static switch `debug` is on, see [Main Features](README.md#main-features). The other levels can't be turned off.
++ `panic` also throws an `InternalError`.
++ By default, `error` and `panic` are written to `System.err`, everything else to `System.out`.
++ `Log.setLogFile` and `Log.setLogStream` redirect the output of the current thread. A session takes over the stream of the thread that
+  starts it, so the output of each session can be written to its own file. The W3C tests use this.
 
 ### Manual Tests
 
-_TODO_
+The easiest way is the [Trace Server](README.md#trace-server) together with the [Trace Client](README.md#trace-client). The client shows the active 
+states, sends events and executes a session step by step:
 
-`java com.bw.fsm.Fsm MySM.scxml`
+```
+gradlew :javaFSM-traceServer:run --args="-trace:port 4711 ../src/examples/resources/TrafficLight.scxml"
+gradlew :javaFSM-traceClient:run --args="127.0.0.1:4711"
+```
 
-The scxml will be parsed and the resulting FSM will be executed. The app prompts for events that are send via the external-event-queue. Enter 'help' to display some usage
-information.
+To only see the traces, start the first program with `-trace all` instead of `-trace:port 4711`.
+
+The class [Main](src/main/java/com/bw/fsm/Main.java) executes several FSMs that are listed in a run configuration, a JSON or YAML file. It can 
+also define include paths, the trace mode and a time limit for each FSM, see the [example](cfg/example_run_configuration.json) and the
+[schema](schema/run_configuration_schema.json). Events can't be entered there.
 
 ### Automated Testing
 
-_TODO_
+`gradlew test` executes the unit tests of all subprojects. The tests of the runtime are in `src/test` and are executed for each variant (minimal, 
+trace and test), as each one is compiled with other switches. Tests of features that a variant doesn't contain are skipped.
 
-For automated tests the application [Tester](src/test/java/com/bw/fsm/Tester.java) can be used. 
-The schema for the configuration files is _[schema/test_specification_schema.json](schema/test_specification_schema.json)_.
+`gradlew :javaFSM-test:w3cTest` executes the tests of the W3C, see [W3C Tests Readme](W3C_TESTS_README.md).
 
-For a practical application of automated testing see how the W3C tests are applied:
-[W3C Tests Readme](W3C_TESTS_README.md).
+For tests of your own FSMs, use the application [Tester](src/test/java/com/bw/fsm/Tester.java), which is part of the variant `javaFSM-test`. 
+Its arguments are a test specification and one or more FSMs:
+
+```
+java com.bw.fsm.Tester test_config.json MyFSM.scxml
+```
+
+The FSM has to end within `timeout_milliseconds` and has to reach the states of `final_configuration`. Otherwise, the exit code is 1.
+The specification is described by a [schema](schema/test_specification_schema.json), [test_config.json](w3ctest/test_config.json) of the W3C tests is
+an example. The `events` are not evaluated yet, so the FSM has to send all needed events itself.
 
 ### Nullability Code Annotations
 
