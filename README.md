@@ -2,15 +2,15 @@
 
 ![logo](logo.svg)
 
-
-For a RUST version of the same implementation see [ruFSM](https://github.com/BWeng20/ruFSM).<br>
-Both versions have the same features and API and can in fact work together.
-
 This project implements an embeddable and extendable Harel Statechart interpreter.</br>
 Multiple state machines can be read into the runtime and executed in parallel.
 Different FSMs can communicate with each other internally or externally via events.
 
 A datamodel can be used to maintain data and execute business logic.
+
+For a RUST version of the same implementation see [ruFSM](https://github.com/BWeng20/ruFSM).<br>
+Both versions have the same features and API and can in fact work together.
+
 
 ## SW Design
 
@@ -275,7 +275,7 @@ Event I/O Processors transport the events of `<send>` to other sessions or progr
 | Processor            | `type` of `<send>`                                                 | Receivers                                                                           | Needed Subproject   |
 |----------------------|--------------------------------------------------------------------|-------------------------------------------------------------------------------------|---------------------|
 | SCXML                | none, `scxml` or `http://www.w3.org/TR/scxml/#SCXMLEventProcessor` | The own session, its parent, invoked sessions and other sessions of the same program | always available    |
-| SCXML with WebSocket | the same                                                           | Also FSMs of other programs, by WebSocket or domain socket                          | `javaFSM-webSocket` |
+| SCXML with WebSocket | the same                                                           | Also FSMs of other programs, by WebSocket or [Unix domain socket](https://github.com/BWeng20/ruFSM/blob/main/doc/EventProtocol.md#domain-sockets) (also on Windows) | `javaFSM-webSocket` |
 
 The Basic HTTP Event I/O Processor of the W3C is not implemented, in contrast to [rFSM](https://github.com/BWeng20/ruFSM#event-io-processors).
 
@@ -313,7 +313,8 @@ without its extension.
 
 + Without `-ws:port`, FSMs can only send events and get answers.
 + With `-ws:token <text>`, all programs need the same token.
-+ Programs on the same computer can also use a domain socket, which is faster: start the receiver with a path, e.g.
++ Programs on the same computer can also use a [Unix domain socket](https://github.com/BWeng20/ruFSM/blob/main/doc/EventProtocol.md#domain-sockets),
+  which is faster: start the receiver with a path, e.g.
   `-ws:port /run/user/1000/fsm.sock`, and send to `ws+unix:///run/user/1000/fsm.sock:/bernd`. This also works on Windows.
 
 ### Processors in your own Programs
