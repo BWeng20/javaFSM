@@ -89,7 +89,7 @@ java -cp fsm-trace-client.jar com.bw.fsm.serializer.ScxmlToFsm <scxml-file> <rfs
 
 Use the option `-includePaths <paths>` if included files are in other folders. An FSM without the attribute `name` gets the name of the
 file, without folder and extension. The tool `scxml_to_fsm` of 
-[rFSM](https://github.com/BWeng20/ruFSM) has the same arguments and creates identical files.
+[ruFSM](https://github.com/BWeng20/ruFSM) has the same arguments and creates identical files.
 Texts inside the binary format, e.g. scripts, are limited to 4095 bytes.
 
 Relative paths of scripts, data, includes and invoked FSMs start at the file that contains them. 
@@ -119,7 +119,7 @@ Each session has its own tracer. Use `Tracer.set_tracer_factory` to create your 
 
 The subproject `javaFSM-traceServer` contains a WebSocket server that sends the sessions, their states and all traces to 
 local clients. The clients can also control the sessions, upload FSMs, start, stop and restart them.
-It uses the same [Trace Protocol](https://github.com/BWeng20/ruFSM/blob/main/doc/TraceProtocol.md) as rFSM, so clients work with both.
+It uses the same [Trace Protocol](https://github.com/BWeng20/ruFSM/blob/main/doc/TraceProtocol.md) as ruFSM, so clients work with both.
 
 **The server is only started if the option `-trace:port <number>` is given:**
 
@@ -176,13 +176,13 @@ by step, evaluate expressions and cancel them. FSMs can be uploaded with all fil
 restarted. It is not designed for production, but you can use it as base for own extensions.
 
 It connects to a trace server via WebSocket, either the [one of this project](#trace-server) or the one of 
-[rFSM](https://github.com/BWeng20/ruFSM). Start the server with `-trace:port 4711` and then the UI: 
+[ruFSM](https://github.com/BWeng20/ruFSM). Start the server with `-trace:port 4711` and then the UI: 
 
 ```
 gradlew :javaFSM-traceServerUI:run --args="127.0.0.1:4711"
 ```
 
-FSMs that rFSM executes [in a web page](https://github.com/BWeng20/ruFSM/blob/main/wasm/README.md) can't accept connections.
+FSMs that ruFSM executes [in a web page](https://github.com/BWeng20/ruFSM/blob/main/wasm/README.md) can't accept connections.
 For them, press "Wait for a browser", then the page can connect to `ws://127.0.0.1:4712`. Only pages of a web server on the 
 same computer are accepted.
 
@@ -192,8 +192,8 @@ To get a single file with the UI, the [converter for SCXML files](#about-scxml-f
 gradlew :javaFSM-traceServerUI:fatJar
 ```
 
-The result `ui/build/dist/fsm-trace-client.jar` can be started with `java -jar` and is also part of rFSM (folder `tools`). 
-It has to be copied to rFSM manually after changes. 
+The result `ui/build/dist/fsm-trace-client.jar` can be started with `java -jar` and is also part of ruFSM (folder `tools`). 
+It has to be copied to ruFSM manually after changes. 
 
 ## Graphical Editor
 
@@ -277,7 +277,7 @@ Event I/O Processors transport the events of `<send>` to other sessions or progr
 | SCXML                | none, `scxml` or `http://www.w3.org/TR/scxml/#SCXMLEventProcessor` | The own session, its parent, invoked sessions and other sessions of the same program | always available    |
 | SCXML with WebSocket | the same                                                           | Also FSMs of other programs, by WebSocket or [Unix domain socket](https://github.com/BWeng20/ruFSM/blob/main/doc/EventProtocol.md#domain-sockets) (also on Windows) | `javaFSM-webSocket` |
 
-The Basic HTTP Event I/O Processor of the W3C is not implemented, in contrast to [rFSM](https://github.com/BWeng20/ruFSM#event-io-processors).
+The Basic HTTP Event I/O Processor of the W3C is not implemented, in contrast to [ruFSM](https://github.com/BWeng20/ruFSM#event-io-processors).
 
 **Selection:** at runtime, the attribute `type` (or `typeexpr`) of each `<send>` selects the processor. Without it, the SCXML processor is used.
 WebSocket has no own type, here the SCXML processor decides by the target:
@@ -299,7 +299,7 @@ In the FSM server, sessions of different [runs](SW_Design.md#packages-and-runs) 
 ### WebSocket and Domain Sockets
 
 The protocol, the addresses and all rules are described in the [Event Protocol](https://github.com/BWeng20/ruFSM/blob/main/doc/EventProtocol.md)
-of rFSM, so FSMs of both projects can exchange events.
+of ruFSM, so FSMs of both projects can exchange events.
 
 The [tool](#trace-server) contains this feature. This starts the same FSM two times, other programs reach them by
 `ws://127.0.0.1:5600/bernd` and `ws://127.0.0.1:5600/anna`:
