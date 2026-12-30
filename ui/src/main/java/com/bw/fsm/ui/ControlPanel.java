@@ -15,7 +15,7 @@ import java.util.function.Consumer;
 /**
  * Controls a session: Sends events, evaluates expressions, pauses and cancels it.
  */
-class ControlPanel extends JPanel {
+class ControlPanel extends JPanel implements ChartLayout.Controls {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -61,12 +61,20 @@ class ControlPanel extends JPanel {
     private final JButton evaluate = new JButton("Evaluate");
     private final JTextField result = new JTextField();
     private final JLabel error = new JLabel(" ");
+    private final JLabel eventLabel = new JLabel("Event");
+    private final JLabel dataLabel = new JLabel("Data (JSON)");
+    private final JLabel expressionLabel = new JLabel("Expression");
+    private final JLabel resultLabel = new JLabel("Result");
+    private final JPanel sessionControls = new JPanel();
+    private final Component filler = Box.createGlue();
+    private final GridBagLayout grid = new GridBagLayout();
+    private boolean isNarrow;
     private transient @Nullable TraceSession session;
     private transient List<String> shownEvents = List.of();
 
     ControlPanel(@NotNull Listener listener) {
-        super(new BorderLayout());
         this.listener = listener;
+        setLayout(grid);
 
         event.setEditable(true);
         event.setPrototypeDisplayValue("some.long.event.name");
@@ -77,49 +85,30 @@ class ControlPanel extends JPanel {
         expression.setToolTipText("Evaluated in the datamodel of the session, can also change data");
         result.setEditable(false);
         ControlRow.reserveSpace(pause, RESUME);
-        // Long texts shall not change the minimum size of the panel.
-        result.setMinimumSize(new Dimension(100, result.getPreferredSize().height));
-        error.setMinimumSize(new Dimension(0, 0));
+        // Long texts shall not change the size of the panel.
+        result.setColumns(16);
+        error.setMinimumSize(new Dimension(0, error.getPreferredSize().height));
+        error.setPreferredSize(error.getMinimumSize());
         error.setForeground(Color.RED);
-        error.setBorder(BorderFactory.createEmptyBorder(0, 5, 3, 5));
 
-        JLabel eventLabel = new JLabel("Event");
         eventLabel.setLabelFor(event);
-        JLabel dataLabel = new JLabel("Data (JSON)");
         dataLabel.setLabelFor(data);
+        expressionLabel.setLabelFor(expression);
+        resultLabel.setLabelFor(result);
+        FormGrid.setShrinkable(event, data, expression, result);
 
-        JPanel controls = new ControlRow();
-        controls.add(eventLabel);
-        controls.add(event);
-        controls.add(dataLabel);
-        controls.add(data);
-        controls.add(send);
-
-        JPanel sessionControls = new ControlRow();
+        // The insets are defined by the cell.
+        sessionControls.setLayout(new FlowLayout(FlowLayout.LEADING, 0, 0));
         sessionControls.add(pause);
         sessionControls.add(step);
         sessionControls.add(cancel);
 
-        JLabel expressionLabel = new JLabel("Expression");
-        expressionLabel.setLabelFor(expression);
-        JPanel input = new ControlRow();
-        input.add(expressionLabel);
-        input.add(expression);
-        input.add(evaluate);
-        JPanel evaluation = new JPanel(new GridBagLayout());
-        evaluation.add(input);
-        GridBagConstraints gc = new GridBagConstraints();
-        gc.weightx = 1;
-        gc.fill = GridBagConstraints.HORIZONTAL;
-        evaluation.add(result, gc);
-        evaluation.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 5));
-
-        add(BorderLayout.NORTH, sessionControls);
-        JPanel center = new JPanel(new BorderLayout());
-        center.add(BorderLayout.NORTH, controls);
-        center.add(BorderLayout.SOUTH, evaluation);
-        add(BorderLayout.CENTER, center);
-        add(BorderLayout.SOUTH, error);
+        // Also defines the order for the keyboard.
+        for (Component component : new Component[]{sessionControls, eventLabel, event, dataLabel, data, send,
+                expressionLabel, expression, evaluate, resultLabel, result, error, filler}) {
+            add(component);
+        }
+        arrange(false);
 
         event.addPopupMenuListener(new PopupMenuListener() {
             @Override
@@ -155,6 +144,56 @@ class ControlPanel extends JPanel {
     }
 
     /**
+     * The wide form has two fields in each row, the narrow one only one.
+     */
+    private void arrange(boolean narrow) {
+        grid.setConstraints(sessionControls, FormGrid.cell(0, 0, GridBagConstraints.REMAINDER, 0));
+        grid.setConstraints(eventLabel, FormGrid.cell(0, 1, 1, 0));
+        grid.setConstraints(event, FormGrid.cell(1, 1, 1, 1));
+        if (narrow) {
+            grid.setConstraints(send, FormGrid.cell(2, 1, 1, 0));
+            grid.setConstraints(dataLabel, FormGrid.cell(0, 2, 1, 0));
+            grid.setConstraints(data, FormGrid.cell(1, 2, 2, 1));
+            grid.setConstraints(expressionLabel, FormGrid.cell(0, 3, 1, 0));
+            grid.setConstraints(expression, FormGrid.cell(1, 3, 1, 1));
+            grid.setConstraints(evaluate, FormGrid.cell(2, 3, 1, 0));
+            grid.setConstraints(resultLabel, FormGrid.cell(0, 4, 1, 0));
+            grid.setConstraints(result, FormGrid.cell(1, 4, 2, 1));
+        } else {
+            grid.setConstraints(dataLabel, FormGrid.cell(2, 1, 1, 0));
+            grid.setConstraints(data, FormGrid.cell(3, 1, 1, 1));
+            grid.setConstraints(send, FormGrid.cell(4, 1, 1, 0));
+            grid.setConstraints(expressionLabel, FormGrid.cell(0, 2, 1, 0));
+            grid.setConstraints(expression, FormGrid.cell(1, 2, 1, 1));
+            grid.setConstraints(resultLabel, FormGrid.cell(2, 2, 1, 0));
+            grid.setConstraints(result, FormGrid.cell(3, 2, 1, 1));
+            grid.setConstraints(evaluate, FormGrid.cell(4, 2, 1, 0));
+        }
+        grid.setConstraints(error, FormGrid.cell(0, 5, GridBagConstraints.REMAINDER, 1));
+        grid.setConstraints(filler, FormGrid.filler(6));
+    }
+
+    @Override
+    public void setNarrow(boolean narrow) {
+        if (isNarrow != narrow) {
+            isNarrow = narrow;
+            arrange(narrow);
+            invalidate();
+        }
+    }
+
+    @Override
+    public @NotNull Dimension getPreferredSize(boolean narrow) {
+        if (isNarrow == narrow) {
+            return getPreferredSize();
+        }
+        arrange(narrow);
+        Dimension size = grid.preferredLayoutSize(this);
+        arrange(isNarrow);
+        return size;
+    }
+
+    /**
      * Sets the controlled session. Has to be called also if the session has changed.
      *
      * @param newSession The session or null if there is none or if there is no connection.
@@ -180,6 +219,8 @@ class ControlPanel extends JPanel {
 
     void showError(@NotNull String message) {
         error.setText(message);
+        // Long messages are cut off.
+        error.setToolTipText(message.isBlank() ? null : message);
     }
 
     /**

@@ -3,7 +3,9 @@ package com.bw.fsm.ui;
 import org.testng.annotations.Test;
 
 import javax.swing.AbstractButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
@@ -33,9 +35,7 @@ public class MinimumSizeTest {
             layout(panel, size);
             for (String text : List.of("Connect", "Wait for a browser", "Upload...", "Start", "Restart", "Stop", "Pause", "Step",
                     "Cancel Session", "Send", "Evaluate")) {
-                AbstractButton button = find(panel, AbstractButton.class).stream().filter(b -> text.equals(b.getText()))
-                        .findFirst().orElseThrow();
-                assertVisible(panel, button, text);
+                assertVisible(panel, findButton(panel, text), text);
             }
         });
     }
@@ -48,6 +48,41 @@ public class MinimumSizeTest {
             find(panel, ControlPanel.class).getFirst().showError("A long error message ".repeat(50));
             assertEquals(panel.getMinimumSize(), size);
         });
+    }
+
+    /**
+     * Below the diagram, beside it and beside it with low height.
+     */
+    @Test
+    public void controlsAreAlignedInAllForms() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for (Dimension size : List.of(new Dimension(1100, 800), new Dimension(1100, 350), new Dimension(1700, 280))) {
+                TraceClient panel = new TraceClient(false);
+                find(panel, ServerPanel.class).getFirst().setVisible(true);
+                // The first one changes the form.
+                layout(panel, size);
+                layout(panel, size);
+                ControlPanel controls = find(panel, ControlPanel.class).getFirst();
+                JComponent event = find(controls, JComboBox.class).getFirst();
+                JComponent send = findButton(controls, "Send");
+                JComponent evaluate = findButton(controls, "Evaluate");
+                assertEquals(send.getX(), evaluate.getX(), size.toString());
+                assertEquals(send.getWidth(), evaluate.getWidth(), size.toString());
+                assertEquals(event.getY() + event.getHeight() / 2, send.getY() + send.getHeight() / 2, 1, size.toString());
+                for (Component child : controls.getComponents()) {
+                    if (child instanceof JTextField || child instanceof JComboBox) {
+                        assertTrue(child.getWidth() >= 80, size.toString());
+                        assertVisible(panel, (JComponent) child, size.toString());
+                    }
+                }
+                assertVisible(panel, evaluate, size.toString());
+            }
+        });
+    }
+
+    private static AbstractButton findButton(Container container, String text) {
+        return find(container, AbstractButton.class).stream().filter(b -> text.equals(b.getText())).findFirst()
+                .orElseThrow();
     }
 
     /**

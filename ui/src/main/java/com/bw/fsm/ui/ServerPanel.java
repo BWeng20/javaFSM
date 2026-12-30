@@ -78,7 +78,7 @@ class ServerPanel extends JPanel {
     private @Nullable File lastFile;
 
     ServerPanel(@NotNull Listener listener) {
-        super(new GridLayout(0, 1));
+        super(new GridBagLayout());
         this.listener = listener;
 
         JButton upload = new JButton("Upload...");
@@ -96,21 +96,25 @@ class ServerPanel extends JPanel {
         JLabel dataLabel = new JLabel("Start data (JSON)");
         dataLabel.setLabelFor(data);
 
-        JPanel startControls = new ControlRow();
-        startControls.add(upload);
-        startControls.add(packageLabel);
-        startControls.add(packages);
-        startControls.add(nameLabel);
-        startControls.add(runName);
-        startControls.add(dataLabel);
-        startControls.add(data);
-        startControls.add(start);
-        JPanel runControls = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 0));
-        runControls.add(restart);
-        runControls.add(stop);
-        runControls.add(runLabel);
-        add(startControls);
-        add(runControls);
+        FormGrid.setShrinkable(packages, runName, data);
+        // Long names shall not change the size of the panel.
+        runLabel.setMinimumSize(new Dimension(0, 0));
+
+        add(upload, FormGrid.cell(0, 0, 1, 0));
+        add(packageLabel, FormGrid.cell(1, 0, 1, 0));
+        add(packages, FormGrid.cell(2, 0, 1, 1));
+        add(nameLabel, FormGrid.cell(3, 0, 1, 0));
+        add(runName, FormGrid.cell(4, 0, 1, 0.4));
+        add(dataLabel, FormGrid.cell(5, 0, 1, 0));
+        add(data, FormGrid.cell(6, 0, 1, 1));
+        add(start, FormGrid.cell(7, 0, 1, 0));
+
+        JPanel runControls = new JPanel(new BorderLayout(5, 0));
+        runControls.add(BorderLayout.LINE_START, stop);
+        runControls.add(BorderLayout.CENTER, runLabel);
+        add(restart, FormGrid.cell(0, 1, 1, 0));
+        add(runControls, FormGrid.cell(1, 1, GridBagConstraints.REMAINDER, 1));
+        setBorder(BorderFactory.createEmptyBorder(0, 0, 5, 0));
 
         packages.addPopupMenuListener(new PopupMenuListener() {
             @Override

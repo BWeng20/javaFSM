@@ -12,9 +12,22 @@ import javax.swing.SwingUtilities;
 
 /**
  * Arranges the diagram and its controls. The controls are below the diagram. If this would leave not enough height for the
- * diagram, they are placed beside it, e.g. in the wide and low panels of an IDE.
+ * diagram, they are placed beside it, e.g. in the wide and low panels of an IDE. There, they are narrow if the height is
+ * sufficient.
  */
 class ChartLayout implements LayoutManager {
+
+    /**
+     * Controls that can be arranged in a wide and low or in a narrow and high form.
+     */
+    interface Controls {
+        void setNarrow(boolean narrow);
+
+        /**
+         * Gets the size for one of the arrangements, also if it is not the current one.
+         */
+        @NotNull Dimension getPreferredSize(boolean narrow);
+    }
 
     /**
      * Smaller diagrams are not useful.
@@ -29,11 +42,13 @@ class ChartLayout implements LayoutManager {
 
     private final Component chart;
     private final Component controls;
+    private final Controls arrangement;
     private boolean isBeside;
 
-    ChartLayout(@NotNull Component chart, @NotNull Component controls) {
+    <T extends Component & Controls> ChartLayout(@NotNull Component chart, @NotNull T controls) {
         this.chart = chart;
         this.controls = controls;
+        this.arrangement = controls;
     }
 
     @Override
@@ -56,8 +71,20 @@ class ChartLayout implements LayoutManager {
     @Override
     public Dimension minimumLayoutSize(Container parent) {
         Dimension size = new Dimension(controls.getMinimumSize().width, controls.getPreferredSize().height);
+        if (isBeside) {
+            Insets insets = parent.getInsets();
+            Dimension wide = arrangement.getPreferredSize(false);
+            if (fitsBeside(parent.getWidth() - insets.left - insets.right, wide)) {
+                // The wide form is used if the height is reduced.
+                size.height = Math.min(size.height, wide.height);
+            }
+        }
         return isBeside ? addInsets(parent, size.width, Math.max(MINIMAL_CHART_HEIGHT, size.height))
                 : addInsets(parent, Math.max(MINIMAL_CHART_WIDTH, size.width), MINIMAL_CHART_HEIGHT + size.height);
+    }
+
+    private static boolean fitsBeside(int width, @NotNull Dimension controlSize) {
+        return width - controlSize.width >= MINIMAL_CHART_WIDTH;
     }
 
     private static @NotNull Dimension addInsets(@NotNull Container parent, int width, int height) {
@@ -70,9 +97,12 @@ class ChartLayout implements LayoutManager {
         Insets insets = parent.getInsets();
         int width = parent.getWidth() - insets.left - insets.right;
         int height = parent.getHeight() - insets.top - insets.bottom;
-        Dimension size = controls.getPreferredSize();
         boolean oldIsBeside = isBeside;
-        isBeside = height - size.height < GOOD_CHART_HEIGHT && width - size.width >= MINIMAL_CHART_WIDTH;
+        Dimension wide = arrangement.getPreferredSize(false);
+        Dimension narrow = arrangement.getPreferredSize(true);
+        isBeside = height - wide.height < GOOD_CHART_HEIGHT && fitsBeside(width, narrow);
+        arrangement.setNarrow(isBeside && (narrow.height <= height || !fitsBeside(width, wide)));
+        Dimension size = controls.getPreferredSize();
         if (isBeside) {
             chart.setBounds(insets.left, insets.top, width - size.width, height);
             controls.setBounds(insets.left + width - size.width, insets.top, size.width, height);
