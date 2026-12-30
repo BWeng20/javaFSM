@@ -64,6 +64,14 @@ public final class TransitionNode {
     }
 
     /**
+     * Gets the position of the start tag in the text of the document. For an included transition, this is the tag that
+     * includes it.
+     */
+    public @NotNull TextRange getTextRange() {
+        return TextRange.of(getOwnElement());
+    }
+
+    /**
      * Gets the state that contains the transition.
      */
     public @NotNull StateNode getSource() {

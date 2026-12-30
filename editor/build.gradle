@@ -30,6 +30,14 @@ dependencies {
     compileOnly 'org.jetbrains:annotations:26.0.2'
 }
 
+// Programs that contain the editor can use the schemas, e.g. to check files.
+tasks.named('processResources') {
+    from(rootProject.file('schema')) {
+        include '*.xsd'
+        into 'schema'
+    }
+}
+
 tasks.named('test') {
     useTestNG()
     systemProperty 'java.awt.headless', 'true'

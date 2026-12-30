@@ -22,7 +22,9 @@ import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
 import java.awt.*;
+import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Consumer;
@@ -37,6 +39,10 @@ public class TraceClient extends JPanel {
      * Web pages connect to this port.
      */
     private static final int BROWSER_PORT = 4712;
+    /**
+     * Time between two attempts to connect to a server that is not started yet.
+     */
+    private static final int RETRY_DELAY_MS = 500;
 
     private final JLabel connectionStatusLabel;
     private final JTextField address;
@@ -54,9 +60,24 @@ public class TraceClient extends JPanel {
     private transient @Nullable StateChart shownChart;
     private transient @Nullable Connection connection;
     private transient @Nullable TraceProtocol protocol;
+    /**
+     * Only running between two attempts to connect.
+     */
+    private final Timer retryTimer = new Timer(RETRY_DELAY_MS, e -> start());
+    private boolean waitForServer;
+    private transient @Nullable Runnable readyListener;
 
     public TraceClient() {
+        this(true);
+    }
+
+    /**
+     * @param showAddress False if the user can't select the server, because the connection is controlled by the program
+     *                    that contains this panel.
+     */
+    public TraceClient(boolean showAddress) {
         super(new BorderLayout(5, 5));
+        retryTimer.setRepeats(false);
 
         connectionStatusLabel = new JLabel(IconTool.getIcon("connection"));
         address = new JTextField(DEFAULT_ADDRESS, 24);
@@ -83,6 +104,7 @@ public class TraceClient extends JPanel {
         controls.add(token);
         controls.add(startStop);
         controls.add(waitForBrowser);
+        controls.setVisible(showAddress);
 
         sessionTree = new SessionTree(session -> showSelected());
         chartPane = new ChartPane();
@@ -144,7 +166,7 @@ public class TraceClient extends JPanel {
     }
 
     private void toggle() {
-        if (connection == null) {
+        if (connection == null && !retryTimer.isRunning()) {
             start();
         } else {
             stop();
@@ -161,9 +183,83 @@ public class TraceClient extends JPanel {
     }
 
     /**
+     * Connects to a server that is possibly not started yet. Tries it again until {@link #disconnect()} is called.
+     *
+     * @param serverToken Token to log in, can be empty.
+     * @param listener    Called once as soon as the sessions of the server are known. Can be null.
+     */
+    public void connectWhenAvailable(@NotNull String serverAddress, @NotNull String serverToken,
+                                     @Nullable Runnable listener) {
+        stop();
+        address.setText(serverAddress);
+        token.setText(serverToken);
+        waitForServer = true;
+        readyListener = listener;
+        start();
+    }
+
+    /**
+     * Closes the connection or stops to wait for the server. The last status of the sessions is still shown.
+     */
+    public void disconnect() {
+        stop();
+    }
+
+    /**
+     * Checks if the client is connected and if the sessions of the server are known.
+     */
+    public boolean isReady() {
+        return protocol != null && protocol.isReady();
+    }
+
+    /**
+     * Uploads a file with all files it needs and starts it. If the last version is still running, it is replaced.
+     * Errors are shown to the user.
+     *
+     * @param file The SCXML file. Its name is used for the package.
+     * @param data JSON object with initial values for the data of the FSM, can be empty.
+     */
+    public void uploadAndStart(@NotNull Path file, @NotNull String data) {
+        if (!isReady() || !protocol.isFsmServer()) {
+            controlPanel.showError("The server can't start files");
+            return;
+        }
+        controlPanel.showError(" ");
+        TraceProtocol usedProtocol = protocol;
+        String packageName = ServerPanel.getPackageName(file);
+        try {
+            usedProtocol.upload(packageName, new PackageFiles(file), errors -> {
+                if (!errors.isEmpty()) {
+                    controlPanel.showError(String.join(", ", errors));
+                    return;
+                }
+                try {
+                    List<FsmRun> runs = store.getActiveRuns(packageName);
+                    if (runs.isEmpty()) {
+                        usedProtocol.startPackage("", packageName, data);
+                    } else {
+                        usedProtocol.restartRun(runs.getFirst());
+                    }
+                } catch (IllegalArgumentException | IllegalStateException e) {
+                    controlPanel.showError(e.getMessage());
+                }
+            });
+        } catch (IOException | IllegalArgumentException e) {
+            controlPanel.showError(e.getMessage());
+        }
+    }
+
+    /**
      * Closes the connection. The last status of the sessions is still shown.
      */
     protected void stop() {
+        waitForServer = false;
+        readyListener = null;
+        if (retryTimer.isRunning()) {
+            retryTimer.stop();
+            setConnected(false);
+            setStatus(Color.RED, "Not connected");
+        }
         if (connection != null) {
             connection.close();
             setDisconnected("Not connected");
@@ -351,12 +447,18 @@ public class TraceClient extends JPanel {
         @Override
         public void messageReceived(@NotNull String message) {
             try {
+                waitForServer = false;
                 protocol.handle(message);
                 // The model can't be requested before the sessions are known.
                 if (sessionTree.getSelected() != null) {
                     protocol.requestModel(sessionTree.getSelected().getId());
                 }
                 setStatus(Color.GREEN, "Connected to " + protocol.getProgram());
+                if (readyListener != null && protocol.isReady()) {
+                    Runnable listener = readyListener;
+                    readyListener = null;
+                    listener.run();
+                }
             } catch (TraceProtocol.ProtocolException | RuntimeException e) {
                 connection.close();
                 setDisconnected("Disconnected: " + e.getMessage());
@@ -366,6 +468,11 @@ public class TraceClient extends JPanel {
         @Override
         public void connectionClosed(@NotNull String reason) {
             setDisconnected("Disconnected: " + reason);
+            if (waitForServer) {
+                setConnected(true);
+                setStatus(Color.ORANGE, "Waiting for " + address.getText());
+                retryTimer.start();
+            }
         }
     }
 

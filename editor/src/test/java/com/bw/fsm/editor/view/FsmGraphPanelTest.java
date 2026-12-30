@@ -4,6 +4,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertSame;
+import static org.testng.Assert.assertThrows;
 import static org.testng.Assert.assertTrue;
 
 import com.bw.fsm.editor.document.DiagramLayout;
@@ -11,6 +12,7 @@ import com.bw.fsm.editor.document.ScxmlChecker;
 import com.bw.fsm.editor.document.ScxmlDocument;
 import com.bw.fsm.editor.document.StateNode;
 import com.bw.fsm.editor.document.StateType;
+import com.bw.fsm.editor.document.TextRange;
 import com.bw.fsm.editor.document.TransitionData;
 import com.bw.fsm.editor.document.TransitionNode;
 import com.bw.graph.editor.DialogHandler;
@@ -24,6 +26,7 @@ import org.testng.annotations.Test;
 
 import java.awt.Component;
 import java.awt.Graphics2D;
+import java.awt.HeadlessException;
 import java.awt.Point;
 import java.awt.datatransfer.Clipboard;
 import java.awt.event.InputEvent;
@@ -67,6 +70,8 @@ public class FsmGraphPanelTest {
      * The transitions the user was asked for.
      */
     private final List<String> newTransitions = new ArrayList<>();
+    private final List<TextRange> selectedRanges = new ArrayList<>();
+    private String readOnlyReason;
     private int changes;
     private ScxmlDocument document;
     private FsmGraphPanel panel;
@@ -77,6 +82,8 @@ public class FsmGraphPanelTest {
         changes = 0;
         messages.clear();
         newTransitions.clear();
+        selectedRanges.clear();
+        readOnlyReason = null;
         panel = new FsmGraphPanel(new FsmGraphPanel.Listener() {
             @Override
             public void documentChanged() {
@@ -91,6 +98,16 @@ public class FsmGraphPanelTest {
             @Override
             public void openIncludedFile(Path file, String stateId) {
                 messages.add("open " + file.getFileName() + " " + stateId);
+            }
+
+            @Override
+            public String getReadOnlyReason() {
+                return readOnlyReason;
+            }
+
+            @Override
+            public void elementSelected(TextRange range) {
+                selectedRanges.add(range);
             }
         }) {
             @Override
@@ -917,5 +934,49 @@ public class FsmGraphPanelTest {
         StateNode root = document.getRoot();
         assertEquals(root.getChildren().size(), 1);
         assertTrue(document.getState("a").getTransitions().isEmpty());
+    }
+
+    @Test
+    public void changedTextKeepsLevelAndSelection() throws Exception {
+        panel.showState("a2");
+        assertEquals(panel.getLevel().getId(), "a");
+        selectedRanges.clear();
+
+        ScxmlDocument newDocument = new ScxmlDocument(TEXT.replace("<state id=\"a\">", "<!-- new --><state id=\"a\">"));
+        panel.updateDocument(newDocument);
+        assertSame(panel.getLevel(), newDocument.getState("a"));
+        assertSame(((StateVisual) pane.getSelectedVisual()).getState(), newDocument.getState("a2"));
+        // Only restored, not selected by the user
+        assertEquals(selectedRanges, List.of());
+
+        // The shown state doesn't exist anymore.
+        panel.updateDocument(new ScxmlDocument("<scxml version='1.0'><state id='x'/></scxml>"));
+        assertEquals(panel.getLevel().getKind(), StateNode.Kind.SCXML);
+    }
+
+    @Test
+    public void selectionHasTextRange() {
+        Rectangle2D.Float bounds = getBounds("b");
+        send(MouseEvent.MOUSE_PRESSED, bounds.getCenterX(), bounds.getCenterY(), 1);
+        send(MouseEvent.MOUSE_RELEASED, bounds.getCenterX(), bounds.getCenterY(), 1);
+        assertEquals(selectedRanges.size(), 1);
+        assertEquals(TEXT.substring(selectedRanges.getFirst().start(), selectedRanges.getFirst().end()), "<state id=\"b\"/>");
+    }
+
+    @Test
+    public void readOnlyDocumentIsNotChanged() {
+        readOnlyReason = "locked";
+        assertThrows(HeadlessException.class, () -> panel.arrangeStates());
+        assertThrows(HeadlessException.class, () -> {
+            panel.showState("b");
+            panel.deleteSelected();
+        });
+        assertEquals(document.getText(), TEXT);
+        assertEquals(changes, 0);
+
+        readOnlyReason = null;
+        panel.showState("b");
+        panel.deleteSelected();
+        assertEquals(changes, 1);
     }
 }

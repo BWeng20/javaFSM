@@ -14,6 +14,7 @@ import java.awt.*;
 import java.io.File;
 import java.io.IOException;
 import java.io.Serial;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -196,6 +197,13 @@ class ServerPanel extends JPanel {
         }
     }
 
+    /**
+     * Gets the default name of the package for a file.
+     */
+    static @NotNull String getPackageName(@NotNull Path file) {
+        return file.getFileName().toString().replaceFirst("(?i)\\.(scxml|xml)$", "");
+    }
+
     private void chooseFile() {
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle("Select the FSM to upload");
@@ -221,7 +229,7 @@ class ServerPanel extends JPanel {
             JOptionPane.showMessageDialog(this, e.getMessage(), "Upload", JOptionPane.ERROR_MESSAGE);
             return;
         }
-        String name = uploadedNames.getOrDefault(file, file.getName().replaceFirst("(?i)\\.(scxml|xml)$", ""));
+        String name = uploadedNames.getOrDefault(file, getPackageName(file.toPath()));
         UploadDialog uploadDialog = new UploadDialog(SwingUtilities.getWindowAncestor(this), files, name, listener);
         uploadDialog.setUploadedListener((uploadedName, action, replacedRun) -> {
             uploadedNames.put(file, uploadedName);

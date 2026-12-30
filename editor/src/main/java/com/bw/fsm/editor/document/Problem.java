@@ -12,6 +12,13 @@ import org.jetbrains.annotations.Nullable;
  */
 public record Problem(@NotNull StateNode state, @Nullable TransitionNode transition, @NotNull String message) {
 
+    /**
+     * Gets the position of the start tag that causes the problem.
+     */
+    public @NotNull TextRange getTextRange() {
+        return transition == null ? state.getTextRange() : transition.getTextRange();
+    }
+
     @Override
     public String toString() {
         String name = state.getDisplayName();

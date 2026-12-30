@@ -8,6 +8,7 @@ import com.bw.fsm.editor.document.Problem;
 import com.bw.fsm.editor.document.ScxmlDocument;
 import com.bw.fsm.editor.document.StateNode;
 import com.bw.fsm.editor.document.StateType;
+import com.bw.fsm.editor.document.TextRange;
 import com.bw.fsm.editor.document.TransitionData;
 import com.bw.fsm.editor.document.TransitionNode;
 import com.bw.graph.editor.ConnectHandler;
@@ -85,6 +86,24 @@ public class FsmGraphPanel extends JPanel {
          * @param stateId The state to show or null.
          */
         void openIncludedFile(@NotNull Path file, @Nullable String stateId);
+
+        /**
+         * Called before each change of the document, e.g. to check if the file is writable.
+         *
+         * @return null if the document can be changed, otherwise the reason to show.
+         */
+        default @Nullable String getReadOnlyReason() {
+            return null;
+        }
+
+        /**
+         * The user has selected a state or transition.
+         *
+         * @param range The position of the start tag in the text of the document.
+         */
+        default void elementSelected(@NotNull TextRange range) {
+            // Only needed to show the text beside the diagram.
+        }
     }
 
     /**
@@ -115,6 +134,10 @@ public class FsmGraphPanel extends JPanel {
      * The state whose inner states are shown.
      */
     private transient @UnknownNullability StateNode level;
+    /**
+     * True as long as the selection is only restored.
+     */
+    private boolean isRefreshing;
 
     public FsmGraphPanel(@NotNull Listener listener) {
         super(new BorderLayout());
@@ -152,6 +175,15 @@ public class FsmGraphPanel extends JPanel {
         });
         pane.addInteractionListener(new InteractionAdapter() {
             @Override
+            public void selected(@NotNull Visual visual) {
+                StateNode state = getState(visual);
+                TransitionNode transition = getTransition(getSelectedTransition());
+                if (!isRefreshing && (state != null || transition != null)) {
+                    listener.elementSelected(state != null ? state.getTextRange() : transition.getTextRange());
+                }
+            }
+
+            @Override
             public void hierarchyChanged() {
                 List<Visual> hierarchy = pane.getHierarchy();
                 level = hierarchy.isEmpty() ? document.getRoot() : ((StateVisual) hierarchy.getLast()).getState();
@@ -161,6 +193,8 @@ public class FsmGraphPanel extends JPanel {
         pane.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
+                // Needed for shortcuts that depend on the focus.
+                pane.requestFocusInWindow();
                 showPopup(e);
             }
 
@@ -201,8 +235,23 @@ public class FsmGraphPanel extends JPanel {
         pane.fitToWindow();
     }
 
-    @NotNull GraphPane getGraphPane() {
+    /**
+     * Gets the component that shows the diagram, it gets the focus.
+     */
+    public @NotNull GraphPane getGraphPane() {
         return pane;
+    }
+
+    /**
+     * Creates the diagram again if fonts and colors have changed.
+     */
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        // Also called by the super constructor
+        if (document != null) {
+            refresh();
+        }
     }
 
     /**
@@ -211,6 +260,19 @@ public class FsmGraphPanel extends JPanel {
     public void setDocument(@NotNull ScxmlDocument newDocument) {
         document = newDocument;
         show(document.getRoot());
+    }
+
+    /**
+     * Replaces the document by a new version of the same file, e.g. if the text was changed by another editor.
+     * The shown level and the selected states are kept if they still exist.
+     */
+    public void updateDocument(@NotNull ScxmlDocument newDocument) {
+        if (document == null) {
+            setDocument(newDocument);
+        } else {
+            document = newDocument;
+            refresh();
+        }
     }
 
     /**
@@ -224,6 +286,15 @@ public class FsmGraphPanel extends JPanel {
      * Has to be called if the document was changed outside of this panel. Also used to restore the diagram.
      */
     public void refresh() {
+        isRefreshing = true;
+        try {
+            refreshDiagram();
+        } finally {
+            isRefreshing = false;
+        }
+    }
+
+    private void refreshDiagram() {
         List<List<Integer>> selectedPaths = getSelectedStates().stream().map(StateNode::getPath).toList();
         StateNode newLevel = find(level);
         // Possibly deleted
@@ -354,8 +425,16 @@ public class FsmGraphPanel extends JPanel {
         return visual instanceof TransitionVisual transition ? transition.getTransition() : null;
     }
 
+    private void checkWritable() throws EditException {
+        String reason = listener.getReadOnlyReason();
+        if (reason != null) {
+            throw new EditException(reason);
+        }
+    }
+
     private void change(@NotNull Change change) throws EditException {
         try {
+            checkWritable();
             change.execute();
         } catch (DocumentException e) {
             throw new EditException(e.getMessage());
@@ -449,6 +528,7 @@ public class FsmGraphPanel extends JPanel {
      * Same as {@link #change(Change)}, but a wrong input doesn't remove the open dialog.
      */
     private void changeByDialog(@NotNull Change change) throws EditException {
+        checkWritable();
         try {
             change.execute();
         } catch (DocumentException e) {

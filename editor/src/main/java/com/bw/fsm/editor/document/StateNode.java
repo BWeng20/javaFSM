@@ -91,6 +91,14 @@ public final class StateNode {
     }
 
     /**
+     * Gets the position of the start tag in the text of the document. For an included state, this is the tag that
+     * includes it.
+     */
+    public @NotNull TextRange getTextRange() {
+        return TextRange.of(getOwnElement());
+    }
+
+    /**
      * Gets the id. States without id are allowed.
      *
      * @return The id or null.

@@ -52,6 +52,18 @@ public class ChartPane extends GraphPane {
         }
     }
 
+    /**
+     * Creates the chart again if fonts and colors have changed.
+     */
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        // Null if called by the super constructor.
+        if (activeStates != null) {
+            update();
+        }
+    }
+
     private void update() {
         setModel(graph == null ? null : graph.createModel(getGraphConfiguration(),
                 ChartStyles.createNormal(getFont(), getForeground(), getBackground()),

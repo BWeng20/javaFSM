@@ -3,6 +3,9 @@
 ## 1.0.1
 
 + The README describes where to get the [Trace Client](README.md#trace-client), it is no longer part of ruFSM.
++ Editor and trace client can be embedded in other programs, e.g. in an IDE: the text can be changed outside of the diagram, changes can be
+  rejected, and the trace client can wait for a server and start a file.
++ `javaFSM-editor` contains the XML schemas in the folder `schema`.
 
 ## 1.0.0
 
