@@ -205,7 +205,7 @@ public final class AccessLimits {
      */
     @NotNull InputStream open(@NotNull String address) throws IOException {
         if (web == null)
-            return new BufferedInputStream(new URL(address).openStream());
+            return new BufferedInputStream(to_url(address).openStream());
         URI uri = check_web(address);
         for (int i = 0; i <= MAX_REDIRECTS; ++i) {
             final HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
@@ -224,6 +224,14 @@ public final class AccessLimits {
             }
         }
         throw new IOException(String.format("'%s' has too many redirections", address));
+    }
+
+    private static @NotNull URL to_url(@NotNull String address) throws IOException {
+        try {
+            return new URI(address).toURL();
+        } catch (URISyntaxException | IllegalArgumentException e) {
+            throw new IOException(String.format("'%s' is not a valid address", address), e);
+        }
     }
 
     private @NotNull URI check_web(@NotNull String address) throws IOException {

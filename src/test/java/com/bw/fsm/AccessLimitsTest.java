@@ -197,6 +197,12 @@ class AccessLimitsTest {
     }
 
     @Test
+    void illegal_addresses_are_reported() {
+        for (String address : new String[]{"", "x.txt", ":x", "http://127.0.0.1/a|b", "unknown:x"})
+            assertThrows(IOException.class, () -> AccessLimits.UNLIMITED.open(address), address);
+    }
+
+    @Test
     void external_entities_are_never_loaded() throws IOException {
         final String document = "<!DOCTYPE scxml [%s]>" + scxml("<datamodel><data id='d'>%s</data></datamodel><state id='s'/>");
         final Path dtd = Files.writeString(folder.resolve("x.dtd"), "<!ENTITY e '1'>");
