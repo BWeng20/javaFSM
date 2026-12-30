@@ -1,5 +1,9 @@
 # Release Notes
 
+## 1.0.1
+
++ The README describes where to get the [Trace Client](README.md#trace-client), it is no longer part of ruFSM.
+
 ## 1.0.0
 
 The first release of javaFSM, an interpreter for SCXML state machines (Harel statecharts) in Java.
