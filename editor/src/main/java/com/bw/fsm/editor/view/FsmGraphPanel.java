@@ -37,6 +37,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JScrollPane;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.DataFlavor;
@@ -103,6 +104,16 @@ public class FsmGraphPanel extends JPanel {
          */
         default void elementSelected(@NotNull TextRange range) {
             // Only needed to show the text beside the diagram.
+        }
+
+        /**
+         * A change was not possible.
+         *
+         * @param parent  The parent for a dialog.
+         * @param message The reason.
+         */
+        default void showError(@NotNull Component parent, @NotNull String message) {
+            JOptionPane.showMessageDialog(parent, message, "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -458,7 +469,7 @@ public class FsmGraphPanel extends JPanel {
     }
 
     private void showError(@NotNull String message) {
-        JOptionPane.showMessageDialog(this, message, "Error", JOptionPane.ERROR_MESSAGE);
+        listener.showError(this, message);
     }
 
     /**
