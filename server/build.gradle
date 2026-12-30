@@ -23,7 +23,7 @@ dependencies {
     // Programs that contain the server also use the classes of the runtime.
     api project(':javaFSM-trace')
     implementation project(':javaFSM-webSocket')
-    implementation "com.fasterxml.jackson.core:jackson-databind:2.17.2"
+    implementation "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
     implementation "org.java-websocket:Java-WebSocket:1.6.1"
     runtimeOnly "org.slf4j:slf4j-nop:2.0.18"
 

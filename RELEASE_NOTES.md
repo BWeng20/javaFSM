@@ -7,6 +7,7 @@
   rejected, and the trace client can wait for a server and start a file.
 + Trace Client: the controls are shown beside the diagram if the window is too low.
 + `javaFSM-editor` contains the XML schemas in the folder `schema`.
++ Uses Jackson 2.23.1.
 
 ## 1.0.0
 

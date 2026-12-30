@@ -98,8 +98,7 @@ public final class Json {
             return new Data.Array(values);
         } else if (node.isObject()) {
             Map<String, Data> values = new HashMap<>();
-            for (var fields = node.fields(); fields.hasNext(); ) {
-                var field = fields.next();
+            for (var field : node.properties()) {
                 values.put(field.getKey(), to_data(field.getValue(), max_integer));
             }
             return new Data.Map(values);

@@ -10,7 +10,6 @@ ext {
     // 25.0 is the version with long-term support.
     graalvmVersion = '25.0.5.1'
 
-    jacksonVersion = '2.17.2'
     junitVersion = '5.11.0'
     saxonVersion = '12.8'
 }

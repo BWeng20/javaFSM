@@ -21,7 +21,7 @@ apply from: rootProject.file('publish.gradle')
 dependencies {
     // Programs can use any variant of the FSM, so they have to add it themselves.
     compileOnly project(':javaFSM-trace')
-    implementation "com.fasterxml.jackson.core:jackson-databind:2.17.2"
+    implementation "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
     implementation "org.java-websocket:Java-WebSocket:1.6.1"
 
     compileOnly 'org.jetbrains:annotations:26.0.2'
