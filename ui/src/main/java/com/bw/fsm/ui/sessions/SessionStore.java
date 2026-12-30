@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -17,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 
 /**
  * All known sessions of a trace server. Updated by the messages of the server.<br>
@@ -143,8 +146,30 @@ public final class SessionStore {
      * Gets the active runs of a package, the newest one first.
      */
     public @NotNull List<FsmRun> getActiveRuns(@NotNull String packageName) {
-        return runs.values().stream().filter(run -> packageName.equals(run.packageName()) && isActive(run))
+        return getActiveRuns(run -> packageName.equals(run.packageName()));
+    }
+
+    /**
+     * Gets the active runs of a file that was started by the command line of the server, the newest one first. In this case
+     * the path of the file is the name of the package.
+     */
+    public @NotNull List<FsmRun> getActiveRuns(@NotNull Path file) {
+        return getActiveRuns(run -> run.packageName() != null && isSame(file, run.packageName()));
+    }
+
+    private @NotNull List<FsmRun> getActiveRuns(@NotNull Predicate<FsmRun> filter) {
+        return runs.values().stream().filter(run -> filter.test(run) && isActive(run))
                 .sorted(Comparator.comparingInt(FsmRun::id).reversed()).toList();
+    }
+
+    private static boolean isSame(@NotNull Path file, @NotNull String packageName) {
+        try {
+            Path path = Path.of(packageName);
+            return path.isAbsolute() && path.normalize().equals(file.toAbsolutePath().normalize());
+        } catch (InvalidPathException e) {
+            // The server can use any name.
+            return false;
+        }
     }
 
     /**

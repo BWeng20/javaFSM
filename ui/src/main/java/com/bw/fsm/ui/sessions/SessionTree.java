@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 
 import org.netbeans.swing.outline.DefaultOutlineModel;
 import org.netbeans.swing.outline.Outline;
+import org.openide.util.Lookup;
 
 import javax.swing.ListSelectionModel;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -23,6 +24,19 @@ public class SessionTree extends Outline {
 
     @Serial
     private static final long serialVersionUID = 1L;
+
+    static {
+        // The table loads its icons with the context class loader of the thread that needs one first. In a plug-in, this
+        // loader doesn't know the table, and it can't be shown without the icons.
+        Thread thread = Thread.currentThread();
+        ClassLoader contextLoader = thread.getContextClassLoader();
+        thread.setContextClassLoader(Outline.class.getClassLoader());
+        try {
+            Lookup.getDefault();
+        } finally {
+            thread.setContextClassLoader(contextLoader);
+        }
+    }
 
     private final transient Map<Integer, DefaultMutableTreeNode> nodes = new HashMap<>();
     private final DefaultMutableTreeNode root = new DefaultMutableTreeNode();

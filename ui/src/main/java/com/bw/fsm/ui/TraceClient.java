@@ -119,11 +119,10 @@ public class TraceClient extends JPanel {
         left.setPreferredSize(new Dimension(420, 600));
         left.setMinimumSize(new Dimension(200, 100));
         controlPanel = new ControlPanel(new ControlListener());
-        JPanel right = new JPanel(new BorderLayout());
         JScrollPane chartScrollPane = createScrollPane(chartPane);
-        chartScrollPane.setMinimumSize(new Dimension(200, 100));
-        right.add(BorderLayout.CENTER, chartScrollPane);
-        right.add(BorderLayout.SOUTH, controlPanel);
+        JPanel right = new JPanel(new ChartLayout(chartScrollPane, controlPanel));
+        right.add(chartScrollPane);
+        right.add(controlPanel);
         JSplitPane center = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
         center.setPreferredSize(new Dimension(1100, 700));
 
@@ -236,7 +235,10 @@ public class TraceClient extends JPanel {
                 try {
                     List<FsmRun> runs = store.getActiveRuns(packageName);
                     if (runs.isEmpty()) {
+                        List<FsmRun> oldRuns = store.getActiveRuns(file);
                         usedProtocol.startPackage("", packageName, data);
+                        // Stopped later, because a server ends together with its last run.
+                        oldRuns.forEach(usedProtocol::stopRun);
                     } else {
                         usedProtocol.restartRun(runs.getFirst());
                     }
