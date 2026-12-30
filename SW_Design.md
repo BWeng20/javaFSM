@@ -233,6 +233,9 @@ not lose content that the runtime ignores.
 + **Layout:** `com.bw.layout` only knows boxes and edges. [LevelLayout](editor/src/main/java/com/bw/fsm/editor/view/LevelLayout.java) uses it for 
   the states without a stored position, one diagram at a time. The trace client uses the same package for all levels at once, see
   [ChartGraph](ui/src/main/java/com/bw/fsm/ui/chart/ChartGraph.java).
++ **States** are drawn by [StateDrawing](editor/src/main/java/com/bw/fsm/editor/view/StateDrawing.java), also in the trace client. The differences are
+  defined by a [StateShape](editor/src/main/java/com/bw/fsm/editor/view/StateShape.java): the editor shows an image of the inner states, the trace client
+  only the name. The colors and lines of both are defined by [FsmStyles](editor/src/main/java/com/bw/fsm/editor/view/FsmStyles.java).
 + The SVG export uses the same visuals, but its own colors, and needs no screen.
 
 ### Logging

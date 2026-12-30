@@ -96,6 +96,45 @@ public class ChartPaneTest {
     }
 
     @Test
+    public void activeColorCanBeChanged() {
+        pane.setActive(List.of("on", "red"), List.of("green[0]"));
+        long defaultPixels = count(paint(), ACTIVE_LINE);
+        pane.setActiveColor(Color.MAGENTA);
+        assertEquals(count(paint(), ACTIVE_LINE), 0);
+        assertEquals(count(paint(), Color.MAGENTA.getRGB()), defaultPixels);
+        pane.setActiveColor(null);
+        assertEquals(count(paint(), ACTIVE_LINE), defaultPixels);
+    }
+
+    @Test
+    public void colorsCanBeChanged() {
+        assertTrue(count(paint(), Color.BLACK.getRGB()) > 0);
+        pane.setForeground(Color.YELLOW);
+        pane.setBackground(Color.BLUE);
+        pane.refresh();
+        BufferedImage image = paint();
+        assertEquals(count(image, Color.BLACK.getRGB()), 0);
+        assertEquals(count(image, Color.WHITE.getRGB()), 0);
+        assertTrue(count(image, Color.YELLOW.getRGB()) > 0);
+    }
+
+    @Test
+    public void initialStatesAreMarked() {
+        BufferedImage image = paint();
+        assertTrue(hasStart(image, "on"));
+        assertTrue(hasStart(image, "red"));
+        assertFalse(hasStart(image, "green"));
+        // All states of a parallel state are entered.
+        assertFalse(hasStart(image, "a"));
+        assertFalse(hasStart(image, "b"));
+    }
+
+    private boolean hasStart(BufferedImage image, String name) {
+        Rectangle2D.Float bounds = getBounds(name);
+        return image.getRGB((int) bounds.x - 15, (int) bounds.getCenterY()) == Color.BLACK.getRGB();
+    }
+
+    @Test
     public void statesCanNotBeMoved() {
         Rectangle2D.Float bounds = getBounds("red");
         int x = (int) bounds.getCenterX();

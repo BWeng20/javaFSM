@@ -6,6 +6,7 @@
 + Editor and trace client can be embedded in other programs, e.g. in an IDE: the text can be changed outside of the diagram, changes can be
   rejected, and the trace client can wait for a server and start a file.
 + Trace Client: the controls are shown beside the diagram if the window is too low.
++ Trace Client: the diagram has the same style as the one of the editor and marks the initial states. Programs that contain it can change its colors.
 + `javaFSM-editor` contains the XML schemas in the folder `schema`.
 + Uses Jackson 2.23.1.
 

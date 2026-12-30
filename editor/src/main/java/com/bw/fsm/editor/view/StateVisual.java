@@ -3,13 +3,10 @@ package com.bw.fsm.editor.view;
 import com.bw.fsm.editor.document.PosAndBounds;
 import com.bw.fsm.editor.document.StateNode;
 import com.bw.fsm.editor.view.TextPlacement.Side;
-import com.bw.graph.Alignment;
 import com.bw.graph.VisualModel;
 import com.bw.graph.editor.action.EditAction;
 import com.bw.graph.primitive.Line;
-import com.bw.graph.primitive.ModelPrimitive;
 import com.bw.graph.primitive.Rectangle;
-import com.bw.graph.primitive.Text;
 import com.bw.graph.util.Dimension2DFloat;
 import com.bw.graph.util.InsetsFloat;
 import com.bw.graph.visual.ConnectorVisual;
@@ -38,9 +35,7 @@ import java.util.stream.Stream;
  */
 public class StateVisual extends GenericPrimitiveVisual {
 
-    private static final float FINAL_FRAME_DISTANCE = 5;
     private static final float FOCUS_DISTANCE = 3;
-    private static final float TEXT_MARGIN = 10;
     /**
      * Distance of the lines that mark the corner for changing the size.
      */
@@ -49,6 +44,7 @@ public class StateVisual extends GenericPrimitiveVisual {
 
     private final StateNode _state;
     private final FsmStyles _styles;
+    private final StateShape _shape;
     private final Dimension2DFloat _size;
     private final @Nullable VisualModel _childModel;
     private final boolean _editable;
@@ -91,8 +87,9 @@ public class StateVisual extends GenericPrimitiveVisual {
         super(state, configuration, styles.stateOutline());
         _state = state;
         _styles = styles;
+        _shape = new DetailedShape(childModel, configuration._stateMinimalWidth);
         _vPriority = 1;
-        setDisplayName(getLabel(state, state.getDisplayName()));
+        setDisplayName(getInfo(state, state.getDisplayName(), childModel != null).getLabel());
 
         PosAndBounds stored = state.getPosition();
         if (stored != null) {
@@ -110,53 +107,29 @@ public class StateVisual extends GenericPrimitiveVisual {
         }
         _childModel = childModel;
         _editable = editable;
-        createPrimitives(childModel, editable);
+        createPrimitives();
     }
 
-    /**
-     * The history is no real state, so it is marked like in UML.
-     */
-    private static @NotNull String getLabel(@NotNull StateNode state, @NotNull String name) {
-        if (state.getKind() != StateNode.Kind.HISTORY) {
-            return name;
-        }
-        return (state.isDeepHistory() ? "H* " : "H ") + name;
-    }
-
-    private float getTextHeight() {
-        return _styles.stateInner().getFontMetrics().getHeight();
-    }
-
-    private float getFinalDistance() {
-        return _state.getKind() == StateNode.Kind.FINAL ? FINAL_FRAME_DISTANCE : 0;
+    private static @NotNull StateInfo getInfo(@NotNull StateNode state, @NotNull String name, boolean hasChildren) {
+        return new StateInfo(name, state.getKind(), state.isDeepHistory(), hasChildren);
     }
 
     /**
      * Gets the size that is needed for a name.
      */
     private @NotNull Dimension2DFloat getDefaultSize(@NotNull String name, boolean hasChildren) {
-        float width = Math.max(_styles.stateInner().getFontMetrics().stringWidth(getLabel(_state, name)) + TEXT_MARGIN,
-                ((FsmGraphConfiguration) _configuration)._stateMinimalWidth);
-        float height = 5 * getTextHeight();
-        if (hasChildren) {
-            // For a state with internal states (a sub fsm in this context)
-            // we need space for the small image of the inner fsm.
-            Dimension2DFloat dim = _configuration._innerModelBoxMinDimension;
-            InsetsFloat insets = _configuration._innerModelBoxInsets;
-            width = Math.max(width, dim._width + insets._right + insets._left);
-            height = Math.max(height, dim._height + insets._top + insets._bottom);
-        }
-        return new Dimension2DFloat(2 * getFinalDistance() + width, 2 * getFinalDistance() + height);
+        return StateDrawing.getMinimumSize(getInfo(_state, name, hasChildren), _shape,
+                _styles.stateInner().getFontMetrics(), _configuration);
     }
 
-    private void createPrimitives(@Nullable VisualModel childModel, boolean editable) {
-        final float fh = getTextHeight();
-
-        _connectorFrame = new Rectangle(0, 0, _size._width, _size._height, _configuration._stateCornerArcSize,
-                _configuration, _state.getKind() == StateNode.Kind.PARALLEL ? _styles.parallel() : _styles.stateOutline(),
-                VisualFlags.ALWAYS);
-        _connectorFrame.setFill(true);
-        addDrawingPrimitive(_connectorFrame);
+    private void createPrimitives() {
+        StateDrawing drawing = StateDrawing.addTo(this, getInfo(_state, _state.getDisplayName(), _childModel != null),
+                _shape, _size, _configuration, _styles);
+        _connectorFrame = drawing.frame();
+        if (_editable) {
+            drawing.label().setFlags(VisualFlags.EDITABLE);
+            drawing.label().setEditor(new StateNameEditor(_state));
+        }
 
         Rectangle focus = new Rectangle(-FOCUS_DISTANCE, -FOCUS_DISTANCE, _size._width + 2 * FOCUS_DISTANCE,
                 _size._height + 2 * FOCUS_DISTANCE, _configuration._stateCornerArcSize * 1.3f,
@@ -170,34 +143,6 @@ public class StateVisual extends GenericPrimitiveVisual {
                     _configuration, _styles.stateInner(), VisualFlags.ALWAYS);
             handle.setDrawConditionFlags(VisualFlags.SELECTED, true);
             addDrawingPrimitive(handle);
-        }
-
-        final float d = getFinalDistance();
-        if (d > 0) {
-            addDrawingPrimitive(new Rectangle(d, d, _size._width - 2 * d, _size._height - 2 * d,
-                    _configuration._stateCornerArcSize - d, _configuration, _styles.stateOutline(), VisualFlags.ALWAYS));
-        }
-
-        Text label = new Text(0, d, getDisplayName(), _configuration, _styles.stateInner(), VisualFlags.ALWAYS);
-        label.setAlignment(Alignment.Center);
-        label.setInsets(fh * 0.25f, 0, 0, 0);
-        if (editable) {
-            label.setFlags(VisualFlags.EDITABLE);
-            label.setEditor(new StateNameEditor(_state));
-        }
-        addDrawingPrimitive(label);
-
-        addDrawingPrimitive(new Line(d, d + fh * 1.5f, _size._width - d, d + fh * 1.5f,
-                _configuration, _styles.stateInner(), VisualFlags.ALWAYS));
-
-        if (childModel != null) {
-            ModelPrimitive modelPrimitive = new ModelPrimitive(0, 0, _configuration, _styles.stateInner(), VisualFlags.ALWAYS);
-            InsetsFloat insets = _configuration._innerModelBoxInsets;
-            modelPrimitive.setInsets(insets);
-            modelPrimitive.setBoxSize(new Dimension2DFloat(_size._width - insets._left - insets._right,
-                    _size._height - insets._top - insets._bottom));
-            modelPrimitive.setChildModel(childModel);
-            addDrawingPrimitive(modelPrimitive);
         }
     }
 
@@ -461,7 +406,7 @@ public class StateVisual extends GenericPrimitiveVisual {
         }
         _size._height = needed + 2 * getConnectorBorder();
         removeAllDrawingPrimitives();
-        createPrimitives(_childModel, _editable);
+        createPrimitives();
         return true;
     }
 
@@ -518,7 +463,7 @@ public class StateVisual extends GenericPrimitiveVisual {
             _size._width += x;
             _size._height += y;
             removeAllDrawingPrimitives();
-            createPrimitives(_childModel, _editable);
+            createPrimitives();
             setFlags(getFlags());
             for (int i = 0; i < _connectors.size(); ++i) {
                 Point2D.Float position = _resizeStart.scaleTo(getPosAndBounds().bounds(), _resizeConnectors.get(i));

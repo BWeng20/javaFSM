@@ -19,7 +19,10 @@ class TransitionVisual extends GenericPrimitiveVisual {
 
     private final StraightPath path;
 
-    TransitionVisual(@NotNull ChartTransition transition, @NotNull List<LayoutPoint> points,
+    /**
+     * @param transition The transition or null for the start of a level.
+     */
+    TransitionVisual(@Nullable ChartTransition transition, @NotNull List<LayoutPoint> points,
                      @NotNull GraphConfiguration configuration, @NotNull DrawStyle style) {
         super(transition, configuration, style);
         path = new StraightPath(configuration, style);

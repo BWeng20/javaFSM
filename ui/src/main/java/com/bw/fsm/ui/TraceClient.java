@@ -144,6 +144,13 @@ public class TraceClient extends JPanel {
     }
 
     /**
+     * Gets the diagram, e.g. to change its colors.
+     */
+    public @NotNull ChartPane getChartPane() {
+        return chartPane;
+    }
+
+    /**
      * Contains the space for the panel of the server, also if it is not visible yet.
      */
     @Override

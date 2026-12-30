@@ -154,7 +154,7 @@ public class SessionStoreTest {
                      {'events':['e'],'internal':false},{'targets':['a','h'],'internal':false}],
                    'states':[{'name':'h','kind':'deepHistory'},{'name':'b2','kind':'state'}]}]}"""));
         var chart = store.getSession(1).getChart();
-        ChartState h = new ChartState("h", ChartState.Kind.HISTORY, List.of());
+        ChartState h = new ChartState("h", ChartState.Kind.DEEP_HISTORY, List.of());
         ChartState b2 = new ChartState("b2", ChartState.Kind.STATE, List.of());
         assertEquals(chart.states(), List.of(new ChartState("b", ChartState.Kind.PARALLEL, List.of(h, b2)),
                 new ChartState("a", ChartState.Kind.FINAL, List.of())));

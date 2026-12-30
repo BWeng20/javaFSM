@@ -18,9 +18,10 @@ public record ChartState(@NotNull String name, @NotNull Kind kind, @NotNull List
         PARALLEL,
         FINAL,
         /**
-         * Shallow or deep history.
+         * Shallow history.
          */
-        HISTORY
+        HISTORY,
+        DEEP_HISTORY
     }
 
     /**

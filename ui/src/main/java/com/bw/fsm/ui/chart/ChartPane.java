@@ -1,11 +1,13 @@
 package com.bw.fsm.ui.chart;
 
+import com.bw.fsm.editor.view.FsmStyles;
 import com.bw.graph.GraphConfiguration;
 import com.bw.graph.editor.GraphPane;
 import com.bw.graph.visual.Visual;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.awt.Color;
 import java.util.Collection;
 import java.util.Set;
 
@@ -17,6 +19,7 @@ public class ChartPane extends GraphPane {
     private transient @Nullable ChartGraph graph;
     private transient Set<String> activeStates = Set.of();
     private transient Set<String> activeTransitions = Set.of();
+    private @Nullable Color activeColor;
 
     public ChartPane() {
         super(new GraphConfiguration());
@@ -30,10 +33,10 @@ public class ChartPane extends GraphPane {
      * @throws IllegalArgumentException If names are not unique or if a transition uses an unknown state.
      */
     public void setChart(@Nullable StateChart chart) {
-        graph = chart == null ? null : new ChartGraph(chart, getFont());
+        graph = chart == null ? null : new ChartGraph(chart, getFont(), getGraphConfiguration());
         activeStates = Set.of();
         activeTransitions = Set.of();
-        update();
+        refresh();
     }
 
     /**
@@ -48,8 +51,18 @@ public class ChartPane extends GraphPane {
         if (!newStates.equals(activeStates) || !newTransitions.equals(activeTransitions)) {
             activeStates = newStates;
             activeTransitions = newTransitions;
-            update();
+            refresh();
         }
+    }
+
+    /**
+     * Sets the color of active states and transitions.
+     *
+     * @param color The color or null for a default that fits to the background.
+     */
+    public void setActiveColor(@Nullable Color color) {
+        activeColor = color;
+        refresh();
     }
 
     /**
@@ -60,14 +73,17 @@ public class ChartPane extends GraphPane {
         super.updateUI();
         // Null if called by the super constructor.
         if (activeStates != null) {
-            update();
+            refresh();
         }
     }
 
-    private void update() {
+    /**
+     * Has to be called if the colors or the configuration were changed.
+     */
+    public void refresh() {
         setModel(graph == null ? null : graph.createModel(getGraphConfiguration(),
-                ChartStyles.createNormal(getFont(), getForeground(), getBackground()),
-                ChartStyles.createActive(getFont(), getForeground(), getBackground()),
+                FsmStyles.create(getFont(), getForeground(), getBackground()),
+                FsmStyles.createActive(getFont(), getForeground(), getBackground(), activeColor),
                 activeStates, activeTransitions));
         revalidate();
     }

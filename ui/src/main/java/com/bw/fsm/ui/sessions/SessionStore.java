@@ -279,7 +279,8 @@ public final class SessionStore {
             ChartState.Kind kind = switch (node.path("kind").asText()) {
                 case "parallel" -> ChartState.Kind.PARALLEL;
                 case "final" -> ChartState.Kind.FINAL;
-                case "shallowHistory", "deepHistory" -> ChartState.Kind.HISTORY;
+                case "shallowHistory" -> ChartState.Kind.HISTORY;
+                case "deepHistory" -> ChartState.Kind.DEEP_HISTORY;
                 default -> ChartState.Kind.STATE;
             };
             int index = 0;
