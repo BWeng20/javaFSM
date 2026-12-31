@@ -55,6 +55,18 @@ public final class TraceProtocol {
          * @param sessionId The started session, possibly it is not in the store yet.
          */
         void runStarted(int sessionId);
+
+        /**
+         * A package of this client was accepted.
+         *
+         * @param files The uploaded files.
+         */
+        default void packageUploaded(@NotNull String packageName, int version, @NotNull PackageFiles.Snapshot files) {
+            // Only needed to show the files.
+        }
+    }
+
+    private record Upload(@NotNull PackageFiles.Snapshot files, @NotNull Consumer<List<String>> resultListener) {
     }
 
     /**
@@ -77,7 +89,7 @@ public final class TraceProtocol {
     private final Listener listener;
     private final Set<Long> commandIds = new HashSet<>();
     private final Map<Long, Consumer<String>> evaluations = new HashMap<>();
-    private final Map<Long, Consumer<List<String>>> uploads = new HashMap<>();
+    private final Map<Long, Upload> uploads = new HashMap<>();
     private final Set<Integer> requestedModels = new HashSet<>();
     private final Set<Integer> requestedRuns = new HashSet<>();
 
@@ -153,7 +165,7 @@ public final class TraceProtocol {
         if (request.toString().getBytes(StandardCharsets.UTF_8).length > MAX_REQUEST_SIZE) {
             throw new IllegalArgumentException("The files are too large, only 16 MiB are possible");
         }
-        uploads.put(send(request), resultListener);
+        uploads.put(send(request), new Upload(files.getSnapshot(), resultListener));
     }
 
     /**
@@ -230,9 +242,9 @@ public final class TraceProtocol {
      */
     public void connectionClosed() {
         ready = false;
-        List<Consumer<List<String>>> waiting = List.copyOf(uploads.values());
+        List<Upload> waiting = List.copyOf(uploads.values());
         uploads.clear();
-        waiting.forEach(upload -> upload.accept(List.of("The connection was closed")));
+        waiting.forEach(upload -> upload.resultListener().accept(List.of("The connection was closed")));
     }
 
     /**
@@ -378,6 +390,11 @@ public final class TraceProtocol {
             }
             case "uploaded" -> {
                 requestPackages();
+                Upload upload = uploads.get(id);
+                if (upload != null) {
+                    listener.packageUploaded(message.path("package").asText(), message.path("version").asInt(),
+                            upload.files());
+                }
                 endUpload(id, List.of());
             }
             case "runs" -> store.addRuns(message.path("runs"));
@@ -420,9 +437,9 @@ public final class TraceProtocol {
     }
 
     private void endUpload(long id, @NotNull List<String> errors) {
-        Consumer<List<String>> upload = uploads.remove(id);
+        Upload upload = uploads.remove(id);
         if (upload != null) {
-            upload.accept(errors);
+            upload.resultListener().accept(errors);
         }
     }
 

@@ -37,6 +37,15 @@ public final class PackageFiles {
     private static final Pattern SCHEME = Pattern.compile("([a-zA-Z][a-zA-Z0-9+.-]+):(.*)", Pattern.DOTALL);
     private static final Pattern DRIVE = Pattern.compile("[a-zA-Z]:.*", Pattern.DOTALL);
 
+    /**
+     * The files at the time of an upload.
+     *
+     * @param main     The file with the FSM to start.
+     * @param contents Contents by absolute path.
+     */
+    public record Snapshot(@NotNull Path main, @NotNull Map<String, String> contents) {
+    }
+
     private final Path main;
     /**
      * Contents by absolute path. The folders are only cut off at the end, as "../" can lead to a folder above the main
@@ -231,6 +240,13 @@ public final class PackageFiles {
      */
     public @NotNull String getMainName() {
         return getName(getFolder(), main);
+    }
+
+    /**
+     * Gets a copy of the current contents.
+     */
+    public @NotNull Snapshot getSnapshot() {
+        return new Snapshot(main, Map.copyOf(files));
     }
 
     /**

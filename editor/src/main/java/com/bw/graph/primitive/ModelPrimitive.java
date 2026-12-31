@@ -117,6 +117,22 @@ public class ModelPrimitive extends DrawPrimitive<JComponent> {
         return transform;
     }
 
+    /**
+     * Converts an area of the child model of a visual to the coordinates of the model that contains the visual.
+     *
+     * @param visual A visual with a child model.
+     */
+    public static @NotNull Rectangle2D.Float fromChildModel(@NotNull Visual visual, @NotNull Rectangle2D.Float area,
+                                                            @NotNull Graphics2D g2) {
+        ModelPrimitive primitive = visual.getPrimitiveOf(ModelPrimitive.class);
+        Rectangle2D.Float bounds = visual.getAbsoluteBoundsOfPrimitive(g2, primitive);
+        Rectangle2D inBox = primitive.getChildTransform(primitive.getInnerDimension(g2).getBounds(), g2)
+                .createTransformedShape(area).getBounds2D();
+        return new Rectangle2D.Float(bounds.x + primitive.getInsets()._left + (float) inBox.getX(),
+                bounds.y + primitive.getInsets()._top + (float) inBox.getY(), (float) inBox.getWidth(),
+                (float) inBox.getHeight());
+    }
+
     @Override
     protected void drawRelative(@NotNull Graphics2D g2) {
         if (_childModel != null) {

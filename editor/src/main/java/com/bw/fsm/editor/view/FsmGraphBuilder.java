@@ -5,6 +5,7 @@ import com.bw.fsm.editor.document.ScxmlDocument;
 import com.bw.fsm.editor.document.StateNode;
 import com.bw.fsm.editor.document.TransitionNode;
 import com.bw.graph.VisualModel;
+import com.bw.graph.editor.GraphPane;
 import com.bw.graph.primitive.PathControlPoint;
 import com.bw.graph.util.InsetsFloat;
 import com.bw.graph.visual.ConnectorVisual;
@@ -49,6 +50,7 @@ public class FsmGraphBuilder {
      */
     private final FsmStyles _includedStyles;
     private final boolean _editable;
+    private final @Nullable ActiveElements _active;
     private final float _fh;
 
     private final Map<StateNode, StateVisual> _stateVisuals = new HashMap<>();
@@ -61,11 +63,22 @@ public class FsmGraphBuilder {
      */
     public FsmGraphBuilder(@NotNull ScxmlDocument document, @NotNull FsmGraphConfiguration configuration,
                            @NotNull FsmStyles styles, boolean editable) {
+        this(document, configuration, styles, editable, null);
+    }
+
+    /**
+     * Creates the visuals of a document with highlighted elements.
+     *
+     * @param active The highlighted elements or null.
+     */
+    FsmGraphBuilder(@NotNull ScxmlDocument document, @NotNull FsmGraphConfiguration configuration,
+                    @NotNull FsmStyles styles, boolean editable, @Nullable ActiveElements active) {
         _document = document;
         _configuration = configuration;
         _styles = styles;
         _includedStyles = styles.withForeground(Color.GRAY);
         _editable = editable;
+        _active = active;
         _fh = styles.stateOutline().getFontMetrics().getHeight();
         _configuration._innerModelBoxInsets = new InsetsFloat(_fh * 2.5f, _fh, _fh, _fh);
         createModel(document.getRoot());
@@ -85,6 +98,32 @@ public class FsmGraphBuilder {
      */
     public @Nullable StateVisual getVisual(@NotNull StateNode state) {
         return _stateVisuals.get(state);
+    }
+
+    /**
+     * Shows the inner states of a state.
+     */
+    void show(@NotNull GraphPane pane, @NotNull StateNode level) {
+        List<StateNode> parents = new ArrayList<>();
+        for (StateNode node = level; node.getParent() != null; node = node.getParent()) {
+            parents.addFirst(node);
+        }
+        pane.setModel(getModel(_document.getRoot()));
+        parents.forEach(parent -> pane.enter(getVisual(parent)));
+    }
+
+    private @NotNull FsmStyles getStyles(@NotNull StateNode state) {
+        if (_active != null && _active.states().contains(state)) {
+            return _active.styles();
+        }
+        return state.isIncluded() ? _includedStyles : _styles;
+    }
+
+    private @NotNull FsmStyles getStyles(@Nullable TransitionNode transition) {
+        if (_active != null && transition != null && _active.transitions().contains(transition)) {
+            return _active.styles();
+        }
+        return transition != null && transition.isIncluded() ? _includedStyles : _styles;
     }
 
     private @NotNull VisualModel createModel(@NotNull StateNode parent) {
@@ -112,7 +151,7 @@ public class FsmGraphBuilder {
             VisualModel childModel = state.getChildren().isEmpty() ? null : createModel(state);
             boolean isEditable = _editable && !state.isIncluded();
             StateVisual visual = new StateVisual(state, childModel, 0, 0, _configuration,
-                    state.isIncluded() ? _includedStyles : _styles, isEditable);
+                    getStyles(state), isEditable);
             visual.setListHeight(getListHeight(parent, state));
             if (isEditable && !ScxmlDocument.getContentElements(state).isEmpty()) {
                 visual.setEditor(new ContentEditor(_document, state));
@@ -348,7 +387,7 @@ public class FsmGraphBuilder {
         for (TransitionNode transition : state.getTransitions()) {
             if (isListed(parent, transition)) {
                 TransitionRowVisual row = new TransitionRowVisual(source, transition, getListText(parent, transition),
-                        listDistance, _configuration, transition.isIncluded() ? _includedStyles : _styles);
+                        listDistance, _configuration, getStyles(transition));
                 if (_editable && !transition.isIncluded()) {
                     row.setEditor(new TransitionEditor(transition, _document));
                 }
@@ -374,7 +413,7 @@ public class FsmGraphBuilder {
                                                  @NotNull List<String> text, @NotNull VisualModel model) {
         boolean isIncluded = transition != null && transition.isIncluded();
         TransitionVisual visual = new TransitionVisual(source, transition, targets, text, _configuration,
-                (isIncluded ? _includedStyles : _styles).edge());
+                getStyles(transition).edge());
         if (transition != null) {
             setStoredLayout(visual, transition);
             if (_editable && !isIncluded && transition != transition.getSource().getInitial()) {

@@ -7,6 +7,7 @@
   rejected, and the trace client can wait for a server and start a file.
 + Trace Client: the controls are shown beside the diagram if the window is too low.
 + Trace Client: the diagram has the same style as the one of the editor and marks the initial states. Programs that contain it can change its colors.
++ Trace Client: _Editor Layout_ shows the diagram as in the editor, with the active states. Only possible if the client knows the SCXML file.
 + `javaFSM-editor` contains the XML schemas in the folder `schema`.
 + Uses Jackson 2.23.1.
 

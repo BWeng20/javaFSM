@@ -205,6 +205,10 @@ states. It can also send events to the sessions, pause them, execute them step
 by step, evaluate expressions and cancel them. FSMs can be uploaded with all files they need, started, stopped and 
 restarted. It is not designed for production, but you can use it as base for own extensions.
 
+_Overview_ shows all levels of the FSM at once, _Editor Layout_ the diagram as in the [editor](#graphical-editor), one level at a time. The latter needs the
+SCXML file: it has to be uploaded by this client or the server has to run on the same computer. If the file was changed since the start of the
+FSM, it is possibly not available.
+
 It connects to a trace server via WebSocket, either the [one of this project](#trace-server) or the one of 
 [ruFSM](https://github.com/BWeng20/ruFSM). Start the server with `-trace:port 4711` and then the client: 
 

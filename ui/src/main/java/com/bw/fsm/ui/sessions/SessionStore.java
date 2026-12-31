@@ -103,7 +103,7 @@ public final class SessionStore {
     private @NotNull TraceSession createSession(@NotNull JsonNode node) {
         JsonNode parent = node.path("parent");
         TraceSession session = new TraceSession(node.path("session").asInt(), node.path("name").asText(),
-                parent.isNumber() ? parent.asInt() : null);
+                parent.isNumber() ? parent.asInt() : null, node.path("file").asText());
         JsonNode run = node.path("run");
         if (run.isNumber()) {
             session.setRun(runs.computeIfAbsent(run.asInt(), FsmRun::unknown));
@@ -236,7 +236,7 @@ public final class SessionStore {
             }
             case "transitionTaken" -> {
                 String source = node.path("source").asText();
-                session.takeTransition(getTransitionId(source, node.path("index").asInt()));
+                session.takeTransition(ChartTransition.getId(source, node.path("index").asInt()));
                 List<String> targets = toList(node.path("targets"));
                 yield "Transition " + source + (targets.isEmpty() ? "" : " → " + String.join(" ", targets));
             }
@@ -265,7 +265,8 @@ public final class SessionStore {
         if (session != null) {
             List<ChartTransition> transitions = new ArrayList<>();
             Map<String, List<String>> events = new HashMap<>();
-            session.setChart(new StateChart(toStates(model, transitions, events), transitions), events);
+            session.setChart(new StateChart(toStates(model, transitions, events), transitions), events,
+                    model);
             listener.sessionsChanged(List.of(session));
         }
     }
@@ -285,7 +286,7 @@ public final class SessionStore {
             };
             int index = 0;
             for (JsonNode transition : node.path("transitions")) {
-                String id = getTransitionId(name, index++);
+                String id = ChartTransition.getId(name, index++);
                 for (String event : toList(transition.path("events"))) {
                     if (isSentByUser(event)) {
                         events.computeIfAbsent(name, key -> new ArrayList<>()).add(event);
@@ -317,10 +318,6 @@ public final class SessionStore {
     private static boolean isSentByUser(@NotNull String event) {
         return !event.contains("*") && !event.startsWith("done.") && !event.equals("error")
                 && !event.startsWith("error.");
-    }
-
-    private static @NotNull String getTransitionId(@NotNull String source, int index) {
-        return source + "[" + index + "]";
     }
 
     private static @NotNull List<String> toList(@NotNull JsonNode names) {

@@ -10,4 +10,13 @@ import org.jetbrains.annotations.NotNull;
  * @param target Name of the target state.
  */
 public record ChartTransition(@NotNull String id, @NotNull String source, @NotNull String target) {
+
+    /**
+     * Gets the id of a transition.
+     *
+     * @param index The index in the source state, also transitions without a target are counted.
+     */
+    public static @NotNull String getId(@NotNull String source, int index) {
+        return source + "[" + index + "]";
+    }
 }

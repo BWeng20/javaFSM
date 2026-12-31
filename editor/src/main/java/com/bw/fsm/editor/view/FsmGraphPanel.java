@@ -27,8 +27,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 
-import javax.swing.JButton;
-import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
@@ -38,7 +36,6 @@ import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JScrollPane;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.FlowLayout;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
@@ -53,7 +50,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -132,7 +128,7 @@ public class FsmGraphPanel extends JPanel {
     private final transient Listener listener;
     private final transient FsmGraphConfiguration configuration = new FsmGraphConfiguration();
     private final GraphPane pane = new GraphPane(configuration);
-    private final JPanel breadcrumbs = new JPanel(new FlowLayout(FlowLayout.LEADING, 2, 2));
+    private final Breadcrumbs breadcrumbs = new Breadcrumbs(this::show);
 
     /**
      * The used clipboard, null until it is needed.
@@ -198,7 +194,7 @@ public class FsmGraphPanel extends JPanel {
             public void hierarchyChanged() {
                 List<Visual> hierarchy = pane.getHierarchy();
                 level = hierarchy.isEmpty() ? document.getRoot() : ((StateVisual) hierarchy.getLast()).getState();
-                updateBreadcrumbs();
+                breadcrumbs.setLevel(level);
             }
         });
         pane.addMouseListener(new MouseAdapter() {
@@ -349,14 +345,9 @@ public class FsmGraphPanel extends JPanel {
         FsmStyles styles = FsmStyles.create(getFont(), getForeground(), getBackground());
         configuration._graphBackground = getBackground();
         graph = new FsmGraphBuilder(document, configuration, styles, true);
-        List<StateNode> parents = new ArrayList<>();
-        for (StateNode node = newLevel; node.getParent() != null; node = node.getParent()) {
-            parents.addFirst(node);
-        }
-        pane.setModel(graph.getModel(document.getRoot()));
-        parents.forEach(parent -> pane.enter(graph.getVisual(parent)));
+        graph.show(pane, newLevel);
         level = newLevel;
-        updateBreadcrumbs();
+        breadcrumbs.setLevel(level);
         pane.revalidate();
         pane.repaint();
     }
@@ -387,27 +378,6 @@ public class FsmGraphPanel extends JPanel {
             pane.setSelectedVisual(visual);
             pane.scrollTo(visual);
         }
-    }
-
-    private void updateBreadcrumbs() {
-        breadcrumbs.removeAll();
-        List<StateNode> nodes = new ArrayList<>();
-        for (StateNode node = level; node != null; node = node.getParent()) {
-            nodes.addFirst(node);
-        }
-        for (StateNode node : nodes) {
-            if (node.getParent() != null) {
-                breadcrumbs.add(new JLabel(">"));
-            }
-            String name = node.getDisplayName();
-            JButton button = new JButton(name.isEmpty()
-                    ? "(" + (node.isFragment() ? "fragment" : node.getKind().name().toLowerCase(Locale.ROOT)) + ")" : name);
-            button.setEnabled(node != level);
-            button.addActionListener(e -> show(node));
-            breadcrumbs.add(button);
-        }
-        breadcrumbs.revalidate();
-        breadcrumbs.repaint();
     }
 
     private static @Nullable StateNode getState(@Nullable Visual visual) {

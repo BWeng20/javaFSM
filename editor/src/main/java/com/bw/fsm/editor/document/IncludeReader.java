@@ -4,7 +4,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -28,12 +27,14 @@ final class IncludeReader {
 
     private final Map<Path, IncludedFile> files = new HashMap<>();
     private final List<Path> includePaths;
+    private final TextSource source;
 
     /**
      * @param includePaths The folders to search if a file is not found beside the file that includes it.
      */
-    IncludeReader(@NotNull List<Path> includePaths) {
+    IncludeReader(@NotNull List<Path> includePaths, @NotNull TextSource source) {
         this.includePaths = includePaths;
+        this.source = source;
     }
 
     /**
@@ -51,19 +52,21 @@ final class IncludeReader {
             throw new DocumentException("\"" + href + "\" can't be included, only parse=\"text\" without \"xpointer\" is supported");
         }
         try {
-            Path path = find(href, containingFile);
-            if (path == null) {
-                throw new DocumentException(containingFile == null
-                        ? "\"" + href + "\" can't be found before the document is stored"
-                        : "The included file \"" + href + "\" doesn't exist");
+            for (Path path : getCandidates(href, containingFile)) {
+                IncludedFile file = files.get(path);
+                String text = file == null ? source.read(path) : null;
+                if (text != null) {
+                    file = new IncludedFile(path,
+                            XmlDocument.parseContent(XmlDocument.removeDeclaration(text), Map.of()).root);
+                    files.put(path, file);
+                }
+                if (file != null) {
+                    return file;
+                }
             }
-            IncludedFile file = files.get(path);
-            if (file == null) {
-                String text = XmlDocument.removeDeclaration(new ScxmlFile(path).getText());
-                file = new IncludedFile(path, XmlDocument.parseContent(text, Map.of()).root);
-                files.put(path, file);
-            }
-            return file;
+            throw new DocumentException(containingFile == null
+                    ? "\"" + href + "\" can't be found before the document is stored"
+                    : "The included file \"" + href + "\" doesn't exist");
         } catch (IOException | InvalidPathException e) {
             throw new DocumentException("The included file \"" + href + "\" can't be read: " + e.getMessage(), e);
         }
@@ -71,10 +74,8 @@ final class IncludeReader {
 
     /**
      * Same order as in the runtime: beside the file that includes it, in the include paths, then as absolute path.
-     *
-     * @return null if there is no such file.
      */
-    private @Nullable Path find(@NotNull String href, @Nullable Path containingFile) {
+    private @NotNull List<Path> getCandidates(@NotNull String href, @Nullable Path containingFile) {
         // Also a path with a leading "/" is relative.
         String relative = href.replaceFirst("^[/\\\\]+", "");
         List<Path> candidates = new ArrayList<>();
@@ -86,7 +87,6 @@ final class IncludeReader {
         if (original.getRoot() != null) {
             candidates.add(original);
         }
-        return candidates.stream().filter(Files::isRegularFile).findFirst()
-                .map(path -> path.toAbsolutePath().normalize()).orElse(null);
+        return candidates.stream().map(path -> path.toAbsolutePath().normalize()).toList();
     }
 }

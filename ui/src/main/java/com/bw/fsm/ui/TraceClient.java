@@ -1,8 +1,6 @@
 package com.bw.fsm.ui;
 
 import com.bw.fsm.editor.AppIcon;
-import com.bw.fsm.ui.chart.ChartPane;
-import com.bw.fsm.ui.chart.StateChart;
 import com.bw.fsm.ui.client.BrowserConnection;
 import com.bw.fsm.ui.client.Connection;
 import com.bw.fsm.ui.client.PackageFiles;
@@ -27,6 +25,7 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -43,6 +42,7 @@ public class TraceClient extends JPanel {
      * Time between two attempts to connect to a server that is not started yet.
      */
     private static final int RETRY_DELAY_MS = 500;
+    private static final Set<String> LOCAL_HOSTS = Set.of("127.0.0.1", "localhost", "[::1]");
 
     private final JLabel connectionStatusLabel;
     private final JTextField address;
@@ -50,14 +50,14 @@ public class TraceClient extends JPanel {
     private final JButton startStop;
     private final JButton waitForBrowser;
     private final SessionTree sessionTree;
-    private final ChartPane chartPane;
+    private final DiagramPanel diagram;
     private final JTable traceTable;
     private final TraceTableModel traceModel;
     private final ControlPanel controlPanel;
     private final ServerPanel serverPanel;
 
     private final transient SessionStore store = new SessionStore(new StoreListener());
-    private transient @Nullable StateChart shownChart;
+    private final transient SessionFiles files = new SessionFiles(store::getSession);
     private transient @Nullable Connection connection;
     private transient @Nullable TraceProtocol protocol;
     /**
@@ -107,7 +107,7 @@ public class TraceClient extends JPanel {
         controls.setVisible(showAddress);
 
         sessionTree = new SessionTree(session -> showSelected());
-        chartPane = new ChartPane();
+        diagram = new DiagramPanel();
         traceModel = new TraceTableModel();
         traceTable = new JTable(traceModel);
         traceTable.getColumnModel().getColumn(0).setMinWidth(100);
@@ -119,9 +119,8 @@ public class TraceClient extends JPanel {
         left.setPreferredSize(new Dimension(420, 600));
         left.setMinimumSize(new Dimension(200, 100));
         controlPanel = new ControlPanel(new ControlListener());
-        JScrollPane chartScrollPane = createScrollPane(chartPane);
-        JPanel right = new JPanel(new ChartLayout(chartScrollPane, controlPanel));
-        right.add(chartScrollPane);
+        JPanel right = new JPanel(new ChartLayout(diagram, controlPanel));
+        right.add(diagram);
         right.add(controlPanel);
         JSplitPane center = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
         center.setPreferredSize(new Dimension(1100, 700));
@@ -146,8 +145,15 @@ public class TraceClient extends JPanel {
     /**
      * Gets the diagram, e.g. to change its colors.
      */
-    public @NotNull ChartPane getChartPane() {
-        return chartPane;
+    public @NotNull DiagramPanel getDiagram() {
+        return diagram;
+    }
+
+    /**
+     * Sets the folders that are searched for included files to show the layout of the editor.
+     */
+    public void setIncludePaths(@NotNull List<Path> includePaths) {
+        files.setIncludePaths(includePaths);
     }
 
     /**
@@ -162,13 +168,6 @@ public class TraceClient extends JPanel {
             size.height += serverSize.height;
         }
         return size;
-    }
-
-    private static @NotNull JScrollPane createScrollPane(@NotNull ChartPane pane) {
-        JScrollPane scrollPane = new JScrollPane(pane);
-        scrollPane.getVerticalScrollBar().setUnitIncrement(20);
-        scrollPane.getHorizontalScrollBar().setUnitIncrement(20);
-        return scrollPane;
     }
 
     private void toggle() {
@@ -285,6 +284,7 @@ public class TraceClient extends JPanel {
         }
         setStatus(Color.ORANGE, "Connecting to " + uri);
         setConnected(true);
+        files.setServer(LOCAL_HOSTS.contains(uri.getHost()));
         connection = new TraceConnection(uri, SwingUtilities::invokeLater, new ConnectionListener());
         createProtocol(new String(token.getPassword()));
     }
@@ -295,6 +295,7 @@ public class TraceClient extends JPanel {
     protected void startWaiting() {
         stop();
         setConnected(true);
+        files.setServer(false);
         connection = new BrowserConnection(BROWSER_PORT, SwingUtilities::invokeLater, new BrowserListener());
         createProtocol("");
     }
@@ -337,14 +338,7 @@ public class TraceClient extends JPanel {
         serverPanel.setVisible(isReady && protocol.isFsmServer());
         FsmRun run = isReady && session != null ? session.getRun() : null;
         serverPanel.setRun(run, run != null && store.isActive(run));
-        StateChart chart = session == null ? null : session.getChart();
-        if (chart != shownChart) {
-            shownChart = chart;
-            chartPane.setChart(chart);
-        }
-        if (chart != null) {
-            chartPane.setActive(session.getActiveStates(), session.getLastTransitions());
-        }
+        diagram.setSession(session, session == null ? null : files.getDocument(session));
 
         // Follow the traces, except if the user looks at older ones.
         Rectangle visible = traceTable.getVisibleRect();
@@ -449,6 +443,11 @@ public class TraceClient extends JPanel {
         @Override
         public void runStarted(int sessionId) {
             sessionTree.selectSession(sessionId);
+        }
+
+        @Override
+        public void packageUploaded(@NotNull String packageName, int version, @NotNull PackageFiles.Snapshot snapshot) {
+            files.addUpload(packageName, version, snapshot);
         }
     }
 

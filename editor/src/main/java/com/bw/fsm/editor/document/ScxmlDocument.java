@@ -73,7 +73,8 @@ public final class ScxmlDocument {
      */
     private @Nullable Path file;
     private List<Path> includePaths = List.of();
-    private IncludeReader includeReader = new IncludeReader(includePaths);
+    private TextSource source = TextSource.FILES;
+    private IncludeReader includeReader = new IncludeReader(includePaths, source);
     private final List<Problem> includeProblems = new ArrayList<>();
 
     private final Deque<XmlDocument> undoStack = new ArrayDeque<>();
@@ -102,11 +103,12 @@ public final class ScxmlDocument {
         savedText = text;
     }
 
-    private ScxmlDocument(@NotNull XmlDocument xml, @NotNull Path file, @NotNull List<Path> includePaths)
-            throws DocumentException {
+    private ScxmlDocument(@NotNull XmlDocument xml, @NotNull Path file, @NotNull List<Path> includePaths,
+                          @NotNull TextSource source) throws DocumentException {
+        this.source = source;
         this.file = file.toAbsolutePath().normalize();
         this.includePaths = List.copyOf(includePaths);
-        includeReader = new IncludeReader(this.includePaths);
+        includeReader = new IncludeReader(this.includePaths, source);
         setXml(xml);
         savedText = xml.text;
     }
@@ -120,23 +122,31 @@ public final class ScxmlDocument {
      */
     public static @NotNull ScxmlDocument open(@NotNull String text, @NotNull Path file, @NotNull List<Path> includePaths)
             throws DocumentException {
+        return open(text, file, includePaths, TextSource.FILES);
+    }
+
+    /**
+     * Same as {@link #open(String, Path, List)}, but with another source for the included files.
+     */
+    public static @NotNull ScxmlDocument open(@NotNull String text, @NotNull Path file, @NotNull List<Path> includePaths,
+                                              @NotNull TextSource source) throws DocumentException {
         XmlDocument fragment;
         try {
             fragment = XmlDocument.parseFragment(text);
         } catch (DocumentException e) {
             // For example with a DOCTYPE. If it is really wrong, the message has to fit to a complete document.
-            return new ScxmlDocument(new XmlDocument(text), file, includePaths);
+            return new ScxmlDocument(new XmlDocument(text), file, includePaths, source);
         }
         List<String> names = fragment.root.children.stream().map(ScxmlDocument::getScxmlName).toList();
         if (names.stream().anyMatch(FRAGMENT_STATES::contains)) {
-            return new ScxmlDocument(fragment, file, includePaths);
+            return new ScxmlDocument(fragment, file, includePaths, source);
         }
         if (!names.isEmpty() && names.stream().allMatch(FRAGMENT_ELEMENTS::contains)) {
             throw new DocumentException("\"" + file.getFileName() + "\" contains no states, only "
                     + names.stream().distinct().map(name -> '<' + name + '>').collect(Collectors.joining(", "))
                     + ". Such a file can only be changed with a text editor");
         }
-        return new ScxmlDocument(new XmlDocument(text), file, includePaths);
+        return new ScxmlDocument(new XmlDocument(text), file, includePaths, source);
     }
 
     private void setXml(@NotNull XmlDocument newXml) throws DocumentException {
@@ -269,7 +279,7 @@ public final class ScxmlDocument {
     }
 
     private void readIncludes() {
-        includeReader = new IncludeReader(includePaths);
+        includeReader = new IncludeReader(includePaths, source);
         try {
             setXml(xml);
         } catch (DocumentException e) {

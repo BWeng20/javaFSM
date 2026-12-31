@@ -236,6 +236,10 @@ not lose content that the runtime ignores.
 + **States** are drawn by [StateDrawing](editor/src/main/java/com/bw/fsm/editor/view/StateDrawing.java), also in the trace client. The differences are
   defined by a [StateShape](editor/src/main/java/com/bw/fsm/editor/view/StateShape.java): the editor shows an image of the inner states, the trace client
   only the name. The colors and lines of both are defined by [FsmStyles](editor/src/main/java/com/bw/fsm/editor/view/FsmStyles.java).
++ **Read-only view:** [FsmViewPanel](editor/src/main/java/com/bw/fsm/editor/view/FsmViewPanel.java) shows the same visuals with highlighted elements in the
+  trace client. The trace protocol doesn't contain the SCXML text, so [SessionFiles](ui/src/main/java/com/bw/fsm/ui/SessionFiles.java) keeps the uploaded
+  files or reads them if the server is on the same computer. [SessionDocument](ui/src/main/java/com/bw/fsm/ui/SessionDocument.java) compares the text with the
+  running FSM. If it doesn't fit, only the overview is available.
 + The SVG export uses the same visuals, but its own colors, and needs no screen.
 
 ### Logging

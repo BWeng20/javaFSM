@@ -1,6 +1,7 @@
 package com.bw.fsm.ui.sessions;
 
 import com.bw.fsm.ui.chart.StateChart;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,6 +45,7 @@ public final class TraceSession {
     private final int id;
     private final String name;
     private final @Nullable Integer parentId;
+    private final String file;
     private @Nullable FsmRun run;
     private final Set<String> activeStates = new LinkedHashSet<>();
     private final Set<String> lastTransitions = new LinkedHashSet<>();
@@ -51,12 +53,15 @@ public final class TraceSession {
     private Phase phase = Phase.RUNNING;
     private boolean inTransitions;
     private @Nullable StateChart chart;
+    private @Nullable JsonNode model;
     private Map<String, List<String>> eventsByState = Map.of();
 
     /**
      * @param parentId Id of the session that invoked this one or null.
+     * @param file     The file or address of the FSM as used by the server or an empty text.
      */
-    TraceSession(int id, @NotNull String name, @Nullable Integer parentId) {
+    TraceSession(int id, @NotNull String name, @Nullable Integer parentId, @NotNull String file) {
+        this.file = file;
         this.id = id;
         this.name = name;
         this.parentId = parentId;
@@ -68,6 +73,14 @@ public final class TraceSession {
 
     public @Nullable Integer getParentId() {
         return parentId;
+    }
+
+    /**
+     * Gets the file or address of the FSM as used by the server. Empty if there is none. For invoked sessions, it is
+     * possibly relative to the file of the parent.
+     */
+    public @NotNull String getFile() {
+        return file;
     }
 
     /**
@@ -151,10 +164,19 @@ public final class TraceSession {
     }
 
     /**
-     * @param eventsByState The names of the events that are used by the transitions of each state.
+     * Gets the FSM as described by the trace protocol or null if it is not loaded yet.
      */
-    void setChart(@NotNull StateChart chart, @NotNull Map<String, List<String>> eventsByState) {
+    public @Nullable JsonNode getModel() {
+        return model;
+    }
+
+    /**
+     * @param eventsByState The names of the events that are used by the transitions of each state.
+     * @param model         The FSM as described by the trace protocol.
+     */
+    void setChart(@NotNull StateChart chart, @NotNull Map<String, List<String>> eventsByState, @NotNull JsonNode model) {
         this.chart = chart;
+        this.model = model;
         this.eventsByState = eventsByState;
     }
 
