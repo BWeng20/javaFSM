@@ -965,7 +965,8 @@ public class FsmGraphPanel extends JPanel {
         } else {
             addItem(menu, "New State...", () -> addState(level, position));
             addItem(menu, "Paste", () -> paste(position));
-            addItem(menu, "Arrange States", this::arrangeStates);
+            addItem(menu, "Arrange States", this::arrangeStates)
+                    .setToolTipText("Discards all stored positions and paths of this diagram and arranges it automatically");
             if (!level.isFragment()) {
                 addItem(menu, "Edit " + ContentForm.getTitle(level) + "...", this::editContent);
             }

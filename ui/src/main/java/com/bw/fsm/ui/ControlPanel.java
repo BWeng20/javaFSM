@@ -82,6 +82,7 @@ class ControlPanel extends JPanel implements ChartLayout.Controls {
         data.setToolTipText("Content of _event.data as JSON, e.g. {\"x\": 1}. Can be empty");
         pause.setToolTipText("A session is paused after the current event. It continues if this program ends");
         step.setToolTipText("Handles one event. If there is none, the next one that arrives");
+        cancel.setToolTipText("Ends this session and all sessions that were invoked by it, other sessions continue");
         expression.setToolTipText("Evaluated in the datamodel of the session, can also change data");
         result.setEditable(false);
         ControlRow.reserveSpace(pause, RESUME);
