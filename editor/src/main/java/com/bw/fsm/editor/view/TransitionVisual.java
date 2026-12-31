@@ -126,15 +126,27 @@ public class TransitionVisual extends MultiTargetEdgeVisual {
     }
 
     /**
-     * Sets a calculated path to one of the targets. Its points can't be moved by the user.
+     * Sets a calculated path to one of the targets. This is used to place the connectors, the points have to be added
+     * to the edge.
      *
-     * @param points The points between source and target, possibly empty.
+     * @param points The points between source and target.
      */
     void setRoute(@NotNull ConnectorVisual target, @NotNull List<Point2D.Float> points) {
-        if (!points.isEmpty()) {
-            _routes.put(target, points);
-            points.forEach(point -> target.getEdgeVisual().addPathPoint(position -> position.setLocation(point)));
-        }
+        _routes.put(target, points);
+    }
+
+    /**
+     * True if the path is defined by the file, false if it is calculated.
+     */
+    boolean hasStoredPath() {
+        return getControlPoints().stream().anyMatch(point -> !point.isCalculated());
+    }
+
+    /**
+     * True for calculated paths from a state to itself. They always follow the state, so there is no need to store them.
+     */
+    boolean isCalculatedLoop() {
+        return !hasStoredPath() && getTargetVisuals().stream().allMatch(target -> target == getSourceVisual());
     }
 
     /**

@@ -241,6 +241,10 @@ gradlew :javaFSM-editor:run --args="../src/examples/resources/TrafficLight.scxml
   diagram go back.
 + Transitions without target and transitions that leave the shown state are listed below their source, e.g. `[error.*] → off`.
 + States, start nodes, the ends of transitions and control points can be moved with the mouse.
++ A selected transition shows the points of its path. Hollow ones are calculated, e.g. to avoid other states, filled ones are stored in the 
+  file. If one of the calculated points is moved or a new point is added, all points of the transition are stored and it doesn't adapt to 
+  the layout anymore. "Use Automatic Path" in the context menu removes the stored points. Transitions with several targets have no points 
+  that can be moved.
 + A double-click on the name renames a state, together with all references in the file. Only uses of `In()` inside of expressions have to be 
   changed manually.
 + Shift + drag from one state to another draws a new transition, then a dialog asks for events and condition. To get a transition to the 
@@ -256,6 +260,11 @@ gradlew :javaFSM-editor:run --args="../src/examples/resources/TrafficLight.scxml
   is changed. Parallel states have a dashed frame.
 + Ctrl + mouse wheel changes the zoom, also Ctrl + `+` and Ctrl + `-`. Ctrl + `0` shows the original size, Ctrl + `9` the whole diagram.
 + The size of a selected state can be changed at its lower right corner. The image of the inner states is adapted.
++ Dragging the background moves the whole diagram, also if it fits into the window. The position of each level is remembered until the
+  document is closed, it is not stored in the file. Ctrl + `0` and Ctrl + `9` move the diagram back.
++ A diagram that fits into the window is shown in its center until it is moved or changed.
++ States can also be moved to the left of all others and above them. If there is no space, the positions of the whole diagram are changed,
+  but on the screen, the others stay where they are. This is not possible if the diagram contains states of an included file.
 + Ctrl + click selects several states, Ctrl + drag on the background all states inside a rectangle. They can be moved, deleted and copied 
   together. If the name of a copied state already exists, the copy gets a new one.
 + Problems like unknown targets, states that can't be reached or histories without a default state are listed below the diagram. A click 

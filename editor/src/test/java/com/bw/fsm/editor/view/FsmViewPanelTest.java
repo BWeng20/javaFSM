@@ -1,5 +1,6 @@
 package com.bw.fsm.editor.view;
 
+import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -15,6 +16,7 @@ import com.bw.graph.visual.Visual;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
+import java.awt.Point;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
@@ -187,6 +189,53 @@ public class FsmViewPanelTest {
                 assertSame(panel.getLevel(), oldLevel);
             }
         }
+    }
+
+    @Test
+    public void movedDiagramShowsActiveStates() {
+        JViewport viewport = setSmallSize();
+        GraphPane pane = panel.getGraphPane();
+        setActive("p", "a", "a1", "b", "b1");
+        for (int distance : new int[]{100, -100}) {
+            for (int type : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_RELEASED}) {
+                int move = type == MouseEvent.MOUSE_PRESSED ? 0 : distance;
+                pane.dispatchEvent(new MouseEvent(pane, type, 0, InputEvent.BUTTON1_DOWN_MASK, 50 + move, 50 + move, 1, false,
+                        MouseEvent.BUTTON1));
+            }
+            layout(panel);
+            setActive("p", "a", "a2", "b", "b1");
+            assertVisible(viewport, "a2");
+            setActive("p", "a", "a1", "b", "b1");
+            assertVisible(viewport, "a1");
+        }
+        // Another level
+        setActive("off");
+        layout(panel);
+        assertVisible(viewport, "off");
+        assertEquals(pane.toComponentCoordinates(new Rectangle2D.Float()).getLocation(), new Point());
+    }
+
+    @Test
+    public void positionOfEachLevelIsRemembered() {
+        panel.setSize(900, 700);
+        layout(panel);
+        GraphPane pane = panel.getGraphPane();
+        Point outer = pane.toComponentCoordinates(new Rectangle2D.Float()).getLocation();
+        // In the center
+        assertTrue(outer.x > 25 && outer.y > 25, outer.toString());
+        for (int type : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_RELEASED}) {
+            int move = type == MouseEvent.MOUSE_PRESSED ? 0 : 30;
+            pane.dispatchEvent(new MouseEvent(pane, type, 0, InputEvent.BUTTON1_DOWN_MASK, 50 + move, 50 + move, 1, false,
+                    MouseEvent.BUTTON1));
+        }
+        outer.translate(30, 30);
+        assertEquals(pane.toComponentCoordinates(new Rectangle2D.Float()).getLocation(), outer);
+        setActive("p", "a", "a1", "b", "b1");
+        layout(panel);
+        assertNotEquals(pane.toComponentCoordinates(new Rectangle2D.Float()).getLocation(), outer);
+        setActive("off");
+        layout(panel);
+        assertEquals(pane.toComponentCoordinates(new Rectangle2D.Float()).getLocation(), outer);
     }
 
     private void assertVisible(JViewport viewport, String id) {

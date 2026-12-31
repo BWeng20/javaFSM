@@ -8,6 +8,7 @@ import com.bw.graph.primitive.Circle;
 import com.bw.graph.primitive.DrawPrimitive;
 import com.bw.graph.primitive.PathControlPoint;
 import com.bw.graph.util.Geometry;
+import com.bw.graph.util.InsetsFloat;
 import com.bw.svg.SVGWriter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -264,6 +265,42 @@ public class ConnectorVisual extends Visual implements PathControlPoint {
             pt.x += _relativePosition.x;
             pt.y += _relativePosition.y;
         }
+    }
+
+    /**
+     * Paths end perpendicular to the nearest border of the parent.
+     */
+    @Override
+    public @Nullable Point2D.Float getEndDirection() {
+        if (_relativePosition == null)
+            return null;
+        final Point2D.Float parent = _parent.getAbsolutePosition();
+        final Rectangle2D.Float bounds = _parent.getAbsoluteBounds2D(null);
+        final float left = Math.abs(parent.x + _relativePosition.x - bounds.x);
+        final float right = Math.abs(bounds.width - left);
+        final float top = Math.abs(parent.y + _relativePosition.y - bounds.y);
+        final float bottom = Math.abs(bounds.height - top);
+
+        final float[] distances = {left, right, top, bottom};
+        if (_targetedParentChild != null) {
+            // Possibly at the border of the inner model.
+            final InsetsFloat insets = _configuration._innerModelBoxInsets;
+            distances[0] = Math.min(left, Math.abs(left - insets._left));
+            distances[1] = Math.min(right, Math.abs(right - insets._right));
+            distances[2] = Math.min(top, Math.abs(top - insets._top));
+            distances[3] = Math.min(bottom, Math.abs(bottom - insets._bottom));
+        }
+        int nearest = 0;
+        for (int i = 1; i < distances.length; ++i) {
+            if (distances[i] < distances[nearest])
+                nearest = i;
+        }
+        return switch (nearest) {
+            case 0 -> new Point2D.Float(1, 0);
+            case 1 -> new Point2D.Float(-1, 0);
+            case 2 -> new Point2D.Float(0, 1);
+            default -> new Point2D.Float(0, -1);
+        };
     }
 
     @Override

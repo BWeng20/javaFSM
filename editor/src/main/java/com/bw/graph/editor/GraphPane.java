@@ -20,6 +20,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import java.awt.BasicStroke;
+import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -28,6 +29,9 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentListener;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
@@ -66,6 +70,11 @@ public class GraphPane extends JComponent {
      * Space at the right and lower border of the graph.
      */
     private static final int BORDER = 5;
+
+    /**
+     * Size of the part of the graph that stays visible if the user moves the graph.
+     */
+    private static final int MIN_VISIBLE = 50;
 
     /**
      * Graph configuration
@@ -304,6 +313,10 @@ public class GraphPane extends JComponent {
                 // Only a click
                 setSelectedVisual(_clickedVisual);
             }
+            if (_isMovingGraph) {
+                _isMovingGraph = false;
+                setCursor(null);
+            }
             _clickedVisual = null;
             _lastDragPoint.x = _lastDragPoint.y = 0;
             if (fireDragged)
@@ -329,6 +342,21 @@ public class GraphPane extends JComponent {
             }
         }
     };
+
+    /**
+     * Listens to changes of the visible area.
+     */
+    private final ComponentListener _viewPortHandler = new ComponentAdapter() {
+        @Override
+        public void componentResized(ComponentEvent e) {
+            keepVisible();
+        }
+    };
+
+    /**
+     * The parent with {@link #_viewPortHandler}.
+     */
+    private @Nullable Container _observedParent;
 
     /**
      * Listens to clicks and drags on visuals.
@@ -372,8 +400,11 @@ public class GraphPane extends JComponent {
             if (_draggingVisual == null && _clickedVisual != null) {
                 _draggingVisual = _clickedVisual;
                 Point2D.Float start = toModelCoordinates(_pressPoint.x, _pressPoint.y);
-                _draggingVisuals = _selection.contains(_draggingVisual) && !_draggingVisual.isResizedAt(start.x, start.y)
+                _isResizing = _draggingVisual.isResizedAt(start.x, start.y);
+                _draggingVisuals = _selection.contains(_draggingVisual) && !_isResizing
                         ? getSelectedVisuals() : List.of(_draggingVisual);
+                // Otherwise, the graph would move while its size changes.
+                fixPosition();
                 _draggingVisuals.forEach(visual ->
                         visual.startDrag((_pressPoint.x - _offsetX) / scale, (_pressPoint.y - _offsetY) / scale));
                 fireMouseDragging(_draggingVisual);
@@ -385,11 +416,13 @@ public class GraphPane extends JComponent {
             int yd = mp.y - _lastDragPoint.y;
 
             if (_draggingVisual != null) {
-                // The area left of and above the origin can't be reached by scrolling.
-                for (Visual visual : _draggingVisuals) {
-                    Point2D.Float space = visual.getDragSpace(ImageUtil.createMeasureGraphics());
-                    xd = (int) Math.max(xd, Math.ceil(-space.x * scale));
-                    yd = (int) Math.max(yd, Math.ceil(-space.y * scale));
+                if (_isResizing || !_isOriginMovable) {
+                    // The area left of and above the origin can't be reached by scrolling.
+                    for (Visual visual : _draggingVisuals) {
+                        Point2D.Float space = visual.getDragSpace(ImageUtil.createMeasureGraphics());
+                        xd = (int) Math.max(xd, Math.ceil(-space.x * scale));
+                        yd = (int) Math.max(yd, Math.ceil(-space.y * scale));
+                    }
                 }
                 for (Visual visual : _draggingVisuals) {
                     visual.dragBy(xd / scale, yd / scale);
@@ -397,16 +430,19 @@ public class GraphPane extends JComponent {
                 revalidate();
                 repaint();
             } else {
-                JViewport viewPort = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, GraphPane.this);
+                JViewport viewPort = getViewPort();
                 if (viewPort != null) {
-                    Point p = viewPort.getViewPosition();
-                    p.x -= xd;
-                    p.y -= yd;
-                    if (p.x < 0)
-                        p.x = 0;
-                    if (p.y < 0)
-                        p.y = 0;
-                    viewPort.setViewPosition(p);
+                    if (!_isMovingGraph) {
+                        _isMovingGraph = true;
+                        cancelEdit();
+                        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                    }
+                    Point old = getOrigin(viewPort);
+                    Point origin = limitOrigin(viewPort, new Point(old.x + xd, old.y + yd));
+                    setOrigin(viewPort, origin);
+                    // At the limit, the graph waits until the mouse is back.
+                    xd = origin.x - old.x;
+                    yd = origin.y - old.y;
                 }
             }
             _lastDragPoint.translate(xd, yd);
@@ -425,6 +461,17 @@ public class GraphPane extends JComponent {
         addMouseListener(_mouseHandler);
         addMouseMotionListener(_mouseMotionHandler);
         addMouseWheelListener(_mouseWheelHandler);
+        addHierarchyListener(e -> {
+            if (_observedParent != getParent()) {
+                if (_observedParent != null) {
+                    _observedParent.removeComponentListener(_viewPortHandler);
+                }
+                _observedParent = getParent();
+                if (_observedParent != null) {
+                    _observedParent.addComponentListener(_viewPortHandler);
+                }
+            }
+        });
     }
 
     /**
@@ -627,29 +674,291 @@ public class GraphPane extends JComponent {
             _model.repaint();
         revalidate();
         repaint();
-        JViewport viewPort = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, this);
+        JViewport viewPort = getViewPort();
         if (viewPort != null) {
             Point position = viewPort.getViewPosition();
-            position.translate(Math.round(anchor.x * factor) - anchor.x, Math.round(anchor.y * factor) - anchor.y);
-            // The new size has to be known before.
-            viewPort.validate();
-            Dimension size = viewPort.getViewSize();
-            Dimension extent = viewPort.getExtentSize();
-            viewPort.setViewPosition(new Point(Math.clamp(position.x, 0, Math.max(0, size.width - extent.width)),
-                    Math.clamp(position.y, 0, Math.max(0, size.height - extent.height))));
+            Point origin = new Point(anchor.x - position.x - Math.round((anchor.x - _offsetX) * factor),
+                    anchor.y - position.y - Math.round((anchor.y - _offsetY) * factor));
+            if (_isDefaultPosition) {
+                setDefaultPosition(viewPort, origin);
+            } else {
+                setOrigin(viewPort, limitOrigin(viewPort, origin));
+            }
+        }
+    }
+
+    private @Nullable JViewport getViewPort() {
+        return (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, this);
+    }
+
+    /**
+     * Gets the space for the graph if there are no scroll bars.
+     */
+    private static @NotNull Dimension getSpace(@NotNull JViewport viewPort) {
+        return viewPort.getParent() instanceof JScrollPane scrollPane
+                ? new Dimension(scrollPane.getWidth() - scrollPane.getInsets().left - scrollPane.getInsets().right,
+                scrollPane.getHeight() - scrollPane.getInsets().top - scrollPane.getInsets().bottom)
+                : viewPort.getSize();
+    }
+
+    /**
+     * Gets the position of the origin of the graph in the visible area.
+     */
+    private @NotNull Point getOrigin(@NotNull JViewport viewPort) {
+        Point position = viewPort.getViewPosition();
+        return new Point(Math.round(_offsetX) - position.x, Math.round(_offsetY) - position.y);
+    }
+
+    /**
+     * Moves the graph. Space on the left and upper side is added by the offset, on the other sides by the size of this
+     * component. So the whole graph can always be reached by scrolling, and the layout doesn't move it back.
+     *
+     * @param origin The new position of the origin of the graph in the visible area.
+     */
+    private void setOrigin(@NotNull JViewport viewPort, @NotNull Point origin) {
+        Rectangle2D.Float bounds = getBounds2D();
+        Dimension space = getSpace(viewPort);
+        final float offsetX = Math.max(0, origin.x);
+        final float offsetY = Math.max(0, origin.y);
+        Dimension size = new Dimension(getMovedSize(origin.x, bounds.getMaxX(), space.width),
+                getMovedSize(origin.y, bounds.getMaxY(), space.height));
+        _isDefaultPosition = false;
+        if (offsetX != _offsetX || offsetY != _offsetY || !size.equals(_movedSize)) {
+            _offsetX = offsetX;
+            _offsetY = offsetY;
+            _movedSize = size;
+            updateSize(viewPort);
+        }
+        viewPort.setViewPosition(new Point(Math.max(0, -origin.x), Math.max(0, -origin.y)));
+    }
+
+    /**
+     * Gets the size that is needed to scroll to the position, 0 if the size of the graph is sufficient.
+     */
+    private static int getMovedSize(int origin, double graphSize, int space) {
+        return -origin > Math.max(0, graphSize - space) ? space - origin : 0;
+    }
+
+    /**
+     * Updates the size of this component immediately, it has to be known before the position is set.
+     */
+    private void updateSize(@NotNull JViewport viewPort) {
+        // Before the layout, otherwise the viewport would paint the graph at a wrong position for a moment.
+        repaint();
+        revalidate();
+        viewPort.getParent().validate();
+        // Without a window, nothing is validated.
+        Dimension preferred = getPreferredSize();
+        Dimension extent = viewPort.getExtentSize();
+        viewPort.setViewSize(new Dimension(Math.max(preferred.width, extent.width), Math.max(preferred.height, extent.height)));
+        repaint();
+    }
+
+    /**
+     * Shows the graph at its default position.
+     *
+     * @param origin The wanted position of the origin in the visible area, only used if the graph needs to be scrolled.
+     */
+    private void setDefaultPosition(@NotNull JViewport viewPort, @NotNull Point origin) {
+        _isDefaultPosition = true;
+        _movedSize = new Dimension();
+        updateSize(viewPort);
+        updateDefaultPosition();
+        Dimension size = getPreferredSize();
+        Dimension extent = viewPort.getExtentSize();
+        viewPort.setViewPosition(new Point(Math.clamp(-origin.x, 0, Math.max(0, size.width - extent.width)),
+                Math.clamp(-origin.y, 0, Math.max(0, size.height - extent.height))));
+    }
+
+    /**
+     * Moves the graph to the center if it is at the default position and if there is enough space for it.
+     */
+    private void updateDefaultPosition() {
+        JViewport viewPort = getViewPort();
+        if (!_isDefaultPosition || viewPort == null || _model == null) {
+            return;
+        }
+        _defaultBounds = _model.getBounds2D(ImageUtil.createMeasureGraphics());
+        Dimension extent = viewPort.getExtentSize();
+        Dimension size = getSize(0, 0);
+        Rectangle2D.Float content = getContentBounds();
+        float x = 0;
+        float y = 0;
+        if (content != null && size.width <= extent.width && size.height <= extent.height) {
+            x = getCenterOffset(content.x, content.width, size.width, extent.width);
+            y = getCenterOffset(content.y, content.height, size.height, extent.height);
+        }
+        if (x != _offsetX || y != _offsetY) {
+            cancelEdit();
+            _offsetX = x;
+            _offsetY = y;
+            repaint();
+        }
+    }
+
+    private static float getCenterOffset(float start, float length, int size, int extent) {
+        return Math.clamp(Math.round((extent - length) / 2 - start), 0, extent - size);
+    }
+
+    /**
+     * Gets the scaled bounds of the visuals without the space between them and the origin.
+     *
+     * @return null if there are no visuals.
+     */
+    private @Nullable Rectangle2D.Float getContentBounds() {
+        Graphics2D g2 = ImageUtil.createMeasureGraphics();
+        Rectangle2D.Float content = null;
+        for (Visual visual : _model.getVisuals()) {
+            Rectangle2D.Float bounds = visual.getAbsoluteBounds2D(g2);
+            if (content == null) {
+                content = new Rectangle2D.Float(bounds.x, bounds.y, bounds.width, bounds.height);
+            } else {
+                Rectangle2D.union(content, bounds, content);
+            }
+        }
+        if (content != null) {
+            final float scale = _configuration._scale;
+            content.setRect(content.x * scale, content.y * scale, content.width * scale, content.height * scale);
+        }
+        return content;
+    }
+
+    /**
+     * A position of a graph.
+     *
+     * @param isDefault True if the user has not moved the graph. It is possibly scrolled.
+     * @param origin    The position of the origin of the graph in the visible area.
+     * @param scale     The scale of the graph at that time.
+     */
+    public record ViewPosition(boolean isDefault, @NotNull Point origin, float scale) {
+    }
+
+    /**
+     * Gets the current position of the graph.
+     *
+     * @return null if this component is not part of a scroll pane.
+     */
+    public @Nullable ViewPosition getViewPosition() {
+        JViewport viewPort = getViewPort();
+        return viewPort == null ? null : new ViewPosition(_isDefaultPosition, getOrigin(viewPort), _configuration._scale);
+    }
+
+    /**
+     * Sets the position of the graph. Has to be called after another graph was shown.
+     *
+     * @param position The position or null for the default one.
+     */
+    public void setViewPosition(@Nullable ViewPosition position) {
+        JViewport viewPort = getViewPort();
+        if (viewPort == null) {
+            return;
+        }
+        if (position == null) {
+            setDefaultPosition(viewPort, new Point());
+            return;
+        }
+        // The center of the visible area stays the same if the scale was changed.
+        final float factor = _configuration._scale / position.scale();
+        Dimension extent = viewPort.getExtentSize();
+        final float centerX = extent.width / 2f;
+        final float centerY = extent.height / 2f;
+        Point origin = new Point(Math.round(centerX - (centerX - position.origin().x) * factor),
+                Math.round(centerY - (centerY - position.origin().y) * factor));
+        if (position.isDefault()) {
+            setDefaultPosition(viewPort, origin);
+        } else {
+            setOrigin(viewPort, limitOrigin(viewPort, origin));
         }
     }
 
     /**
-     * Sets the scale so that the whole graph is visible. Small graphs are not enlarged.
+     * From now on, the graph is not moved to the center anymore.
+     */
+    public void fixPosition() {
+        _isDefaultPosition = false;
+    }
+
+    /**
+     * Has to be called after the shown graph was changed. It stays where it is, also if its size is different now.
+     */
+    public void keepPosition() {
+        JViewport viewPort = getViewPort();
+        if (!_isDefaultPosition || viewPort == null || viewPort.getExtentSize().width <= 0) {
+            return;
+        }
+        if (_defaultBounds.isEmpty()) {
+            // The graph was empty before, so there was no position.
+            setDefaultPosition(viewPort, new Point());
+        } else if (!_defaultBounds.equals(_model.getBounds2D(ImageUtil.createMeasureGraphics()))) {
+            fixPosition();
+        }
+    }
+
+    /**
+     * Moves the graph.
+     *
+     * @param x The distance in coordinates of the model.
+     * @param y The distance in coordinates of the model.
+     */
+    public void moveGraph(float x, float y) {
+        JViewport viewPort = getViewPort();
+        if (viewPort != null) {
+            Point origin = getOrigin(viewPort);
+            origin.translate(Math.round(x * _configuration._scale), Math.round(y * _configuration._scale));
+            setOrigin(viewPort, origin);
+        }
+    }
+
+    /**
+     * Sets if visuals can be dragged to positions left of and above the origin. The {@link EditHandler} has to move the
+     * whole graph after that, because this area can't be reached by scrolling.
+     */
+    public void setOriginMovable(boolean isMovable) {
+        _isOriginMovable = isMovable;
+    }
+
+    /**
+     * Limits a position so that a part of the graph stays visible.
+     */
+    private @NotNull Point limitOrigin(@NotNull JViewport viewPort, @NotNull Point origin) {
+        Rectangle2D.Float bounds = getContentBounds();
+        Dimension extent = viewPort.getExtentSize();
+        if (bounds == null) {
+            return getOrigin(viewPort);
+        }
+        if (extent.width <= 0 || extent.height <= 0) {
+            // Not shown yet
+            return origin;
+        }
+        return new Point(limitOrigin(origin.x, bounds.x, bounds.width, extent.width),
+                limitOrigin(origin.y, bounds.y, bounds.height, extent.height));
+    }
+
+    private static int limitOrigin(int origin, float start, float length, int extent) {
+        final float visible = Math.min(MIN_VISIBLE, length);
+        // Positions that can be reached by scrolling are always possible, also in very small windows.
+        final double min = Math.min(Math.ceil(visible - start - length), Math.min(0, Math.floor(extent - start - length)));
+        final double max = Math.max(0, Math.floor(extent - visible - start));
+        return (int) Math.clamp(origin, min, max);
+    }
+
+    /**
+     * Moves the graph back to its default position. If it is larger than the window, it is only scrolled as far as needed.
+     */
+    public void resetPosition() {
+        JViewport viewPort = getViewPort();
+        if (viewPort != null) {
+            setDefaultPosition(viewPort, getOrigin(viewPort));
+        }
+    }
+
+    /**
+     * Sets the scale so that the whole graph is visible, also if it was moved. Small graphs are not enlarged.
      */
     public void fitToWindow() {
-        JViewport viewPort = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, this);
-        Dimension space = viewPort == null ? getSize() : viewPort.getParent() instanceof JScrollPane scrollPane
-                // Without scroll bars
-                ? new Dimension(scrollPane.getWidth() - scrollPane.getInsets().left - scrollPane.getInsets().right,
-                scrollPane.getHeight() - scrollPane.getInsets().top - scrollPane.getInsets().bottom)
-                : viewPort.getSize();
+        resetPosition();
+        JViewport viewPort = getViewPort();
+        Dimension space = viewPort == null ? getSize() : getSpace(viewPort);
         Rectangle2D.Float bounds = _model.getBounds2D(ImageUtil.createMeasureGraphics());
         double scale = Math.min((space.width - BORDER) / bounds.getMaxX(), (space.height - BORDER) / bounds.getMaxY());
         // Rounding must not make it larger than the window.
@@ -669,6 +978,14 @@ public class GraphPane extends JComponent {
         return new Point2D.Float(x, y);
     }
 
+    /**
+     * Gets the area in this component for an area of the model.
+     */
+    public @NotNull Rectangle toComponentCoordinates(@NotNull Rectangle2D.Float area) {
+        final float scale = _configuration._scale;
+        return new Rectangle2D.Float(_offsetX + area.x * scale, _offsetY + area.y * scale, area.width * scale,
+                area.height * scale).getBounds();
+    }
 
     /**
      * Gets the visual at the coordinates (x,y).
@@ -710,6 +1027,37 @@ public class GraphPane extends JComponent {
     protected float _offsetY = 0;
 
     /**
+     * The minimal size of this component, so that the graph can stay where the user has moved it. 0 if not needed, always
+     * the case at the default position.
+     */
+    private Dimension _movedSize = new Dimension();
+
+    /**
+     * True until the user moves the graph: it is in the center if there is enough space, otherwise it is only scrolled.
+     */
+    private boolean _isDefaultPosition = true;
+
+    /**
+     * The unscaled bounds of the graph when it was placed at the default position.
+     */
+    private Rectangle2D.Float _defaultBounds = new Rectangle2D.Float();
+
+    /**
+     * True if visuals can be dragged to positions left of and above the origin.
+     */
+    private boolean _isOriginMovable;
+
+    /**
+     * True if the size of the dragged visual is changed instead of its position.
+     */
+    private boolean _isResizing;
+
+    /**
+     * True while the user moves the graph with the mouse.
+     */
+    private boolean _isMovingGraph;
+
+    /**
      * Last selected visual or null.
      */
     protected @Nullable Visual _selectedVisual;
@@ -746,14 +1094,13 @@ public class GraphPane extends JComponent {
     @Override
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
-        g2.translate(_offsetX, _offsetY);
-
         _configuration.initGraphics( g2 );
         try {
             if (isOpaque()) {
                 g2.setPaint(_configuration._graphBackground == null ? getBackground() : _configuration._graphBackground);
                 g2.fillRect(0, 0, getWidth(), getHeight());
             }
+            g2.translate(_offsetX, _offsetY);
             g2.scale(_configuration._scale, _configuration._scale);
 
             _model.draw(g2);
@@ -901,10 +1248,7 @@ public class GraphPane extends JComponent {
             // The model was possibly changed.
             viewPort.validate();
         }
-        final float scale = _configuration._scale;
-        Rectangle2D.Float bounds = visual.getAbsoluteBounds2D(ImageUtil.createMeasureGraphics());
-        scrollRectToVisible(new Rectangle2D.Float(bounds.x * scale, bounds.y * scale, bounds.width * scale,
-                bounds.height * scale).getBounds());
+        scrollRectToVisible(toComponentCoordinates(visual.getAbsoluteBounds2D(ImageUtil.createMeasureGraphics())));
     }
 
     /**
@@ -967,16 +1311,53 @@ public class GraphPane extends JComponent {
         if (isPreferredSizeSet()) {
             d = super.getPreferredSize();
         } else {
-            Rectangle2D.Float bounds = getBounds2D();
-            d = new Dimension((int) Math.ceil(bounds.x + bounds.width), (int) Math.ceil(bounds.y + bounds.height));
+            // In the center, the offset depends on the size and not vice versa.
+            d = _isDefaultPosition ? getSize(0, 0) : getScrollSize();
         }
         return d;
     }
 
     /**
+     * Gets the size that is needed to show the whole graph at its current position.
+     */
+    public @NotNull Dimension getScrollSize() {
+        Dimension size = getSize(_offsetX, _offsetY);
+        return new Dimension(Math.max(_movedSize.width, size.width), Math.max(_movedSize.height, size.height));
+    }
+
+    private @NotNull Dimension getSize(float offsetX, float offsetY) {
+        Rectangle2D.Float bounds = getBounds2D();
+        return new Dimension((int) Math.ceil(offsetX + bounds.x + bounds.width),
+                (int) Math.ceil(offsetY + bounds.y + bounds.height));
+    }
+
+    @Override
+    public void setBounds(int x, int y, int width, int height) {
+        final boolean isResized = width != getWidth() || height != getHeight();
+        super.setBounds(x, y, width, height);
+        if (isResized) {
+            updateDefaultPosition();
+        }
+    }
+
+    /**
+     * Moves the graph back into the window if the window is too small now.
+     */
+    private void keepVisible() {
+        JViewport viewPort = getViewPort();
+        if (viewPort != null && _model != null && !_isDefaultPosition && !_isMovingGraph && _draggingVisual == null) {
+            Point origin = getOrigin(viewPort);
+            Point limited = limitOrigin(viewPort, origin);
+            if (!limited.equals(origin)) {
+                setOrigin(viewPort, limited);
+            }
+        }
+    }
+
+    /**
      * Calculate the bounds of the graph.
      *
-     * @return The scaled bounds, containing all elements.
+     * @return The scaled bounds, containing all elements. Relative to the origin of the graph.
      */
     public @NotNull Rectangle2D.Float getBounds2D() {
         Rectangle2D.Float bounds = _model.getBounds2D(ImageUtil.createMeasureGraphics());

@@ -55,6 +55,8 @@ public class FsmViewPanel extends JPanel {
     private final JScrollPane scrollPane = new JScrollPane(pane);
     private final Breadcrumbs breadcrumbs = new Breadcrumbs(this::showByUser);
 
+    private final transient LevelPositions positions = new LevelPositions();
+
     private transient @Nullable ScxmlDocument document;
     private transient @Nullable StateNode level;
     private transient @Nullable FsmGraphBuilder graph;
@@ -146,6 +148,8 @@ public class FsmViewPanel extends JPanel {
         activeTransitions = Set.of();
         nextStates = activeStates;
         nextTransitions = activeTransitions;
+        positions.clear();
+        level = null;
         show(newDocument.getRoot());
     }
 
@@ -325,7 +329,7 @@ public class FsmViewPanel extends JPanel {
         }
         Rectangle target = all.width <= extent.width && all.height <= extent.height ? all : changed;
         if (target != null) {
-            Dimension size = pane.getPreferredSize();
+            Dimension size = pane.getScrollSize();
             Point old = viewport.getViewPosition();
             Point position = new Point(getScrollPosition(old.x, extent.width, size.width, target.x, target.width),
                     getScrollPosition(old.y, extent.height, size.height, target.y, target.height));
@@ -359,11 +363,9 @@ public class FsmViewPanel extends JPanel {
         for (StateNode parent = state.getParent(); parent != level; parent = parent.getParent()) {
             bounds = ModelPrimitive.fromChildModel(graph.getVisual(parent), bounds, g2);
         }
-        float scale = configuration._scale;
-        Rectangle area = new Rectangle2D.Float(bounds.x * scale, bounds.y * scale, bounds.width * scale,
-                bounds.height * scale).getBounds();
+        Rectangle area = pane.toComponentCoordinates(bounds);
         area.grow(SCROLL_MARGIN, SCROLL_MARGIN);
-        return area.intersection(new Rectangle(pane.getPreferredSize()));
+        return area.intersection(new Rectangle(pane.getScrollSize()));
     }
 
     private static boolean containsAll(@NotNull StateNode parent, @NotNull List<StateNode> states) {
@@ -376,11 +378,14 @@ public class FsmViewPanel extends JPanel {
         configuration._graphBackground = getBackground();
         graph = new FsmGraphBuilder(document, configuration, styles, false,
                 new ActiveElements(activeStates, activeTransitions, activeStyles));
-        graph.show(pane, newLevel);
         if (newLevel != level) {
+            positions.store(pane, level);
+            graph.show(pane, newLevel);
             level = newLevel;
             breadcrumbs.setLevel(newLevel);
-            scrollPane.getViewport().setViewPosition(new Point());
+            positions.restore(pane, newLevel);
+        } else {
+            graph.show(pane, newLevel);
         }
         pane.revalidate();
         pane.repaint();

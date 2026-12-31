@@ -43,6 +43,11 @@ public class Path extends DrawPrimitive<JComponent> {
     }
 
     /**
+     * Small enough that curves don't touch states beside the path.
+     */
+    private static final float MIN_HANDLE_LENGTH = 10;
+
+    /**
      * Edge mode.
      */
     protected Mode _mode = Mode.Quad;
@@ -129,14 +134,11 @@ public class Path extends DrawPrimitive<JComponent> {
         if (LI >= 0)
             _path2D.moveTo(_coordinates[0].x, _coordinates[0].y);
         if (LI > 0) {
-            for (int i = 1; i <= LI; ++i) {
-                switch (_mode) {
-                    case Quad -> {
-                        float cx = _coordinates[i - 1].x + (_coordinates[i].x - _coordinates[i - 1].x) / 2f;
-                        float cy = _coordinates[i].y;
-                        _path2D.quadTo(cx, cy, _coordinates[i].x, _coordinates[i].y);
-                    }
-                    case Straight -> _path2D.lineTo(_coordinates[i].x, _coordinates[i].y);
+            switch (_mode) {
+                case Quad -> addCurves();
+                case Straight -> {
+                    for (int i = 1; i <= LI; ++i)
+                        _path2D.lineTo(_coordinates[i].x, _coordinates[i].y);
                 }
             }
             AffineTransform aft = new AffineTransform();
@@ -144,6 +146,97 @@ public class Path extends DrawPrimitive<JComponent> {
             aft.rotate(getEndAngle());
             _arrowEndTranslated = aft.createTransformedShape(_arrow);
         }
+    }
+
+    /**
+     * Adds a curve to each point. Curves that meet at a point have the same direction there, so the path has no bends.
+     */
+    private void addCurves() {
+        final int LI = _coordinates.length - 1;
+        // The direction at the start is not defined, the first curve only depends on its end.
+        Point2D.Float startDirection = null;
+        for (int i = 1; i <= LI; ++i) {
+            final Point2D.Float start = _coordinates[i - 1];
+            final Point2D.Float end = _coordinates[i];
+            final Point2D.Float endDirection = i == LI ? getEndDirection() : getDirectionAt(i);
+            float endLength = getHandleLength(start, end, endDirection);
+            if (i == LI) {
+                // The arrow needs some space to show in the right direction.
+                endLength = Math.max(endLength, Math.min((float) start.distance(end) / 2, 4f * _config._connectorSize));
+            }
+            final float ex = end.x - endDirection.x * endLength;
+            final float ey = end.y - endDirection.y * endLength;
+            if (startDirection == null) {
+                _path2D.quadTo(ex, ey, end.x, end.y);
+            } else {
+                final float startLength = getHandleLength(start, end, startDirection);
+                _path2D.curveTo(start.x + startDirection.x * startLength, start.y + startDirection.y * startLength,
+                        ex, ey, end.x, end.y);
+            }
+            startDirection = endDirection;
+        }
+    }
+
+    /**
+     * Gets the direction at the last point.
+     */
+    private @NotNull Point2D.Float getEndDirection() {
+        final int LI = _coordinates.length - 1;
+        final Point2D.Float direction = _controlPoints.get(LI).getEndDirection();
+        return direction != null ? direction
+                : new Point2D.Float(_coordinates[LI].x < _coordinates[LI - 1].x ? -1 : 1, 0);
+    }
+
+    /**
+     * Gets the direction at a point between start and end.<br>
+     * It is horizontal or vertical if the path turns back there or if one of the neighbours is in this direction. So
+     * the curves stay between their points, e.g. they don't touch states the path leads around.
+     */
+    private @NotNull Point2D.Float getDirectionAt(int index) {
+        final Point2D.Float point = _coordinates[index];
+        final Point2D.Float previous = _coordinates[index - 1];
+        final Point2D.Float next = _coordinates[index + 1];
+        final float x = getSlope(point.x - previous.x, next.x - point.x);
+        final float y = getSlope(point.y - previous.y, next.y - point.y);
+        if (x != 0 || y != 0)
+            return normalize(x, y);
+
+        // A corner, use the direction between both lines.
+        final Point2D.Float in = normalize(point.x - previous.x, point.y - previous.y);
+        final Point2D.Float out = normalize(next.x - point.x, next.y - point.y);
+        final Point2D.Float middle = normalize(in.x + out.x, in.y + out.y);
+        return middle.x != 0 || middle.y != 0 ? middle : in;
+    }
+
+    /**
+     * Gets the harmonic mean of two distances or 0 if they have different directions.
+     */
+    private static float getSlope(float in, float out) {
+        return in * out > 0 ? 2 * in * out / (in + out) : 0;
+    }
+
+    private static @NotNull Point2D.Float normalize(float x, float y) {
+        final float length = (float) Math.hypot(x, y);
+        // Tiny lengths are rounding errors of opposite directions.
+        return length < 0.001f ? new Point2D.Float() : new Point2D.Float(x / length, y / length);
+    }
+
+    /**
+     * Gets the distance between an end of a curve and its control point: half of the way in the direction, but not
+     * beside the other end. If this way is very short, the curve would look like a corner, so there is a minimum.
+     */
+    private static float getHandleLength(@NotNull Point2D.Float start, @NotNull Point2D.Float end,
+                                         @NotNull Point2D.Float direction) {
+        final float dx = (end.x - start.x) * direction.x;
+        final float dy = (end.y - start.y) * direction.y;
+        float length = Float.MAX_VALUE;
+        if (direction.x != 0)
+            length = Math.min(length, dx / (direction.x * direction.x));
+        if (direction.y != 0)
+            length = Math.min(length, dy / (direction.y * direction.y));
+        // The other end is in a different direction, e.g. at corners.
+        final float quarter = (float) start.distance(end) / 4;
+        return length > 0 && length < Float.MAX_VALUE ? Math.max(length / 2, Math.min(quarter, MIN_HANDLE_LENGTH)) : quarter;
     }
 
     /**
@@ -190,26 +283,15 @@ public class Path extends DrawPrimitive<JComponent> {
         updatePath();
         if (_arrowEndTranslated == null)
             return;
-        final int LI = _coordinates.length - 1;
-        StringBuilder pathB = new StringBuilder();
-        pathB.append('M');
-        appendPoint(pathB, _coordinates[0]);
-
-        Point2D.Float pt = new Point2D.Float();
-        for (int i = 1; i <= LI; ++i) {
-            switch (_mode) {
-                case Quad -> {
-                    pt.x = _coordinates[i - 1].x + (_coordinates[i].x - _coordinates[i - 1].x) / 2f;
-                    pt.y = _coordinates[i].y;
-                    pathB.append('Q');
-                    appendPoint(pathB, pt);
-                    pathB.append(' ');
-                    appendPoint(pathB, _coordinates[i]);
-                }
-                case Straight -> {
-                    pathB.append('L');
-                    appendPoint(pathB, _coordinates[i]);
-                }
+        final StringBuilder pathB = new StringBuilder();
+        final float[] seg = new float[6];
+        for (PathIterator pi = _path2D.getPathIterator(null); !pi.isDone(); pi.next()) {
+            switch (pi.currentSegment(seg)) {
+                case PathIterator.SEG_MOVETO -> appendPoints(pathB, 'M', seg, 1);
+                case PathIterator.SEG_LINETO -> appendPoints(pathB, 'L', seg, 1);
+                case PathIterator.SEG_QUADTO -> appendPoints(pathB, 'Q', seg, 2);
+                case PathIterator.SEG_CUBICTO -> appendPoints(pathB, 'C', seg, 3);
+                default -> throw new IllegalStateException("Unexpected segment");
             }
         }
         sw.startElement(SVGElement.g);
@@ -225,10 +307,13 @@ public class Path extends DrawPrimitive<JComponent> {
 
     static final float _precisionFactor = 10 * 10 * 10;
 
-    private void appendPoint(@NotNull StringBuilder pathB, @NotNull Point2D.Float pt) {
-        pathB.append(SVGWriter.floatToString(pt.x, _precisionFactor))
-                .append(' ')
-                .append(SVGWriter.floatToString(pt.y, _precisionFactor));
+    private static void appendPoints(@NotNull StringBuilder pathB, char command, float @NotNull [] coordinates, int count) {
+        pathB.append(command);
+        for (int i = 0; i < 2 * count; ++i) {
+            if (i > 0)
+                pathB.append(' ');
+            pathB.append(SVGWriter.floatToString(coordinates[i], _precisionFactor));
+        }
     }
 
     /**

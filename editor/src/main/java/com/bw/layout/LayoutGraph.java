@@ -11,7 +11,8 @@ import java.util.Map;
 
 /**
  * A graph with nested nodes.<br>
- * The order of the nodes matters: if a level has loops, the nodes that were added first are placed on top.
+ * The order of the nodes matters: the first node of a level is always in the top row. If a level has loops, the nodes
+ * that were added first are placed on top.
  */
 public final class LayoutGraph {
 

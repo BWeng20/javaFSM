@@ -183,4 +183,23 @@ public class StateLayouterTest {
         assertEquals(graph.getNodes().size(), 1);
         assertEquals(graph.getEdges().size(), 0);
     }
+
+    @Test
+    public void firstNodeIsAlwaysOnTop() {
+        LayoutGraph graph = new LayoutGraph();
+        LayoutNode first = graph.addNode("first", null, 80, 40);
+        LayoutNode next = graph.addNode("next", null, 80, 40);
+        // Both can't be reached from the first one.
+        LayoutNode before = graph.addNode("before", null, 80, 40);
+        LayoutNode history = graph.addNode("history", null, 80, 40);
+        graph.addEdge(first, next);
+        graph.addEdge(before, history);
+        LayoutEdge edge = graph.addEdge(history, first);
+        layout(graph);
+        assertTrue(first.getY() < next.getY() && first.getY() < history.getY(), "" + graph.getNodes());
+        assertTrue(first.getY() <= before.getY(), "" + graph.getNodes());
+        // The edge keeps its direction.
+        assertEquals(edge.getPoints().getFirst().y(), history.getY());
+        assertEquals(edge.getPoints().getLast().y(), first.getY() + first.getHeight());
+    }
 }

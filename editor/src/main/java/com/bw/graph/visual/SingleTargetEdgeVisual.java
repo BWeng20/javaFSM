@@ -76,7 +76,15 @@ public class SingleTargetEdgeVisual extends EdgeVisual {
     }
 
     /**
-     * Adds a point that belongs to the default form of the path, directly before the target.
+     * Checks if the edge, one of its connectors or one of its control points is selected.
+     */
+    boolean isSelected() {
+        return isFlagSet(VisualFlags.SELECTED)
+                || getVisuals().stream().anyMatch(visual -> visual.isFlagSet(VisualFlags.SELECTED));
+    }
+
+    /**
+     * Adds a point that belongs to the default form of the path, directly before the target. It can't be moved.
      *
      * @param point The new point.
      */

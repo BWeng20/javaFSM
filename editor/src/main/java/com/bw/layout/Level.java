@@ -13,7 +13,7 @@ import java.util.List;
  * Layout of the direct children of one node. The children already have their final size.<br>
  * This is the usual layout in layers (Sugiyama, Tagawa and Toda 1981):
  * <ol>
- * <li>Turn some edges to get rid of loops.</li>
+ * <li>Turn some edges to get rid of loops and to keep the first child on top.</li>
  * <li>Assign the nodes to rows, all edges lead downwards.</li>
  * <li>Add waypoints to all rows that are passed by an edge.</li>
  * <li>Sort the rows to get few crossings.</li>
@@ -110,6 +110,7 @@ final class Level {
             links.add(link);
             link.upper.links.add(link);
         }
+        keepFirstOnTop();
         createRows(turnLoops());
         createWaypoints();
         sortRows();
@@ -119,6 +120,24 @@ final class Level {
 
     private @NotNull Item getItem(@NotNull LayoutNode inner) {
         return items.get(parent.childOnPathTo(inner).index);
+    }
+
+    /**
+     * Turns all edges that lead to the first child, also the ones of children that can't be reached from it. Otherwise,
+     * they would be placed above it, between the first child and the start of the level.
+     */
+    private void keepFirstOnTop() {
+        if (items.isEmpty()) {
+            return;
+        }
+        Item first = items.getFirst();
+        for (Link link : links) {
+            if (link.lower == first) {
+                link.upper.links.remove(link);
+                link.turn();
+                first.links.add(link);
+            }
+        }
     }
 
     /**

@@ -8,6 +8,13 @@
 + Trace Client: the controls are shown beside the diagram if the window is too low.
 + Trace Client: the diagram has the same style as the one of the editor and marks the initial states. Programs that contain it can change its colors.
 + Trace Client: _Editor Layout_ shows the diagram as in the editor, with the active states. Only possible if the client knows the SCXML file.
++ Editor: transitions with several points are drawn without bends and end perpendicular to the border of the state.
++ Editor: calculated points of transitions are visible and can be moved, also the ones of transitions from a state to itself. The menu entry
+  _Remove Control Points_ is now called _Use Automatic Path_.
++ Editor and trace client: the diagram can always be moved by dragging the background, also if it fits into the window. Before, it only flickered.
+  The position of each level is remembered until the document is closed. Small diagrams are shown in the center of the window.
++ Editor: states can be moved to the left of the diagram and above it.
++ Editor: start nodes have a gap to the border of the diagram and their arrows no longer cross other states. The initial state is always arranged in front of the others, also in the trace client.
 + `javaFSM-editor` contains the XML schemas in the folder `schema`.
 + Uses Jackson 2.23.1.
 

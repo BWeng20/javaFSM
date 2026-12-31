@@ -232,7 +232,8 @@ not lose content that the runtime ignores.
   don't cover each other. States without a stored size are enlarged before.
 + **Layout:** `com.bw.layout` only knows boxes and edges. [LevelLayout](editor/src/main/java/com/bw/fsm/editor/view/LevelLayout.java) uses it for 
   the states without a stored position, one diagram at a time. The trace client uses the same package for all levels at once, see
-  [ChartGraph](ui/src/main/java/com/bw/fsm/ui/chart/ChartGraph.java).
+  [ChartGraph](ui/src/main/java/com/bw/fsm/ui/chart/ChartGraph.java). The start arrows are not part of it,
+  [StartRoute](editor/src/main/java/com/bw/fsm/editor/view/StartRoute.java) leads them around the states, also around those with a stored position.
 + **States** are drawn by [StateDrawing](editor/src/main/java/com/bw/fsm/editor/view/StateDrawing.java), also in the trace client. The differences are
   defined by a [StateShape](editor/src/main/java/com/bw/fsm/editor/view/StateShape.java): the editor shows an image of the inner states, the trace client
   only the name. The colors and lines of both are defined by [FsmStyles](editor/src/main/java/com/bw/fsm/editor/view/FsmStyles.java).

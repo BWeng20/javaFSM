@@ -3,6 +3,7 @@ package com.bw.fsm.editor.view;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertThrows;
 import static org.testng.Assert.assertTrue;
@@ -18,12 +19,19 @@ import com.bw.fsm.editor.document.TransitionNode;
 import com.bw.graph.editor.DialogHandler;
 import com.bw.graph.editor.GraphPane;
 import com.bw.graph.primitive.ModelPrimitive;
+import com.bw.graph.util.ImageUtil;
 import com.bw.graph.visual.ConnectorVisual;
 import com.bw.graph.visual.Visual;
 
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
+import javax.swing.JButton;
+import javax.swing.JViewport;
+import java.awt.Container;
+import java.awt.BorderLayout;
+import java.awt.Rectangle;
+import java.awt.Cursor;
 import java.awt.Component;
 import java.awt.Graphics2D;
 import java.awt.HeadlessException;
@@ -38,6 +46,7 @@ import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.TreeMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -517,10 +526,10 @@ public class FsmGraphPanelTest {
         assertEquals(document.getText(), original);
         panel.refresh();
 
-        // They stay inside of the diagram
+        // The whole diagram is moved if they are left of the origin
         drag(170, 70, 20, 70);
-        assertEquals(getBounds("a").x, 0f);
-        assertEquals(getBounds("b").x, 100f);
+        assertEquals(getBounds("a").x, 10f);
+        assertEquals(getBounds("b").x, 110f);
 
         // A click selects only one
         double x = getBounds("a").getCenterX();
@@ -906,6 +915,609 @@ public class FsmGraphPanelTest {
                         assertFalse(transition.containsPoint(inner.x + inner.width * part, inner.y + inner.height * part),
                                 "Passes " + id);
                     }
+                }
+            }
+        }
+    }
+
+    /**
+     * Shows a document and gets its transition with the event.
+     */
+    private TransitionVisual showTransition(String event, String content) throws Exception {
+        document = new ScxmlDocument("<scxml>" + content + "</scxml>");
+        panel.setDocument(document);
+        paint();
+        return getTransition(event);
+    }
+
+    private TransitionVisual getTransition(String event) {
+        return pane.getModel().getVisuals().stream()
+                .filter(visual -> visual instanceof TransitionVisual t && t.getTransition() != null
+                        && t.getTransition().getData().events().contains(event))
+                .map(TransitionVisual.class::cast).findFirst().orElseThrow();
+    }
+
+    private static List<Point2D.Float> getPoints(TransitionVisual transition) {
+        return transition.getControlPoints().stream().map(Visual::getAbsolutePosition).toList();
+    }
+
+    private static Point2D.Float move(Point2D.Float point, float x, float y) {
+        return new Point2D.Float(point.x + x, point.y + y);
+    }
+
+    private void click(String menuItem, Point2D.Float position) {
+        for (Component item : panel.createPopup(position).getComponents()) {
+            if (item instanceof JMenuItem entry && menuItem.equals(entry.getText())) {
+                entry.doClick();
+                paint();
+                return;
+            }
+        }
+        throw new AssertionError("No menu item " + menuItem);
+    }
+
+    private static final String AROUND_B = """
+            <state id="a"><transition event="next" target="b"/></state>
+            <state id="b"><transition event="next2" target="c"/></state>
+            <state id="c"><transition event="back" target="a"/></state>""";
+
+    @Test
+    public void calculatedPointsAreEdited() throws Exception {
+        TransitionVisual back = showTransition("back", AROUND_B);
+        List<Point2D.Float> points = getPoints(back);
+        assertEquals(points.size(), 2);
+        assertFalse(back.hasStoredPath());
+
+        // They can only be moved if they are visible. The first click selects the transition.
+        Point2D.Float first = points.getFirst();
+        send(MouseEvent.MOUSE_PRESSED, first.x, first.y, 1);
+        send(MouseEvent.MOUSE_RELEASED, first.x, first.y, 1);
+        assertSame(pane.getSelectedVisual(), back);
+        assertFalse(document.isModified());
+        // A click on the point changes nothing
+        drag(first.x, first.y, first.x, first.y);
+        assertFalse(document.isModified());
+
+        // All points are stored
+        drag(first.x, first.y, first.x + 10, first.y + 30);
+        assertEquals(changes, 1);
+        back = getTransition("back");
+        assertTrue(back.hasStoredPath());
+        assertEquals(back.getTransition().getControlPoints(), List.of(move(first, 10, 30), points.getLast()));
+        assertSame(pane.getSelectedVisual(), back);
+        assertNull(document.getState("a").getPosition());
+
+        // The other one is still visible
+        drag(points.getLast().x, points.getLast().y, points.getLast().x, points.getLast().y + 30);
+        assertEquals(getPoints(getTransition("back")), List.of(move(first, 10, 30), move(points.getLast(), 0, 30)));
+
+        click("Use Automatic Path", first);
+        assertFalse(document.getText().contains("path-control-pos"), document.getText());
+        assertEquals(getPoints(getTransition("back")), points);
+    }
+
+    @Test
+    public void controlPointIsAdded() throws Exception {
+        TransitionVisual back = showTransition("back", AROUND_B);
+        List<Point2D.Float> points = getPoints(back);
+        pane.setSelectedVisual(back);
+        Point2D.Float middle = new Point2D.Float((points.getFirst().x + points.getLast().x) / 2, points.getFirst().y + 20);
+        click("Add Control Point", middle);
+        assertEquals(getTransition("back").getTransition().getControlPoints(),
+                List.of(points.getFirst(), middle, points.getLast()));
+
+        // Without calculated points
+        TransitionVisual next = getTransition("next");
+        assertTrue(next.getControlPoints().isEmpty());
+        pane.setSelectedVisual(next);
+        click("Add Control Point", new Point2D.Float(100, 100));
+        assertEquals(getTransition("next").getTransition().getControlPoints(), List.of(new Point2D.Float(100, 100)));
+    }
+
+    @Test
+    public void loopIsEdited() throws Exception {
+        TransitionVisual loop = showTransition("loop", "<state id='a'><transition event='loop' target='a'/></state><state id='b'/>");
+        List<Point2D.Float> points = getPoints(loop);
+        assertEquals(points.size(), 2);
+        Point2D.Float source = loop.getSourceConnector().getRelativePosition();
+        Point2D.Float target = loop.getTargetConnectors().getFirst().getRelativePosition();
+
+        // A calculated loop follows its state and is not stored
+        Rectangle2D.Float a = getBounds("a");
+        drag(a.getCenterX(), a.getCenterY(), a.getCenterX() + 20, a.getCenterY() + 10);
+        loop = getTransition("loop");
+        assertTrue(loop.getTransition().getControlPoints().isEmpty());
+        assertEquals(getPoints(loop), points.stream().map(point -> move(point, 20, 10)).toList());
+
+        // The ends stay where they are if a point is moved
+        pane.setSelectedVisual(loop);
+        points = getPoints(loop);
+        drag(points.getFirst().x, points.getFirst().y, points.getFirst().x + 30, points.getFirst().y);
+        loop = getTransition("loop");
+        points = List.of(move(points.getFirst(), 30, 0), points.getLast());
+        assertEquals(loop.getTransition().getControlPoints(), points);
+        assertEquals(loop.getSourceConnector().getRelativePosition(), source);
+        assertEquals(loop.getTargetConnectors().getFirst().getRelativePosition(), target);
+
+        // The stored loop also follows its state
+        a = getBounds("a");
+        drag(a.getCenterX(), a.getCenterY(), a.getCenterX() + 20, a.getCenterY() + 10);
+        assertEquals(getTransition("loop").getTransition().getControlPoints(),
+                points.stream().map(point -> move(point, 20, 10)).toList());
+    }
+
+    @Test
+    public void loopWithMovedEndStaysOutside() throws Exception {
+        TransitionVisual loop = showTransition("loop", "<state id='a'><transition event='loop' target='a'/></state><state id='b'/>");
+        Rectangle2D.Float a = getBounds("a");
+        pane.setSelectedVisual(loop);
+        Point2D.Float source = new Point2D.Float();
+        loop.getSourceConnector().getControlPosition(source);
+        drag(source.x, source.y, source.x, a.y + 30);
+        loop = getTransition("loop");
+        assertNotNull(loop.getTransition().getSourcePosition());
+        assertEquals(loop.getControlPoints().size(), 2);
+        getPoints(loop).forEach(point -> assertFalse(a.contains(point), point + " " + a));
+        assertFalse(loop.containsPoint((float) a.getCenterX(), (float) a.getCenterY()));
+    }
+
+    @Test
+    public void onlyPointsThatCanBeStoredAreShown() throws Exception {
+        TransitionVisual back = showTransition("back", AROUND_B.replace("target=\"a\"", "target=\"a b\""));
+        assertNotNull(back.getRoutePointAt(back.getTargetConnectors().getFirst()));
+        assertTrue(back.getControlPoints().isEmpty());
+
+        // The start arrow has no element in the file.
+        StringBuilder regions = new StringBuilder();
+        for (int i = 1; i <= 8; ++i) {
+            regions.append("<state id='r%d'><state id='i%d'/></state>".formatted(i, i));
+        }
+        document = new ScxmlDocument("<scxml><parallel id='p'>" + regions + "</parallel></scxml>");
+        panel.setDocument(document);
+        pane.enter(findVisual("p"));
+        assertTrue(pane.getModel().getVisuals().stream().noneMatch(visual ->
+                visual instanceof TransitionVisual transition && !transition.getControlPoints().isEmpty()));
+    }
+
+    private JViewport showInWindow(int width, int height) {
+        JScrollPane scrollPane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, pane);
+        scrollPane.setSize(width, height);
+        layoutWindow();
+        return scrollPane.getViewport();
+    }
+
+    /**
+     * Swing does this after each change of the size, it must not move the diagram.
+     */
+    private void layoutWindow() {
+        JScrollPane scrollPane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, pane);
+        // The scroll bars change the available space
+        for (int i = 0; i < 2; ++i) {
+            scrollPane.doLayout();
+            scrollPane.getViewport().doLayout();
+        }
+    }
+
+    /**
+     * Sends an event at a position of the window.
+     */
+    private void sendToWindow(int type, Point position) {
+        Point point = SwingUtilities.convertPoint(pane.getParent(), position, pane);
+        send(type, point.x, point.y, 1);
+        layoutWindow();
+    }
+
+    /**
+     * Gets the position of the diagram in the window.
+     */
+    private Point getOrigin() {
+        Point origin = pane.toComponentCoordinates(new Rectangle2D.Float()).getLocation();
+        return SwingUtilities.convertPoint(pane, origin, pane.getParent());
+    }
+
+    /**
+     * Drags in several steps and checks that the diagram follows the mouse with each of them.
+     */
+    private void dragDiagram(Point start, int x, int y) {
+        Point origin = getOrigin();
+        sendToWindow(MouseEvent.MOUSE_PRESSED, start);
+        for (int i = 1; i <= 5; ++i) {
+            sendToWindow(MouseEvent.MOUSE_DRAGGED, new Point(start.x + x * i / 5, start.y + y * i / 5));
+            assertEquals(getOrigin(), new Point(origin.x + x * i / 5, origin.y + y * i / 5));
+            assertEquals(pane.getCursor().getType(), Cursor.HAND_CURSOR);
+        }
+        sendToWindow(MouseEvent.MOUSE_RELEASED, new Point(start.x + x, start.y + y));
+        assertEquals(getOrigin(), new Point(origin.x + x, origin.y + y));
+        assertEquals(pane.getCursor().getType(), Cursor.DEFAULT_CURSOR);
+    }
+
+    @Test
+    public void diagramFollowsTheMouse() {
+        for (int[] size : new int[][]{{900, 700}, {250, 200}}) {
+            showInWindow(size[0], size[1]);
+            panel.resetZoom();
+            layoutWindow();
+            // A position without visuals
+            Point free = new Point(size[0] - 25, 3);
+            Point origin = getOrigin();
+            dragDiagram(free, -20, 30);
+            dragDiagram(free, -20, -45);
+            dragDiagram(new Point(3, 3), 60, 40);
+            dragDiagram(free, -20, -25);
+            assertEquals(getOrigin(), origin);
+        }
+        assertFalse(document.isModified());
+        assertEquals(changes, 0);
+    }
+
+    @Test
+    public void movedDiagramStaysVisible() {
+        JViewport viewport = showInWindow(400, 300);
+        for (int[] direction : new int[][]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {1, 1}, {-1, -1}}) {
+            Point start = new Point(390, 3);
+            sendToWindow(MouseEvent.MOUSE_PRESSED, start);
+            Point end = new Point(start.x + direction[0] * 5000, start.y + direction[1] * 5000);
+            sendToWindow(MouseEvent.MOUSE_DRAGGED, end);
+            Rectangle visible = viewport.getViewRect()
+                    .intersection(pane.toComponentCoordinates(pane.getModel().getBounds2D(ImageUtil.createMeasureGraphics())));
+            assertTrue(visible.width >= 25 && visible.height >= 25, visible.toString());
+            // It follows again as soon as the mouse is back
+            sendToWindow(MouseEvent.MOUSE_DRAGGED, start);
+            assertEquals(getOrigin(), new Point());
+            sendToWindow(MouseEvent.MOUSE_RELEASED, start);
+        }
+    }
+
+    @Test
+    public void statesCanBeMovedInMovedDiagram() {
+        showInWindow(900, 700);
+        Point2D.Float position = findVisual("a").getAbsolutePosition();
+        dragDiagram(new Point(880, 3), -20, 35);
+        Point origin = getOrigin();
+        Rectangle a = pane.toComponentCoordinates(getBounds("a"));
+        drag(a.getCenterX(), a.getCenterY(), a.getCenterX() + 30, a.getCenterY() + 40);
+        layoutWindow();
+        assertEquals(document.getState("a").getPosition().position(), new Point2D.Float(position.x + 30, position.y + 40));
+        // The diagram was created again
+        assertEquals(getOrigin(), origin);
+        panel.refresh();
+        layoutWindow();
+        assertEquals(getOrigin(), origin);
+    }
+
+    @Test
+    public void diagramIsMovedBack() {
+        showInWindow(900, 700);
+        Point origin = getOrigin();
+        for (Runnable action : List.<Runnable>of(panel::fitToWindow, panel::resetZoom, () -> panel.setDocument(document))) {
+            dragDiagram(new Point(880, 3), -30, 35);
+            action.run();
+            layoutWindow();
+            assertEquals(getOrigin(), origin);
+            assertCentered();
+        }
+    }
+
+    @Test
+    public void movedDiagramIsVisibleInSmallWindow() throws Exception {
+        showInWindow(900, 700);
+        dragDiagram(new Point(880, 3), 300, 300);
+        Point origin = getOrigin();
+        showInWindow(880, 690);
+        SwingUtilities.invokeAndWait(this::layoutWindow);
+        assertEquals(getOrigin(), origin);
+        JViewport viewport = showInWindow(400, 300);
+        SwingUtilities.invokeAndWait(this::layoutWindow);
+        assertTrue(getOrigin().x < viewport.getWidth() - 25 && getOrigin().y < viewport.getHeight() - 25, getOrigin().toString());
+    }
+
+    @Test
+    public void storedStartAtTheBorderIsNoReasonToMove() throws Exception {
+        document = new ScxmlDocument("""
+                <scxml xmlns:md="http://berndwengenroth.de/GraphExtension/1.0" md:start-pos="3 60 -2 55 10 10">
+                    <state id="a" md:pos="50 20 50 20 50 80"/>
+                    <state id="b" md:pos="150 20 150 20 50 80"/>
+                </scxml>""");
+        panel.setDocument(document);
+        paint();
+        drag(170, 70, 190, 90);
+        assertEquals(getBounds("a").x, 50f);
+        assertEquals(getBounds("b").x, 170f);
+        drag(190, 90, 10, 90);
+        assertEquals(getBounds("b").x, 10f);
+        assertEquals(getBounds("a").x, 70f);
+    }
+
+    /**
+     * Checks that the space at opposite sides of the diagram is equal.
+     */
+    private void assertCentered() {
+        JViewport viewport = (JViewport) pane.getParent();
+        Rectangle2D bounds = null;
+        for (Visual visual : pane.getModel().getVisuals()) {
+            Rectangle2D area = visual.getAbsoluteBounds2D(ImageUtil.createMeasureGraphics());
+            bounds = bounds == null ? area : bounds.createUnion(area);
+        }
+        float scale = pane.getGraphConfiguration()._scale;
+        assertEquals(getOrigin().x + bounds.getCenterX() * scale, viewport.getWidth() / 2., 1);
+        assertEquals(getOrigin().y + bounds.getCenterY() * scale, viewport.getHeight() / 2., 1);
+        assertEquals(viewport.getViewPosition(), new Point());
+        assertEquals(pane.getSize(), viewport.getExtentSize());
+    }
+
+    @Test
+    public void smallDiagramIsCentered() throws Exception {
+        showInWindow(900, 700);
+        assertCentered();
+        showInWindow(1100, 600);
+        assertCentered();
+        panel.zoom(-3);
+        layoutWindow();
+        assertCentered();
+        panel.resetZoom();
+        layoutWindow();
+        assertCentered();
+
+        // Not enough space
+        showInWindow(300, 700);
+        assertEquals(getOrigin(), new Point());
+        showInWindow(900, 700);
+        assertCentered();
+
+        // It stays where it is if something is added
+        Point origin = getOrigin();
+        document.addState(document.getRoot(), "c", StateType.STATE, null, DiagramLayout.EMPTY);
+        panel.refresh();
+        layoutWindow();
+        assertEquals(getOrigin(), origin);
+        showInWindow(1000, 800);
+        assertEquals(getOrigin(), origin);
+
+        // A new document has no position yet
+        document = new ScxmlDocument("<scxml/>");
+        panel.setDocument(document);
+        layoutWindow();
+        panel.addState(document.getRoot(), "first", StateType.STATE, null);
+        panel.refresh();
+        layoutWindow();
+        assertCentered();
+    }
+
+    @Test
+    public void positionOfEachLevelIsRemembered() throws Exception {
+        showInWindow(900, 700);
+        dragDiagram(new Point(880, 3), -30, 35);
+        Point outer = getOrigin();
+        Rectangle a = pane.toComponentCoordinates(getBounds("a"));
+        // The inner states are in the lower part
+        doubleClick(a.getCenterX(), a.getMaxY() - 10);
+        layoutWindow();
+        assertSame(panel.getLevel(), document.getState("a"));
+        assertCentered();
+        dragDiagram(new Point(880, 3), -300, 100);
+        Point inner = getOrigin();
+
+        panel.showState("a");
+        layoutWindow();
+        assertSame(panel.getLevel(), document.getRoot());
+        assertEquals(getOrigin(), outer);
+        panel.showState("a1");
+        layoutWindow();
+        assertEquals(getOrigin(), inner);
+
+        // Forgotten only for this level
+        panel.fitToWindow();
+        panel.showState("a");
+        panel.showState("a1");
+        layoutWindow();
+        assertCentered();
+        panel.showState("a");
+        layoutWindow();
+        assertEquals(getOrigin(), outer);
+
+        // Also the scrolled position of large diagrams
+        JViewport viewport = showInWindow(150, 100);
+        panel.fitToWindow();
+        panel.resetZoom();
+        layoutWindow();
+        viewport.setViewPosition(new Point(40, 30));
+        panel.showState("a1");
+        layoutWindow();
+        Container breadcrumbs = (Container) ((BorderLayout) panel.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+        ((JButton) breadcrumbs.getComponent(0)).doClick();
+        layoutWindow();
+        assertSame(panel.getLevel(), document.getRoot());
+        assertEquals(viewport.getViewPosition(), new Point(40, 30));
+        assertFalse(document.isModified());
+
+        panel.setDocument(document);
+        showInWindow(900, 700);
+        assertCentered();
+    }
+
+    /**
+     * Gets the positions of all states in the window.
+     */
+    private Map<String, Point> getPositions() {
+        layoutWindow();
+        paint();
+        Map<String, Point> positions = new TreeMap<>();
+        for (StateNode state : panel.getLevel().getChildren()) {
+            Rectangle bounds = pane.toComponentCoordinates(getBounds(state.getId()));
+            positions.put(state.getId(), SwingUtilities.convertPoint(pane, bounds.getLocation(), pane.getParent()));
+        }
+        return positions;
+    }
+
+    private void assertNothingIsBeyondOrigin() {
+        for (StateNode state : panel.getLevel().getChildren()) {
+            Point2D.Float position = state.getPosition().position();
+            assertTrue(position.x >= 0 && position.y >= 0, position.toString());
+        }
+    }
+
+    @Test
+    public void stateIsDraggedBeyondTheOrigin() throws Exception {
+        for (int steps : new int[]{0, 5}) {
+            TransitionVisual back = showTransition("back", AROUND_B);
+            showInWindow(1500, 1000);
+            panel.zoom(steps);
+            document.setControlPoints(back.getTransition(), back.getPathPoints());
+            panel.refresh();
+            float scale = pane.getGraphConfiguration()._scale;
+            Map<String, Point> before = getPositions();
+            String original = document.getText();
+            List<Point2D.Float> points = getPoints(getTransition("back"));
+            Point2D.Float b = findVisual("b").getAbsolutePosition();
+
+            Point grip = SwingUtilities.convertPoint(pane.getParent(), before.get("a"), pane);
+            grip.translate(20, 10);
+            drag(grip.x, grip.y, grip.x - 200, grip.y - 250);
+            assertNothingIsBeyondOrigin();
+            Map<String, Point> after = getPositions();
+            assertPosition(after.get("a"), move(before.get("a"), -200, -250));
+            assertPosition(after.get("b"), before.get("b"));
+            assertPosition(after.get("c"), before.get("c"));
+            // The points are moved together with the states
+            Point2D.Float newB = findVisual("b").getAbsolutePosition();
+            assertTrue(newB.x > b.x && newB.y > b.y);
+            List<Point2D.Float> newPoints = getPoints(getTransition("back"));
+            for (int i = 0; i < points.size(); ++i) {
+                assertEquals(newPoints.get(i).x - points.get(i).x, newB.x - b.x, 0.01);
+                assertEquals(newPoints.get(i).y - points.get(i).y, newB.y - b.y, 0.01);
+            }
+
+            // One step
+            String moved = document.getText();
+            document.undo();
+            assertEquals(document.getText(), original);
+            panel.refresh();
+            before.forEach((id, position) -> assertPosition(getPositions().get(id), position));
+            document.redo();
+            assertEquals(document.getText(), moved);
+            // The IDE replaces the document
+            panel.updateDocument(new ScxmlDocument(moved));
+            after.forEach((id, position) -> assertPosition(getPositions().get(id), position));
+        }
+    }
+
+    private static Point move(Point point, int x, int y) {
+        return new Point(point.x + x, point.y + y);
+    }
+
+    /**
+     * Compares positions on the screen, they are possibly rounded.
+     */
+    private static void assertPosition(Point actual, Point expected) {
+        assertTrue(actual.distance(expected) < 2.5, actual + " " + expected);
+    }
+
+    @Test
+    public void statesArePastedBeyondTheOrigin() {
+        showInWindow(900, 700);
+        panel.setClipboard(new Clipboard("test"));
+        pane.setSelectedVisual(findVisual("b"));
+        panel.copy();
+        pane.setSelectedVisual(null);
+        Map<String, Point> before = getPositions();
+        click("Paste", new Point2D.Float(-100, -50));
+        assertNothingIsBeyondOrigin();
+        Map<String, Point> after = getPositions();
+        assertPosition(after.get("a"), before.get("a"));
+        assertPosition(after.get("b"), before.get("b"));
+        assertEquals(after.size(), 3);
+        document.undo();
+        assertEquals(document.getText(), TEXT);
+    }
+
+    @Test
+    public void includedStatesKeepTheOrigin() throws Exception {
+        Path folder = Files.createTempDirectory("include");
+        Path file = folder.resolve("part.xml");
+        try {
+            Files.writeString(file, "<state id='i'/>");
+            document = new ScxmlDocument("""
+                    <scxml><state id="a"/><include href="part.xml" parse="text"/></scxml>""", folder.resolve("main.scxml"));
+            panel.setDocument(document);
+            showInWindow(900, 700);
+            Rectangle a = pane.toComponentCoordinates(getBounds("a"));
+            Point2D.Float i = findVisual("i").getAbsolutePosition();
+            drag(a.getCenterX(), a.getCenterY(), a.getCenterX() - 300, a.getCenterY());
+            assertEquals(getBounds("a").x, 0, 2);
+            assertEquals(findVisual("i").getAbsolutePosition(), i);
+        } finally {
+            Files.deleteIfExists(file);
+            Files.deleteIfExists(folder);
+        }
+    }
+
+    @Test
+    public void movedDiagramIsZoomedAtTheMouse() {
+        showInWindow(900, 700);
+        dragDiagram(new Point(880, 3), -30, 35);
+        Point mouse = new Point(200, 150);
+        Point point = SwingUtilities.convertPoint(pane.getParent(), mouse, pane);
+        Point2D.Float before = pane.toModelCoordinates(point.x, point.y);
+        pane.dispatchEvent(new MouseWheelEvent(pane, MouseEvent.MOUSE_WHEEL, 0, InputEvent.CTRL_DOWN_MASK, point.x, point.y, 0, false,
+                MouseWheelEvent.WHEEL_UNIT_SCROLL, 1, -2));
+        layoutWindow();
+        assertEquals(pane.getGraphConfiguration()._scale, 1.2f);
+        point = SwingUtilities.convertPoint(pane.getParent(), mouse, pane);
+        Point2D.Float after = pane.toModelCoordinates(point.x, point.y);
+        assertEquals(after.x, before.x, 1);
+        assertEquals(after.y, before.y, 1);
+    }
+
+    @Test
+    public void startIsNotAtTheBorder() {
+        for (String level : List.of("", "a")) {
+            if (!level.isEmpty()) {
+                pane.enter(findVisual(level));
+            }
+            // Including the circle that is shown if it is selected
+            Rectangle2D.Float start = getStart().getAbsoluteBounds2D(ImageUtil.createMeasureGraphics());
+            assertTrue(start.x > 0 && start.y > 0, start.toString());
+            assertTrue(start.getMaxX() < getBounds(level.isEmpty() ? "a" : "a1").x, start.toString());
+        }
+    }
+
+    @Test
+    public void startArrowsPassNoStates() throws Exception {
+        // Eight regions need three columns.
+        StringBuilder regions = new StringBuilder();
+        for (int i = 1; i <= 8; ++i) {
+            regions.append("<state id='r%d'><state id='i%d'/><transition event='e' cond='x'/></state>".formatted(i, i));
+        }
+        for (String text : List.of("<parallel id='p'>" + regions + "</parallel>",
+                "<state id='p' initial='a'><history id='h'><transition target='a'/></history>"
+                        + "<state id='a'><transition event='e' target='b'/></state><state id='b'/></state>",
+                "<state id='p'><initial><transition target='a c'/></initial><state id='a'><transition event='e' target='b'/></state>"
+                        + "<state id='b'><transition event='e' target='c'/></state><state id='c'/></state>")) {
+            document = new ScxmlDocument("<scxml>" + text + "</scxml>");
+            panel.setDocument(document);
+            pane.enter(findVisual("p"));
+            paint();
+            assertStartArrowsPassNoStates();
+
+            // Now, all positions are stored.
+            Rectangle2D.Float last = getBounds(document.getState("p").getChildren().getLast().getId());
+            drag(last.getCenterX(), last.y + 10, last.getCenterX() + 30, last.y + 20);
+            assertNotNull(document.getState("p").getChildren().getFirst().getPosition());
+            paint();
+            assertStartArrowsPassNoStates();
+        }
+    }
+
+    private void assertStartArrowsPassNoStates() {
+        TransitionVisual start = pane.getModel().getVisuals().stream()
+                .filter(visual -> visual instanceof TransitionVisual transition && transition.getSourceVisual() instanceof StartVisual)
+                .map(TransitionVisual.class::cast).findFirst().orElseThrow();
+        for (StateNode state : document.getState("p").getChildren()) {
+            Rectangle2D.Float bounds = getBounds(state.getId());
+            // The arrows end at the border.
+            for (float x = bounds.x + 10; x < bounds.getMaxX() - 5; x += 5) {
+                for (float y = bounds.y + 5; y < bounds.getMaxY() - 5; y += 5) {
+                    assertFalse(start.containsPoint(x, y), "Passes " + state.getId());
                 }
             }
         }

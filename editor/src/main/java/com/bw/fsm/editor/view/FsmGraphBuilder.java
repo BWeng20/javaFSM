@@ -247,7 +247,8 @@ public class FsmGraphBuilder {
                         layout.addTransition(transition, target.index(), _stateVisuals.get(state), target.visual()));
             }
         }
-        layout.arrange(3 * _fh, firstY, getTextWidth(parent, states));
+        // The start node is on the left side of the states
+        layout.arrange(3.5f * _fh, firstY, getTextWidth(parent, states));
         return layout;
     }
 
@@ -398,7 +399,7 @@ public class FsmGraphBuilder {
                 TransitionVisual visual = createEdge(source, transition, targets, getText(parent, transition), model);
                 if (transition.getControlPoints().isEmpty()) {
                     for (ConnectorVisual connector : visual.getTargetConnectors()) {
-                        visual.setRoute(connector, layout.getRoute(transition, visual.getTargetIndex(connector)));
+                        setRoute(visual, connector, layout.getRoute(transition, visual.getTargetIndex(connector)));
                     }
                 }
                 if (targets.size() == 1 && targets.getFirst().visual() == source) {
@@ -446,7 +447,8 @@ public class FsmGraphBuilder {
         if (transition.getData().targets().size() == 1) {
             SingleTargetEdgeVisual edge = visual.getEdges().getFirst();
             for (Point2D.Float point : transition.getControlPoints()) {
-                PathControlVisual control = new PathControlVisual(_configuration, _styles.edge());
+                // Filled, in contrast to the calculated ones
+                PathControlVisual control = new PathControlVisual(_configuration, _styles.start());
                 control.setAbsolutePosition(point, null);
                 edge.addControlPoint(control);
             }
@@ -454,24 +456,71 @@ public class FsmGraphBuilder {
     }
 
     /**
-     * Draws a loop at the lower right corner. Without that, the transition would cross its own state.
+     * Sets a calculated path.
+     */
+    private void setRoute(@NotNull TransitionVisual visual, @NotNull ConnectorVisual target,
+                          @NotNull List<Point2D.Float> points) {
+        if (!points.isEmpty()) {
+            visual.setRoute(target, points);
+            for (Point2D.Float point : points) {
+                addCalculatedPoint(visual, target.getEdgeVisual(), position -> position.setLocation(point));
+            }
+        }
+    }
+
+    /**
+     * Adds a point that is not stored. The user can only move it, if it is possible to store it.
+     */
+    private void addCalculatedPoint(@NotNull TransitionVisual visual, @NotNull SingleTargetEdgeVisual edge,
+                                    @NotNull PathControlPoint point) {
+        TransitionNode transition = visual.getTransition();
+        if (_editable && transition != null && !transition.isIncluded() && transition.getData().targets().size() == 1) {
+            edge.addControlPoint(new PathControlVisual(_configuration, _styles.edge(), point));
+        } else {
+            edge.addPathPoint(point);
+        }
+    }
+
+    /**
+     * Draws a loop, by default at the lower right corner. Without that, the transition would cross its own state.
      */
     private void setSelfTransitionPath(@NotNull TransitionVisual visual, @NotNull StateVisual state, int number) {
         SingleTargetEdgeVisual edge = visual.getEdges().getFirst();
         ConnectorVisual source = edge.getSourceConnector();
         ConnectorVisual target = edge.getTargetConnectors().getFirst();
-        if (source.getRelativePosition() != null || target.getRelativePosition() != null
-                || !edge.getControlPoints().isEmpty()) {
-            return;
-        }
         final float size = TransitionVisual.SELF_TRANSITION_SIZE;
         final float width = state.getSize()._width;
         final float height = state.getSize()._height;
         final float inset = Math.min(size * number, Math.min(width, height) / 2);
-        source.setRelativePosition(width, height - inset);
-        target.setRelativePosition(width - inset, height);
-        edge.addPathPoint(getPointAt(state, width + size, height + size / 4));
-        edge.addPathPoint(getPointAt(state, width - inset, height + size * 1.25f));
+        final boolean isDefault = source.getRelativePosition() == null && target.getRelativePosition() == null;
+        if (source.getRelativePosition() == null) {
+            source.setRelativePosition(width, height - inset);
+        }
+        if (target.getRelativePosition() == null) {
+            target.setRelativePosition(width - inset, height);
+        }
+        if (visual.hasStoredPath()) {
+            return;
+        }
+        if (isDefault) {
+            addCalculatedPoint(visual, edge, getPointAt(state, width + size, height + size / 4));
+            addCalculatedPoint(visual, edge, getPointAt(state, width - inset, height + size * 1.25f));
+        } else {
+            addCalculatedPoint(visual, edge, getPointBeside(source));
+            addCalculatedPoint(visual, edge, getPointBeside(target));
+        }
+    }
+
+    /**
+     * Gets the point of a loop outside of the state, beside a moved connector.
+     */
+    private static @NotNull PathControlPoint getPointBeside(@NotNull ConnectorVisual connector) {
+        return point -> {
+            connector.getControlPosition(point);
+            Point2D.Float direction = connector.getEndDirection();
+            point.x -= direction.x * TransitionVisual.SELF_TRANSITION_SIZE;
+            point.y -= direction.y * TransitionVisual.SELF_TRANSITION_SIZE;
+        };
     }
 
     private static @NotNull PathControlPoint getPointAt(@NotNull StateVisual state, float x, float y) {
@@ -498,9 +547,27 @@ public class FsmGraphBuilder {
             StateVisual first = targets.getFirst().visual();
             float y = first.getState().getPosition() == null
                     ? first.getAbsolutePosition().y + first.getSize()._height / 2 : _fh;
-            StartVisual start = new StartVisual(parent, _fh / 2, y, _fh / 2, _configuration, _styles.start());
+            // With a small gap to the border of the diagram
+            StartVisual start = new StartVisual(parent, _fh, y, _fh / 2, _configuration, _styles.start());
             model.addVisual(start);
-            createEdge(start, transition, targets, List.of(), model);
+            TransitionVisual visual = createEdge(start, transition, targets, List.of(), model);
+            if (!visual.hasStoredPath()) {
+                for (ConnectorVisual connector : visual.getTargetConnectors()) {
+                    StateVisual target = (StateVisual) connector.getParentVisual();
+                    setRoute(visual, connector, StartRoute.getPoints(start.getAbsolutePosition(), getBox(parent, target),
+                            parent.getChildren().stream().map(_stateVisuals::get).filter(state -> state != target)
+                                    .map(state -> getBox(parent, state)).toList()));
+                }
+            }
         }
+    }
+
+    /**
+     * Gets the bounds of a state, including the list of transitions below it.
+     */
+    private @NotNull Rectangle2D.Float getBox(@NotNull StateNode parent, @NotNull StateVisual state) {
+        Rectangle2D.Float bounds = state.getPosAndBounds().bounds();
+        return new Rectangle2D.Float(bounds.x, bounds.y, Math.max(bounds.width, getListWidth(parent, state.getState())),
+                bounds.height + state.getListHeight());
     }
 }

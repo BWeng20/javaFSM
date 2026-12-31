@@ -867,13 +867,30 @@ public final class ScxmlDocument {
         List<List<Integer>> paths = removed.stream()
                 .sorted(Comparator.comparingInt((StateNode state) -> state.element.start).reversed())
                 .map(StateNode::getPath).toList();
+        executeAsOneStep(() -> {
+            for (List<Integer> path : paths) {
+                removeState(root.find(path));
+            }
+        });
+    }
+
+    /**
+     * Several changes that belong together.
+     */
+    @FunctionalInterface
+    public interface Changes {
+        void execute() throws DocumentException;
+    }
+
+    /**
+     * Executes several changes as one step for {@link #undo()}. If one of them is not possible, nothing is changed.
+     */
+    public void executeAsOneStep(@NotNull Changes changes) throws DocumentException {
         XmlDocument oldXml = xml;
         List<XmlDocument> oldUndo = List.copyOf(undoStack);
         List<XmlDocument> oldRedo = List.copyOf(redoStack);
         try {
-            for (List<Integer> path : paths) {
-                removeState(root.find(path));
-            }
+            changes.execute();
         } catch (DocumentException e) {
             setXml(oldXml);
             redoStack.clear();

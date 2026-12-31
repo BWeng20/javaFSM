@@ -37,6 +37,7 @@ public class ChartPane extends GraphPane {
         activeStates = Set.of();
         activeTransitions = Set.of();
         refresh();
+        setViewPosition(null);
     }
 
     /**
