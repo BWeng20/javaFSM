@@ -65,7 +65,12 @@ public class TraceClient extends JPanel {
      */
     private final Timer retryTimer = new Timer(RETRY_DELAY_MS, e -> start());
     private boolean waitForServer;
+    private boolean isLocalServer;
     private transient @Nullable Runnable readyListener;
+    /**
+     * Has to be called as soon as all runs are known.
+     */
+    private transient @Nullable Runnable waitingStart;
 
     public TraceClient() {
         this(true);
@@ -225,12 +230,36 @@ public class TraceClient extends JPanel {
      * @param data JSON object with initial values for the data of the FSM, can be empty.
      */
     public void uploadAndStart(@NotNull Path file, @NotNull String data) {
+        uploadAndStart(file, "", data);
+    }
+
+    /**
+     * Uploads a file with all files it needs and starts it. If the last version is still running, it is replaced.
+     * If the server on this computer was started with this file, it reads it again, so nothing is uploaded.
+     * Errors are shown to the user.
+     *
+     * @param file The SCXML file. Its name is used for the package.
+     * @param name The name of the run. Only a run with this name is replaced. If empty, the newest one is replaced and
+     *             keeps its name.
+     * @param data JSON object with initial values for the data of the FSM, can be empty.
+     */
+    public void uploadAndStart(@NotNull Path file, @NotNull String name, @NotNull String data) {
         if (!isReady() || !protocol.isFsmServer()) {
             controlPanel.showError("The server can't start files");
             return;
         }
         controlPanel.showError(" ");
+        if (store.hasUnknownRuns()) {
+            // Only directly after the connection. One of them is possibly the one to replace.
+            waitingStart = () -> uploadAndStart(file, name, data);
+            return;
+        }
         TraceProtocol usedProtocol = protocol;
+        FsmRun startedRun = isLocalServer ? findRun(store.getActiveRuns(file), name) : null;
+        if (startedRun != null) {
+            usedProtocol.restartRun(startedRun);
+            return;
+        }
         String packageName = ServerPanel.getPackageName(file);
         try {
             usedProtocol.upload(packageName, new PackageFiles(file), errors -> {
@@ -239,14 +268,11 @@ public class TraceClient extends JPanel {
                     return;
                 }
                 try {
-                    List<FsmRun> runs = store.getActiveRuns(packageName);
-                    if (runs.isEmpty()) {
-                        List<FsmRun> oldRuns = store.getActiveRuns(file);
-                        usedProtocol.startPackage("", packageName, data);
-                        // Stopped later, because a server ends together with its last run.
-                        oldRuns.forEach(usedProtocol::stopRun);
+                    FsmRun oldRun = findRun(store.getActiveRuns(packageName), name);
+                    if (oldRun == null) {
+                        usedProtocol.startPackage(name, packageName, data);
                     } else {
-                        usedProtocol.restartRun(runs.getFirst());
+                        usedProtocol.restartRun(oldRun);
                     }
                 } catch (IllegalArgumentException | IllegalStateException e) {
                     controlPanel.showError(e.getMessage());
@@ -255,6 +281,10 @@ public class TraceClient extends JPanel {
         } catch (IOException | IllegalArgumentException e) {
             controlPanel.showError(e.getMessage());
         }
+    }
+
+    private static @Nullable FsmRun findRun(@NotNull List<FsmRun> runs, @NotNull String name) {
+        return runs.stream().filter(run -> name.isBlank() || name.trim().equals(run.name())).findFirst().orElse(null);
     }
 
     /**
@@ -284,7 +314,8 @@ public class TraceClient extends JPanel {
         }
         setStatus(Color.ORANGE, "Connecting to " + uri);
         setConnected(true);
-        files.setServer(LOCAL_HOSTS.contains(uri.getHost()));
+        isLocalServer = LOCAL_HOSTS.contains(uri.getHost());
+        files.setServer(isLocalServer);
         connection = new TraceConnection(uri, SwingUtilities::invokeLater, new ConnectionListener());
         createProtocol(new String(token.getPassword()));
     }
@@ -295,6 +326,7 @@ public class TraceClient extends JPanel {
     protected void startWaiting() {
         stop();
         setConnected(true);
+        isLocalServer = false;
         files.setServer(false);
         connection = new BrowserConnection(BROWSER_PORT, SwingUtilities::invokeLater, new BrowserListener());
         createProtocol("");
@@ -309,6 +341,7 @@ public class TraceClient extends JPanel {
         TraceProtocol closedProtocol = protocol;
         connection = null;
         protocol = null;
+        waitingStart = null;
         closedProtocol.connectionClosed();
         serverPanel.disconnected();
         setConnected(false);
@@ -466,6 +499,11 @@ public class TraceClient extends JPanel {
                     Runnable listener = readyListener;
                     readyListener = null;
                     listener.run();
+                }
+                if (waitingStart != null && !store.hasUnknownRuns()) {
+                    Runnable starter = waitingStart;
+                    waitingStart = null;
+                    starter.run();
                 }
             } catch (TraceProtocol.ProtocolException | RuntimeException e) {
                 connection.close();

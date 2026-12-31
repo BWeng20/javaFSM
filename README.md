@@ -268,7 +268,7 @@ gradlew :javaFSM-editor:run --args="../src/examples/resources/TrafficLight.scxml
 + Ctrl + click selects several states, Ctrl + drag on the background all states inside a rectangle. They can be moved, deleted and copied 
   together. If the name of a copied state already exists, the copy gets a new one.
 + Problems like unknown targets, states that can't be reached or histories without a default state are listed below the diagram. A click 
-  shows the state or transition.
+  shows the state or transition. Errors, e.g. unknown targets, prevent the start of the state machine, warnings don't.
 + The "Delete" key deletes the selected states or the selected transition.
 
 All other content of the file, also formatting and comments, is kept.

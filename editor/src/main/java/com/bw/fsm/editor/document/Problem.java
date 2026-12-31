@@ -9,8 +9,10 @@ import org.jetbrains.annotations.Nullable;
  * @param state      The state with the problem.
  * @param transition The transition with the problem or null.
  * @param message    The description.
+ * @param isError    True if the runtimes refuse to start the document because of this problem. Otherwise, it is only a warning.
  */
-public record Problem(@NotNull StateNode state, @Nullable TransitionNode transition, @NotNull String message) {
+public record Problem(@NotNull StateNode state, @Nullable TransitionNode transition, @NotNull String message,
+                      boolean isError) {
 
     /**
      * Gets the position of the start tag that causes the problem.

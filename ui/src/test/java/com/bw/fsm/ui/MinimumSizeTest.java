@@ -33,7 +33,8 @@ public class MinimumSizeTest {
             assertEquals(panel.getMinimumSize(), size);
 
             layout(panel, size);
-            for (String text : List.of("Connect", "Wait for a browser", "Upload...", "Start", "Restart", "Stop", "Pause", "Step",
+            for (String text : List.of("Connect", "Wait for a browser", "Upload...", "Start", "Restart Run", "Stop Run",
+                    "Pause", "Step",
                     "Cancel Session", "Send", "Evaluate")) {
                 assertVisible(panel, findButton(panel, text), text);
             }

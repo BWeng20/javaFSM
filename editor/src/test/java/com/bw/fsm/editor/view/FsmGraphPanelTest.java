@@ -16,6 +16,7 @@ import com.bw.fsm.editor.document.StateType;
 import com.bw.fsm.editor.document.TextRange;
 import com.bw.fsm.editor.document.TransitionData;
 import com.bw.fsm.editor.document.TransitionNode;
+import com.bw.graph.VisualModel;
 import com.bw.graph.editor.DialogHandler;
 import com.bw.graph.editor.GraphPane;
 import com.bw.graph.primitive.ModelPrimitive;
@@ -50,6 +51,7 @@ import java.util.TreeMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import javax.swing.JComponent;
 import javax.swing.JMenuItem;
@@ -57,6 +59,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.JLabel;
 
 /**
  * Edits the diagram by events, works without a window.
@@ -715,6 +718,11 @@ public class FsmGraphPanelTest {
         assertTrue(list.isVisible());
         assertEquals(list.getList().getModel().getSize(), 2);
 
+        List<String> texts = IntStream.range(0, 2).mapToObj(index -> ((JLabel) list.getList().getCellRenderer()
+                .getListCellRendererComponent(list.getList(), list.getList().getModel().getElementAt(index), index, false,
+                        false)).getText()).toList();
+        assertEquals(texts, List.of("Error: a1: Unknown target \"unknown\"", "Warning: a2: The state can't be reached"));
+
         list.getList().setSelectedIndex(0);
         assertEquals(panel.getLevel(), document.getState("a"));
         assertSame(pane.getSelectedVisual(), getRows().get(1));
@@ -722,6 +730,54 @@ public class FsmGraphPanelTest {
         assertSame(pane.getSelectedVisual(), findVisual("a2"));
         list.setActive(false);
         assertFalse(list.isVisible());
+    }
+
+    @Test
+    public void elementAtTextPositionIsSelected() throws Exception {
+        String text = """
+                <scxml>
+                    <datamodel/>
+                    <state id="a">
+                        <onentry><log label="in a"/></onentry>
+                        <state id="a1"><transition event="x" target="a2"/><transition event="y" target="b"/></state>
+                        <state id="a2"/>
+                    </state>
+                    <state id="b"/>
+                </scxml>""";
+        document = new ScxmlDocument(text);
+        panel.setDocument(document);
+        selectedRanges.clear();
+
+        panel.selectAt(text.indexOf("in a"));
+        assertEquals(panel.getLevel(), document.getRoot());
+        assertSame(pane.getSelectedVisual(), findVisual("a"));
+        // Opens the diagram that contains the state.
+        panel.selectAt(text.indexOf("id=\"a2"));
+        assertEquals(panel.getLevel(), document.getState("a"));
+        assertSame(pane.getSelectedVisual(), findVisual("a2"));
+        showInWindow(900, 700);
+        pane.moveGraph(30, 20);
+        GraphPane.ViewPosition position = pane.getViewPosition();
+        VisualModel model = pane.getModel();
+        panel.selectAt(text.indexOf("event=\"x"));
+        // The same diagram, at the position where the user has moved it.
+        assertSame(pane.getModel(), model);
+        assertEquals(pane.getViewPosition(), position);
+        assertTrue(pane.getSelectedVisual() instanceof TransitionVisual);
+        // Behind the end of the transition
+        panel.selectAt(text.indexOf("</state>"));
+        assertSame(pane.getSelectedVisual(), findVisual("a1"));
+        panel.selectAt(text.indexOf("event=\"y"));
+        assertSame(pane.getSelectedVisual(), getRows().getFirst());
+        // Not part of a state: the shown diagram is not changed.
+        panel.selectAt(text.indexOf("<datamodel"));
+        assertNull(pane.getSelectedVisual());
+        assertEquals(panel.getLevel(), document.getState("a"));
+        panel.selectAt(text.indexOf("id=\"b\"/"));
+        assertEquals(panel.getLevel(), document.getRoot());
+        assertSame(pane.getSelectedVisual(), findVisual("b"));
+        // Otherwise the cursor would jump to the start of the element.
+        assertEquals(selectedRanges, List.of());
     }
 
     private List<TransitionRowVisual> getRows() {

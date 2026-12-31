@@ -15,6 +15,9 @@
   The position of each level is remembered until the document is closed. Small diagrams are shown in the center of the window.
 + Editor: states can be moved to the left of the diagram and above it.
 + Editor: start nodes have a gap to the border of the diagram and their arrows no longer cross other states. The initial state is always arranged in front of the others, also in the trace client.
++ Editor: the list of problems distinguishes errors, which prevent the start, and warnings.
++ Trace Client: the buttons to control runs are now called _Restart Run_ and _Stop Run_. Programs that contain the client can start files with a
+  name. A file the server was started with is restarted instead of uploaded, so the run keeps its name.
 + `javaFSM-editor` contains the XML schemas in the folder `schema`.
 + Uses Jackson 2.23.1.
 

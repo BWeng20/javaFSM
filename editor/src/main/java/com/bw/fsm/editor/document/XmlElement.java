@@ -44,6 +44,13 @@ final class XmlElement {
      */
     int end;
 
+    /**
+     * Checks if a position in the text is inside of this element, including its tags.
+     */
+    boolean contains(int offset) {
+        return offset >= start && offset < end;
+    }
+
     XmlElement(@NotNull String name, @Nullable XmlElement parent, int start, int nameEnd) {
         this.name = name;
         this.parent = parent;

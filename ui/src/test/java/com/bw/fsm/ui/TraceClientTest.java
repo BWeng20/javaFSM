@@ -18,6 +18,7 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -34,6 +35,10 @@ public class TraceClientTest {
 
         private final ObjectMapper mapper = new ObjectMapper();
         final BlockingQueue<JsonNode> commands = new LinkedBlockingQueue<>();
+        /**
+         * The file the server was started with or null.
+         */
+        volatile String startedFile;
 
         Server(int port) {
             super(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 1);
@@ -52,7 +57,7 @@ public class TraceClientTest {
                 JsonNode request = mapper.readTree(message);
                 String id = "{\"id\":" + request.path("id") + ",\"type\":";
                 switch (request.path("request").asText()) {
-                    case "login", "upload", "start" -> {
+                    case "login", "upload", "start", "restart" -> {
                         commands.add(request);
                         socket.send(id + switch (request.path("request").asText()) {
                             case "login" -> "\"ok\"}";
@@ -60,7 +65,12 @@ public class TraceClientTest {
                             default -> "\"run\",\"run\":1,\"package\":\"light\",\"version\":1,\"session\":1}";
                         });
                     }
-                    case "snapshot" -> socket.send(id + "\"snapshot\",\"sequence\":0,\"sessions\":[]}");
+                    case "snapshot" -> socket.send(id + "\"snapshot\",\"sequence\":0,\"sessions\":["
+                            + (startedFile == null ? "" : "{\"session\":1,\"name\":\"light\",\"run\":7,\"phase\":\"running\","
+                            + "\"activeStates\":[]}") + "]}");
+                    case "runs" -> socket.send(id + "\"runs\",\"runs\":[" + (startedFile == null ? ""
+                            : "{\"run\":7,\"name\":\"demo\",\"package\":" + mapper.writeValueAsString(startedFile)
+                            + ",\"version\":1,\"session\":1,\"phase\":\"running\"}") + "]}");
                     case "packages" -> socket.send(id + "\"packages\",\"packages\":[]}");
                     default -> socket.send(id + "\"ok\"}");
                 }
@@ -101,7 +111,7 @@ public class TraceClientTest {
         int port = findFreePort();
         TraceClient client = createClient();
         SwingUtilities.invokeLater(() -> client.connectWhenAvailable("127.0.0.1:" + port, "secret",
-                () -> client.uploadAndStart(file, "{\"x\":1}")));
+                () -> client.uploadAndStart(file, "demo", "{\"x\":1}")));
         // The first attempts shall fail.
         Thread.sleep(1500);
         Server server = new Server(port);
@@ -114,6 +124,7 @@ public class TraceClientTest {
             JsonNode start = next(server);
             assertEquals(start.path("request").asText(), "start");
             assertEquals(start.path("data").path("x").asInt(), 1);
+            assertEquals(start.path("name").asText(), "demo");
 
             SwingUtilities.invokeAndWait(() -> {
                 assertTrue(client.isReady());
@@ -124,6 +135,37 @@ public class TraceClientTest {
             server.stop(1000);
             Files.delete(file);
             Files.delete(folder);
+        }
+    }
+
+    /**
+     * A new run would lose the name, and the old name can't be used as long as the old run is active.
+     */
+    @Test(timeOut = 60000)
+    public void fileOfServerIsRestarted() throws Exception {
+        Path file = Files.createTempFile("light", ".scxml");
+        Server server = new Server(0);
+        server.startedFile = file.toString();
+        server.start();
+        TraceClient client = createClient();
+        try {
+            while (server.getPort() == 0) {
+                Thread.sleep(20);
+            }
+            for (String name : List.of("", "demo")) {
+                SwingUtilities.invokeAndWait(() -> client.connectWhenAvailable("127.0.0.1:" + server.getPort(), "secret",
+                        // At this time, the client doesn't know the name and file of the run yet.
+                        () -> client.uploadAndStart(file, name, "")));
+                assertEquals(next(server).path("request").asText(), "login");
+                JsonNode restart = next(server);
+                assertEquals(restart.path("request").asText(), "restart");
+                assertEquals(restart.path("run").asInt(), 7);
+                SwingUtilities.invokeAndWait(client::disconnect);
+            }
+        } finally {
+            SwingUtilities.invokeAndWait(client::disconnect);
+            server.stop(1000);
+            Files.delete(file);
         }
     }
 

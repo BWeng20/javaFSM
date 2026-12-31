@@ -70,8 +70,8 @@ class ServerPanel extends JPanel {
     private final JTextField data = new JTextField(14);
     private final JButton start = new JButton("Start");
     private final JLabel runLabel = new JLabel();
-    private final JButton restart = new JButton("Restart");
-    private final JButton stop = new JButton("Stop");
+    private final JButton restart = new JButton("Restart Run");
+    private final JButton stop = new JButton("Stop Run");
     private final transient Map<File, String> uploadedNames = new HashMap<>();
     private transient List<PackageInfo> shownPackages = List.of();
     private transient @Nullable FsmRun run;
@@ -88,7 +88,7 @@ class ServerPanel extends JPanel {
         runName.setToolTipText("Name of the run in addresses, e.g. to start the same FSM several times. Can be empty");
         data.setToolTipText("Initial values for the data of the FSM as JSON, e.g. {\"x\": 1}. Can be empty");
         restart.setToolTipText("Replaces this run by the newest version, with the same name and start data");
-        stop.setToolTipText("Cancels all sessions of this run");
+        stop.setToolTipText("Ends this run with all its sessions. A program that was started with files ends together with its last run");
         JLabel packageLabel = new JLabel("Package");
         packageLabel.setLabelFor(packages);
         JLabel nameLabel = new JLabel("Name");

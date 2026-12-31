@@ -1,9 +1,11 @@
 package com.bw.fsm.editor.document;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertTrue;
 
 import org.testng.annotations.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class ScxmlCheckerTest {
@@ -47,6 +49,23 @@ public class ScxmlCheckerTest {
                         "b: Unknown target \"z\"",
                         "b: The state can't be reached",
                         "a: The name is used more than once"));
+    }
+
+    /**
+     * These are the problems that both runtimes don't accept.
+     */
+    @Test
+    public void onlyProblemsThatPreventTheStartAreErrors() throws DocumentException {
+        List<Problem> problems = new ArrayList<>(ScxmlChecker.check(new ScxmlDocument("""
+                <scxml initial="x">
+                <state id="a" initial="b"><transition event="e" target="y"/><history id="h"/><state id="c"/></state>
+                <state id="b"><initial><transition target="z"/></initial><state id="b"/></state></scxml>""")));
+        problems.addAll(ScxmlChecker.check(new ScxmlDocument("""
+                <scxml xmlns:xi="http://www.w3.org/2001/XInclude"><xi:include href="i.xml" parse="text"/></scxml>""")));
+        assertEquals(problems.stream().filter(Problem::isError).map(Problem::message).toList(),
+                List.of("Unknown target \"x\"", "Unknown target \"y\"", "Unknown target \"z\"",
+                        "\"i.xml\" can't be found before the document is stored"));
+        assertTrue(problems.stream().filter(problem -> !problem.isError()).count() >= 4, problems.toString());
     }
 
     @Test

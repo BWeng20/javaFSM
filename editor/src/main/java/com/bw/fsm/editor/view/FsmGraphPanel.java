@@ -448,8 +448,37 @@ public class FsmGraphPanel extends JPanel {
         }
     }
 
+    /**
+     * Shows and selects the state or transition at a position in the text, e.g. the one of the cursor. Outside of all
+     * states, nothing is selected. The {@link Listener} is not informed about this selection.
+     *
+     * @param offset The position in the text of the current document.
+     */
+    public void selectAt(int offset) {
+        StateNode state = document.getRoot().findStateAt(offset);
+        TransitionNode transition = state.getTransitionAt(offset);
+        boolean isSelected = transition != null ? getTransition(getSelectedTransition()) == transition
+                : getSelectedStates().equals(List.of(state));
+        if (isSelected) {
+            return;
+        }
+        isRefreshing = true;
+        try {
+            if (state.getParent() == null) {
+                pane.setSelectedVisual(null);
+            } else {
+                show(state, transition);
+            }
+        } finally {
+            isRefreshing = false;
+        }
+    }
+
     private void show(@NotNull StateNode state, @Nullable TransitionNode transition) {
-        showLevel(state.getParent() == null ? state : state.getParent());
+        StateNode newLevel = state.getParent() == null ? state : state.getParent();
+        if (newLevel != level) {
+            showLevel(newLevel);
+        }
         Visual visual = transition == null ? graph.getVisual(state)
                 : pane.getModel().getVisuals().stream()
                 .filter(v -> getTransition(v) == transition).findFirst().orElse(null);

@@ -135,6 +135,14 @@ public final class SessionStore {
     }
 
     /**
+     * Checks if there are active runs whose name and package are not known yet.
+     */
+    public boolean hasUnknownRuns() {
+        return sessions.values().stream().anyMatch(session -> session.getRun() != null && !session.getRun().isKnown()
+                && !session.getPhase().hasEnded());
+    }
+
+    /**
      * Checks if some sessions of a run have not ended.
      */
     public boolean isActive(@NotNull FsmRun run) {

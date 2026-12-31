@@ -221,7 +221,7 @@ public final class ScxmlDocument {
             files.add(included.path());
             readContent(state, included.root(), new Source(source.include() == null ? include : source.include(), files));
         } catch (DocumentException e) {
-            includeProblems.add(new Problem(state, null, e.getMessage()));
+            includeProblems.add(new Problem(state, null, e.getMessage(), true));
         }
     }
 

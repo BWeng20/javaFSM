@@ -99,6 +99,30 @@ public final class StateNode {
     }
 
     /**
+     * Searches the innermost state that contains a position in the text of the document. Included states are ignored.
+     *
+     * @return This state if no inner one contains the position.
+     */
+    public @NotNull StateNode findStateAt(int offset) {
+        for (StateNode child : children) {
+            if (child.include == null && child.element.contains(offset)) {
+                return child.findStateAt(offset);
+            }
+        }
+        return this;
+    }
+
+    /**
+     * Gets the transition of this state that contains a position in the text of the document.
+     *
+     * @return null if there is none. Included transitions are ignored.
+     */
+    public @Nullable TransitionNode getTransitionAt(int offset) {
+        return transitions.stream().filter(transition -> !transition.isIncluded()
+                && transition.getOwnElement().contains(offset)).findFirst().orElse(null);
+    }
+
+    /**
      * Gets the id. States without id are allowed.
      *
      * @return The id or null.

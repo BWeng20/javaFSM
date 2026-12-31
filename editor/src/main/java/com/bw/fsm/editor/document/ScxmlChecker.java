@@ -49,25 +49,25 @@ public final class ScxmlChecker {
         return checker.problems;
     }
 
-    private void add(@NotNull StateNode state, @Nullable TransitionNode transition, @NotNull String message) {
-        problems.add(new Problem(state, transition, message));
+    private void addWarning(@NotNull StateNode state, @NotNull String message) {
+        problems.add(new Problem(state, null, message, false));
     }
 
     private void check(@NotNull StateNode state) {
         if (state.getId() != null && !ids.add(state.getId())) {
-            add(state, null, "The name is used more than once");
+            addWarning(state, "The name is used more than once");
         }
         checkInitial(state);
         for (TransitionNode transition : state.getTransitions()) {
             checkTargets(state, transition, transition.getData().targets());
         }
         if (state.getKind() == StateNode.Kind.HISTORY && state.getTransitions().isEmpty()) {
-            add(state, null, "The history has no transition to a default state");
+            addWarning(state, "The history has no transition to a default state");
         }
         // The inner states of such a state are also not reachable, but one message is sufficient.
         if (document.isComplete() && !reached.contains(state)
                 && (state.getParent() == null || reached.contains(state.getParent()))) {
-            add(state, null, "The state can't be reached");
+            addWarning(state, "The state can't be reached");
         }
         state.getChildren().forEach(this::check);
     }
@@ -78,7 +78,7 @@ public final class ScxmlChecker {
         for (String id : targets) {
             StateNode target = document.getState(id);
             if (target != null && state.getChildWith(target) == null) {
-                add(state, null, "The initial state \"" + id + "\" is not inside of this state");
+                addWarning(state, "The initial state \"" + id + "\" is not inside of this state");
             }
         }
     }
@@ -87,7 +87,7 @@ public final class ScxmlChecker {
                               @NotNull List<String> targets) {
         for (String id : targets) {
             if (document.getState(id) == null && document.isComplete()) {
-                add(state, transition, "Unknown target \"" + id + "\"");
+                problems.add(new Problem(state, transition, "Unknown target \"" + id + "\"", true));
             }
         }
     }
