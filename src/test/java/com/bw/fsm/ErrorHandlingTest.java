@@ -8,6 +8,9 @@ import com.bw.fsm.executableContent.Log;
 import com.bw.fsm.tracer.DefaultTracer;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -599,6 +602,42 @@ class ErrorHandlingTest {
                 for (String[] test : tests)
                     assert_final("pass", document.replace("{datamodel}", datamodel).replace("{binding}", binding)
                             .replace("{data}", test[0]).replace("{content}", test[1]).replace("{invoke}", test[2]), Map.of(), 2000);
+    }
+
+    /**
+     * Such documents are illegal, but the default is only needed if the state was not active before.
+     */
+    @Test
+    void history_without_default_is_reported() {
+        final String[] documents = {
+                // As target of a transition
+                "<scxml><state id='s'><transition target='h'/></state>"
+                        + "<state id='a'><history id='h'/><state id='a1'/></state></scxml>",
+                // As initial state
+                "<scxml initial='a'><state id='a' initial='h'><history id='h' type='deep'/><state id='a1'/></state></scxml>"
+        };
+        for (String xml : documents) {
+            final ByteArrayOutputStream output = new ByteArrayOutputStream();
+            com.bw.fsm.Log.setLogStream(new PrintStream(output, true, StandardCharsets.UTF_8));
+            try {
+                assert_final("", xml, Map.of(), 5000);
+            } finally {
+                com.bw.fsm.Log.releaseStream();
+            }
+            final String log = output.toString(StandardCharsets.UTF_8);
+            assertTrue(log.contains("SM terminated: History 'h' has no default transition, but state 'a' was not active before"), log);
+            assertFalse(log.contains("Exception"), log);
+        }
+
+        assert_final("pass", """
+                <scxml initial="a">
+                  <state id="a" initial="a1"><history id="h"/>
+                    <state id="a1"><transition event="next" target="a2"/></state>
+                    <state id="a2"><transition event="next" target="b"/><transition event="end" target="pass"/></state>
+                  </state>
+                  <state id="b"><transition event="next" target="h"/></state>
+                  <final id="pass"/>
+                </scxml>""", Map.of(), 5000, "next", "next", "next", "end");
     }
 
     @Test

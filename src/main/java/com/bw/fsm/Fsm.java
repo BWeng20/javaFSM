@@ -13,6 +13,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.PrintStream;
+import java.io.Serial;
 import java.util.*;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -163,6 +164,9 @@ public class Fsm {
                         failed = false;
                         if (StaticOptions.debug)
                             Log.debug("SM finished");
+                    } catch (IllegalDocumentException e) {
+                        // The stack trace would not help to find the error in the document.
+                        Log.error("SM terminated: %s", e.getMessage());
                     } catch (Exception e) {
                         Log.exception("SM terminated with exception.", e);
                     } finally {
@@ -1438,8 +1442,7 @@ public class Fsm {
                     );
                 }
             } else {
-                // A history state have exactly one transition which specified the default history configuration.
-                var defaultTransition = state.transitions.head();
+                var defaultTransition = getDefaultTransition(state);
                 defaultHistoryContent.put(state.parent, defaultTransition.content);
                 for (State s : defaultTransition.target) {
                     this.addDescendantStatesToEnter(
@@ -1684,8 +1687,7 @@ public class Fsm {
                 if (gd.historyValue.has(state)) {
                     targets.union(gd.historyValue.get(state));
                 } else {
-                    // History states have exactly one "transition"
-                    targets.union(this.getEffectiveTargetStates(datamodel, state.transitions.head()));
+                    targets.union(this.getEffectiveTargetStates(datamodel, getDefaultTransition(state)));
                 }
             } else {
                 targets.add(state);
@@ -1695,6 +1697,34 @@ public class Fsm {
             this.tracer.exit_method(gd.session_id, "getEffectiveTargetStates", new TraceArgument("targets", targets));
         }
         return targets;
+    }
+
+    /**
+     * Gets the transition of a history state that specifies the default history configuration.<br>
+     * The W3C requires exactly one. As it is not needed if there is a stored configuration, documents without it are
+     * accepted until the default is really needed.
+     *
+     * @throws IllegalDocumentException If there is none.
+     */
+    private static @NotNull Transition getDefaultTransition(@NotNull State history) {
+        final Transition transition = history.transitions.head();
+        if (transition == null)
+            throw new IllegalDocumentException(String.format(
+                    "History '%s' has no default transition, but state '%s' was not active before",
+                    history.name, history.parent == null ? "" : history.parent.name));
+        return transition;
+    }
+
+    /**
+     * The session can't be continued because of an error in the document. The message is meant for the author of the document.
+     */
+    private static final class IllegalDocumentException extends RuntimeException {
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        IllegalDocumentException(@NotNull String message) {
+            super(message);
+        }
     }
 
     /**

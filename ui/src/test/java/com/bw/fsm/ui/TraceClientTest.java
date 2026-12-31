@@ -45,9 +45,26 @@ public class TraceClientTest {
             setDaemon(true);
         }
 
+        private void send(WebSocket socket, String message) {
+            socket.send(message);
+            checkSent(socket);
+        }
+
+        /**
+         * The library can miss a message, see {@link com.bw.fsm.ui.client.BrowserConnection}.
+         */
+        private void checkSent(WebSocket socket) {
+            CompletableFuture.delayedExecutor(2, TimeUnit.MILLISECONDS).execute(() -> {
+                if (socket.hasBufferedData() && socket.isOpen()) {
+                    onWriteDemand(socket);
+                    checkSent(socket);
+                }
+            });
+        }
+
         @Override
         public void onOpen(WebSocket socket, ClientHandshake handshake) {
-            socket.send("{\"type\":\"hello\",\"protocol\":1,\"program\":\"test\",\"version\":\"1\",\"loginRequired\":true,"
+            send(socket, "{\"type\":\"hello\",\"protocol\":1,\"program\":\"test\",\"version\":\"1\",\"loginRequired\":true,"
                     + "\"fsmServer\":true}");
         }
 
@@ -59,20 +76,20 @@ public class TraceClientTest {
                 switch (request.path("request").asText()) {
                     case "login", "upload", "start", "restart" -> {
                         commands.add(request);
-                        socket.send(id + switch (request.path("request").asText()) {
+                        send(socket, id + switch (request.path("request").asText()) {
                             case "login" -> "\"ok\"}";
                             case "upload" -> "\"uploaded\",\"package\":\"light\",\"version\":1}";
                             default -> "\"run\",\"run\":1,\"package\":\"light\",\"version\":1,\"session\":1}";
                         });
                     }
-                    case "snapshot" -> socket.send(id + "\"snapshot\",\"sequence\":0,\"sessions\":["
+                    case "snapshot" -> send(socket, id + "\"snapshot\",\"sequence\":0,\"sessions\":["
                             + (startedFile == null ? "" : "{\"session\":1,\"name\":\"light\",\"run\":7,\"phase\":\"running\","
                             + "\"activeStates\":[]}") + "]}");
-                    case "runs" -> socket.send(id + "\"runs\",\"runs\":[" + (startedFile == null ? ""
+                    case "runs" -> send(socket, id + "\"runs\",\"runs\":[" + (startedFile == null ? ""
                             : "{\"run\":7,\"name\":\"demo\",\"package\":" + mapper.writeValueAsString(startedFile)
                             + ",\"version\":1,\"session\":1,\"phase\":\"running\"}") + "]}");
-                    case "packages" -> socket.send(id + "\"packages\",\"packages\":[]}");
-                    default -> socket.send(id + "\"ok\"}");
+                    case "packages" -> send(socket, id + "\"packages\",\"packages\":[]}");
+                    default -> send(socket, id + "\"ok\"}");
                 }
             } catch (IOException e) {
                 throw new IllegalStateException(e);

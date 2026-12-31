@@ -18,6 +18,8 @@
 + Editor: the list of problems distinguishes errors, which prevent the start, and warnings.
 + Trace Client: the buttons to control runs are now called _Restart Run_ and _Stop Run_. Programs that contain the client can start files with a
   name. A file the server was started with is restarted instead of uploaded, so the run keeps its name.
++ If a history without default transition is entered and its state was not active before, the session ends with a message that names the history.
+  Before, it ended with a `NullPointerException`.
 + `javaFSM-editor` contains the XML schemas in the folder `schema`.
 + Uses Jackson 2.23.1.
 
