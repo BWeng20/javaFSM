@@ -60,7 +60,7 @@ class ControlPanel extends JPanel implements ChartLayout.Controls {
     private final JTextField expression = new JTextField(16);
     private final JButton evaluate = new JButton("Evaluate");
     private final JTextField result = new JTextField();
-    private final JLabel error = new JLabel(" ");
+    private final JLabel error = new StatusLabel(" ", StatusLabel.Status.ERROR);
     private final JLabel eventLabel = new JLabel("Event");
     private final JLabel dataLabel = new JLabel("Data (JSON)");
     private final JLabel expressionLabel = new JLabel("Expression");
@@ -90,7 +90,6 @@ class ControlPanel extends JPanel implements ChartLayout.Controls {
         result.setColumns(16);
         error.setMinimumSize(new Dimension(0, error.getPreferredSize().height));
         error.setPreferredSize(error.getMinimumSize());
-        error.setForeground(Color.RED);
 
         eventLabel.setLabelFor(event);
         dataLabel.setLabelFor(data);

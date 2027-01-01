@@ -11,7 +11,6 @@ import com.bw.fsm.ui.sessions.FsmRun;
 import com.bw.fsm.ui.sessions.SessionStore;
 import com.bw.fsm.ui.sessions.SessionTree;
 import com.bw.fsm.ui.sessions.TraceSession;
-import com.bw.fsm.ui.sessions.TraceTableModel;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.fonts.roboto.FlatRobotoFont;
 import com.formdev.flatlaf.util.SystemInfo;
@@ -44,15 +43,14 @@ public class TraceClient extends JPanel {
     private static final int RETRY_DELAY_MS = 500;
     private static final Set<String> LOCAL_HOSTS = Set.of("127.0.0.1", "localhost", "[::1]");
 
-    private final JLabel connectionStatusLabel;
+    private final StatusLabel connectionStatusLabel;
     private final JTextField address;
     private final JPasswordField token;
     private final JButton startStop;
     private final JButton waitForBrowser;
     private final SessionTree sessionTree;
     private final DiagramPanel diagram;
-    private final JTable traceTable;
-    private final TraceTableModel traceModel;
+    private final TraceList traces;
     private final ControlPanel controlPanel;
     private final ServerPanel serverPanel;
 
@@ -84,7 +82,7 @@ public class TraceClient extends JPanel {
         super(new BorderLayout(5, 5));
         retryTimer.setRepeats(false);
 
-        connectionStatusLabel = new JLabel(IconTool.getIcon("connection"));
+        connectionStatusLabel = new StatusLabel(IconTool.getIcon("connection"), StatusLabel.Status.ERROR);
         address = new JTextField(DEFAULT_ADDRESS, 24);
         token = new JPasswordField(12);
         startStop = new JButton("Connect");
@@ -113,16 +111,12 @@ public class TraceClient extends JPanel {
 
         sessionTree = new SessionTree(session -> showSelected());
         diagram = new DiagramPanel();
-        traceModel = new TraceTableModel();
-        traceTable = new JTable(traceModel);
-        traceTable.getColumnModel().getColumn(0).setMinWidth(100);
-        traceTable.getColumnModel().getColumn(0).setMaxWidth(140);
+        traces = new TraceList();
 
-        JSplitPane left = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(sessionTree),
-                new JScrollPane(traceTable));
+        JSplitPane left = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(sessionTree), traces);
         left.setResizeWeight(0.4);
         left.setPreferredSize(new Dimension(420, 600));
-        left.setMinimumSize(new Dimension(200, 100));
+        left.setMinimumSize(new Dimension(Math.max(200, traces.getMinimumSize().width), 100));
         controlPanel = new ControlPanel(new ControlListener());
         JPanel right = new JPanel(new ChartLayout(diagram, controlPanel));
         right.add(diagram);
@@ -144,7 +138,7 @@ public class TraceClient extends JPanel {
         add(BorderLayout.NORTH, top);
         add(BorderLayout.CENTER, center);
         add(BorderLayout.SOUTH, status);
-        setStatus(Color.RED, "Not connected");
+        setStatus(StatusLabel.Status.ERROR, "Not connected");
     }
 
     /**
@@ -296,7 +290,7 @@ public class TraceClient extends JPanel {
         if (retryTimer.isRunning()) {
             retryTimer.stop();
             setConnected(false);
-            setStatus(Color.RED, "Not connected");
+            setStatus(StatusLabel.Status.ERROR, "Not connected");
         }
         if (connection != null) {
             connection.close();
@@ -309,10 +303,10 @@ public class TraceClient extends JPanel {
         try {
             uri = TraceConnection.toUri(address.getText());
         } catch (IllegalArgumentException e) {
-            setStatus(Color.RED, "Illegal address. " + e.getMessage());
+            setStatus(StatusLabel.Status.ERROR, "Illegal address. " + e.getMessage());
             return;
         }
-        setStatus(Color.ORANGE, "Connecting to " + uri);
+        setStatus(StatusLabel.Status.WAITING, "Connecting to " + uri);
         setConnected(true);
         isLocalServer = LOCAL_HOSTS.contains(uri.getHost());
         files.setServer(isLocalServer);
@@ -345,7 +339,7 @@ public class TraceClient extends JPanel {
         closedProtocol.connectionClosed();
         serverPanel.disconnected();
         setConnected(false);
-        setStatus(Color.RED, message);
+        setStatus(StatusLabel.Status.ERROR, message);
         showSelected();
     }
 
@@ -356,9 +350,8 @@ public class TraceClient extends JPanel {
         waitForBrowser.setEnabled(!connected);
     }
 
-    private void setStatus(@NotNull Color color, @NotNull String message) {
-        connectionStatusLabel.setForeground(color);
-        connectionStatusLabel.setText(message);
+    private void setStatus(@NotNull StatusLabel.Status status, @NotNull String message) {
+        connectionStatusLabel.setStatus(status, message);
     }
 
     private void showSelected() {
@@ -372,15 +365,7 @@ public class TraceClient extends JPanel {
         FsmRun run = isReady && session != null ? session.getRun() : null;
         serverPanel.setRun(run, run != null && store.isActive(run));
         diagram.setSession(session, session == null ? null : files.getDocument(session));
-
-        // Follow the traces, except if the user looks at older ones.
-        Rectangle visible = traceTable.getVisibleRect();
-        boolean atEnd = visible.y + visible.height >= traceTable.getHeight() - traceTable.getRowHeight();
-        traceModel.setTraces(session == null ? List.of() : session.getTraces());
-        if (atEnd) {
-            SwingUtilities.invokeLater(() ->
-                    traceTable.scrollRectToVisible(traceTable.getCellRect(traceTable.getRowCount() - 1, 0, true)));
-        }
+        traces.setSession(session);
     }
 
     private final class ControlListener implements ControlPanel.Listener {
@@ -494,7 +479,7 @@ public class TraceClient extends JPanel {
                 if (sessionTree.getSelected() != null) {
                     protocol.requestModel(sessionTree.getSelected().getId());
                 }
-                setStatus(Color.GREEN, "Connected to " + protocol.getProgram());
+                setStatus(StatusLabel.Status.OK, "Connected to " + protocol.getProgram());
                 if (readyListener != null && protocol.isReady()) {
                     Runnable listener = readyListener;
                     readyListener = null;
@@ -516,7 +501,7 @@ public class TraceClient extends JPanel {
             setDisconnected("Disconnected: " + reason);
             if (waitForServer) {
                 setConnected(true);
-                setStatus(Color.ORANGE, "Waiting for " + address.getText());
+                setStatus(StatusLabel.Status.WAITING, "Waiting for " + address.getText());
                 retryTimer.start();
             }
         }
@@ -529,7 +514,7 @@ public class TraceClient extends JPanel {
         @Override
         public void waitingForPage(@NotNull String pageAddress) {
             waitingMessage = "Waiting for a web page to connect to " + pageAddress;
-            setStatus(Color.ORANGE, waitingMessage);
+            setStatus(StatusLabel.Status.WAITING, waitingMessage);
         }
 
         @Override
@@ -545,7 +530,7 @@ public class TraceClient extends JPanel {
             protocol.connectionClosed();
             serverPanel.disconnected();
             createProtocol("");
-            setStatus(Color.ORANGE, reason + ". " + waitingMessage);
+            setStatus(StatusLabel.Status.WAITING, reason + ". " + waitingMessage);
         }
     }
 

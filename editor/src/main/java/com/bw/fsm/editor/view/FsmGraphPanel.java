@@ -449,6 +449,16 @@ public class FsmGraphPanel extends JPanel {
     }
 
     /**
+     * Shows the inner states of a state, without a selection. Ignored if there is no such state or if it has no inner states.
+     */
+    public void openLevel(@NotNull String id) {
+        StateNode state = document == null ? null : document.getState(id);
+        if (state != null && !state.getChildren().isEmpty()) {
+            showLevel(state);
+        }
+    }
+
+    /**
      * Shows and selects the state or transition at a position in the text, e.g. the one of the cursor. Outside of all
      * states, nothing is selected. The {@link Listener} is not informed about this selection.
      *

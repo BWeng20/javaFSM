@@ -780,6 +780,21 @@ public class FsmGraphPanelTest {
         assertEquals(selectedRanges, List.of());
     }
 
+    @Test
+    public void levelIsOpened() throws Exception {
+        document = new ScxmlDocument("<scxml><state id='a'><state id='a1'><state id='a2'/></state></state><state id='b'/></scxml>");
+        panel.setDocument(document);
+        selectedRanges.clear();
+        panel.openLevel("a1");
+        assertEquals(panel.getLevel(), document.getState("a1"));
+        assertNull(pane.getSelectedVisual());
+        assertEquals(selectedRanges, List.of());
+        // Without inner states or unknown
+        panel.openLevel("b");
+        panel.openLevel("c");
+        assertEquals(panel.getLevel(), document.getState("a1"));
+    }
+
     private List<TransitionRowVisual> getRows() {
         return pane.getModel().getVisuals().stream().filter(TransitionRowVisual.class::isInstance)
                 .map(TransitionRowVisual.class::cast).toList();

@@ -149,6 +149,13 @@ public final class TraceSession {
         return new ArrayList<>(traces);
     }
 
+    /**
+     * Forgets all traces until now. The states are not changed.
+     */
+    public void clearTraces() {
+        traces.clear();
+    }
+
     void addTrace(@NotNull TraceEntry entry) {
         if (traces.size() == MAX_TRACES) {
             traces.removeFirst();

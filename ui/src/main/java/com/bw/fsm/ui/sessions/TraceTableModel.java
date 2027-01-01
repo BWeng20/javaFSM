@@ -22,9 +22,49 @@ public class TraceTableModel extends AbstractTableModel {
 
     private transient List<TraceEntry> traces = List.of();
 
-    public void setTraces(@NotNull List<TraceEntry> traces) {
-        this.traces = traces;
-        fireTableDataChanged();
+    /**
+     * Sets the traces. If only old ones were removed and new ones were added, the selection is kept.
+     */
+    public void setTraces(@NotNull List<TraceEntry> newTraces) {
+        int removed = newTraces.isEmpty() ? -1 : findSame(newTraces.getFirst());
+        int kept = traces.size() - removed;
+        if (removed < 0 || kept > newTraces.size() || !isSame(traces.subList(removed, traces.size()), newTraces)) {
+            traces = newTraces;
+            fireTableDataChanged();
+            return;
+        }
+        if (removed > 0) {
+            traces = traces.subList(removed, traces.size());
+            fireTableRowsDeleted(0, removed - 1);
+        }
+        traces = newTraces;
+        if (newTraces.size() > kept) {
+            fireTableRowsInserted(kept, newTraces.size() - 1);
+        }
+    }
+
+    /**
+     * Different traces can be equal, so the instances are compared.
+     */
+    private int findSame(@NotNull TraceEntry entry) {
+        for (int i = 0; i < traces.size(); ++i) {
+            if (traces.get(i) == entry) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Checks if the second list starts with the first one.
+     */
+    private static boolean isSame(@NotNull List<TraceEntry> start, @NotNull List<TraceEntry> all) {
+        for (int i = 0; i < start.size(); ++i) {
+            if (start.get(i) != all.get(i)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override

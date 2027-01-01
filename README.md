@@ -205,6 +205,10 @@ states. It can also send events to the sessions, pause them, execute them step
 by step, evaluate expressions and cancel them. FSMs can be uploaded with all files they need, started, stopped and 
 restarted. It is not designed for production, but you can use it as base for own extensions.
 
+The list of traces can be filtered: it shows only traces with a word that starts with the entered text, the title contains the number of shown and
+existing ones. _Copy_ copies the selected traces or, without a selection, all shown ones. _Clear_ only removes them from the list. The last 1000 traces
+of each session are kept.
+
 _Overview_ shows all levels of the FSM at once, _Editor Layout_ the diagram as in the [editor](#graphical-editor), one level at a time. The latter needs the
 SCXML file: it has to be uploaded by this client or the server has to run on the same computer. If the file was changed since the start of the
 FSM, it is possibly not available.
