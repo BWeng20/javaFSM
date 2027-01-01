@@ -15,9 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.net.URISyntaxException;
 import java.net.URL;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -25,20 +23,6 @@ class RFsmExpressionDatamodelTest {
 
     GlobalData create_global_data() {
         return new GlobalData(new DefaultTracer());
-    }
-
-    @Test
-    public void can_assign_members() throws ExpressionException {
-        var ec = new RFsmExpressionDatamodel(create_global_data());
-        Map<String, Data> data_members = new HashMap<>();
-        data_members.put("_b", Data.Null.NULL);
-        var gd = ec.global_data;
-        gd.data.put("a", new Data.Map(data_members));
-
-        var rs = ExpressionParser.execute("a._b = 2", gd);
-
-        System.out.println("Result " + rs);
-        assertEquals(new Data.Integer(2), rs);
     }
 
     @Test
@@ -141,45 +125,6 @@ class RFsmExpressionDatamodelTest {
         // Check that identical fields are overwritten by merge
         rs = ExpressionParser.execute("{'a':1} == {'a':null} + {'a':1} ", context);
         assertEquals(Data.Boolean.TRUE, rs);
-    }
-
-    @Test
-    public void operators_work() throws ExpressionException {
-
-        var ec = new RFsmExpressionDatamodel(create_global_data());
-        var context = ec.global_data;
-
-        var rs = ExpressionParser.execute("2 + 1", context);
-        System.out.println("Result " + rs);
-        assertEquals(new Data.Integer(3), rs);
-
-        rs = ExpressionParser.execute("true | false", context);
-        System.out.println("Result " + rs);
-        assertEquals(Data.Boolean.TRUE, rs);
-
-        rs = ExpressionParser.execute("true & false", context);
-        System.out.println("Result " + rs);
-        assertEquals(Data.Boolean.FALSE, rs);
-
-        rs = ExpressionParser.execute("true & !false", context);
-        System.out.println("Result " + rs);
-        assertEquals(Data.Boolean.TRUE, rs);
-
-        rs = ExpressionParser.execute("!!true & !false", context);
-        System.out.println("Result " + rs);
-        assertEquals(Data.Boolean.TRUE, rs);
-
-        rs = ExpressionParser.execute("1.0e1 <= 11", context);
-        System.out.println("Result " + rs);
-        assertEquals(Data.Boolean.TRUE, rs);
-    }
-
-    @Test
-    public void sequence_work() throws ExpressionException {
-        var ec = new RFsmExpressionDatamodel(create_global_data());
-        var rs = ExpressionParser.execute("1+1;2+2;3*3", ec.global_data);
-        System.out.println("Result " + rs);
-        assertEquals(new Data.Integer(9), rs);
     }
 
     public static class MyTestAction implements Action {

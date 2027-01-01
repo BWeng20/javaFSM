@@ -273,8 +273,9 @@ also define include paths, the trace mode and a time limit for each FSM, see the
 
 ### Automated Testing
 
-`gradlew test` executes the unit tests of all subprojects. The tests of the runtime are in `src/test` and are executed for each variant (minimal, 
-trace and test), as each one is compiled with other switches. Tests of features that a variant doesn't contain are skipped.
+`gradlew test` executes the unit tests of all subprojects. The tests of the runtime are in `src/test` and are executed for both published 
+variants (minimal and trace), as each one is compiled with other switches. Tests of features that a variant doesn't contain are skipped.
+The variant `javaFSM-test` only adds debug output and is executed by the W3C tests.
 
 `gradlew :javaFSM-test:w3cTest` executes the tests of the W3C, see [W3C Tests Readme](W3C_TESTS_README.md).
 

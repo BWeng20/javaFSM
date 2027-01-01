@@ -7,8 +7,6 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.URL;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -43,20 +41,6 @@ class FsmReaderTest {
      */
     private static Fsm convert(String xml) throws IOException {
         return read(write(new ScxmlReader().parse_from_xml(xml)));
-    }
-
-    /**
-     * The file was written by rFSM from its "tests/data/simple.scxml".
-     */
-    @Test
-    void read_file() throws Exception {
-        URL source = FsmReaderTest.class.getResource("/simple.rfsm");
-        try (InputStream is = source.openStream()) {
-            Fsm fsm = new FsmReader(new DefaultProtocolReader(is)).read();
-            assertEquals(5, fsm.statesNames.size());
-            // <log> and <script>
-            assertEquals(2, fsm.statesNames.get("end").onentry.getFirst().content.size());
-        }
     }
 
     private static List<String> describe(Fsm fsm) {

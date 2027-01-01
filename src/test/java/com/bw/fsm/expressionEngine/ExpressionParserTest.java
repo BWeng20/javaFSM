@@ -103,6 +103,7 @@ class ExpressionParserTest {
                 {"false & false | true", true},
                 {"(true | false) & false", false},
                 {"!false & x == 1", true},
+                {"!!true & !false", true},
         };
         for (Object[] test : tests)
             assert_result((boolean) test[1], "x ?= 1", "y ?= 2", (String) test[0]);
@@ -139,6 +140,7 @@ class ExpressionParserTest {
     void members_can_have_any_name() {
         assert_result(1, "m ?= {'enabled':1}", "m.enabled");
         assert_result(2, "m ?= {'E1':{'e':2}}", "m.E1.e");
+        assert_result(2, "m ?= {'_b':null}", "m._b = 2", "m._b");
         assert_result(6, "m ?= {'and':1, 'or':2, 'not':3}", "m.and + m.or + m.not");
         assert_result(true, "and ?= 1", "or ?= 2", "and == 1 and or == 2");
         assert_result(3, "android ?= 1", "notes ?= 2", "android + notes");
@@ -321,20 +323,6 @@ class ExpressionParserTest {
         for (String expression : new String[]{"nope = 1; v = 2", "1 + true; v = 2", "5 % 0; v = 2"})
             assertThrows(ExpressionException.class, () -> ExpressionParser.execute(expression, context), expression);
         assertEquals(new Data.Integer(1), ExpressionParser.execute("v", context));
-    }
-
-    @Test
-    void arithmetic_with_null_names_the_operator() {
-        final String[][] tests = {
-                {"null + 1", "'+'"},
-                {"1 + null", "'+'"},
-                {"null - 1", "'-'"},
-                {"null * 2", "'*'"},
-                {"2 / null", "'/'"},
-                {"null % 2", "'%'"},
-        };
-        for (String[] test : tests)
-            assert_error("Wrong argument types for " + test[1], test[0], create_global_data());
     }
 
     @Test

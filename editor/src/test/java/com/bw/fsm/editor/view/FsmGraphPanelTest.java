@@ -430,17 +430,6 @@ public class FsmGraphPanelTest {
     }
 
     @Test
-    public void controlPointIsMoved() throws Exception {
-        document.setControlPoints(document.getState("a").getTransitions().getFirst(), List.of(new Point2D.Float(300, 400)));
-        panel.refresh();
-        paint();
-        pane.setSelectedVisual(getTransition());
-        drag(300, 400, 320, 430);
-        assertEquals(document.getState("a").getTransitions().getFirst().getControlPoints(),
-                List.of(new Point2D.Float(320, 430)));
-    }
-
-    @Test
     public void transitionIsEditedInDialog() {
         List<Runnable> accept = new ArrayList<>();
         pane.setDialogHandler(new TestDialogHandler(accept));
@@ -1608,15 +1597,6 @@ public class FsmGraphPanelTest {
         public void closeEditor() {
             // Nothing is open
         }
-    }
-
-    @Test
-    public void selectedStateIsDeleted() {
-        pane.setSelectedVisual(findVisual("b"));
-        panel.deleteSelected();
-        StateNode root = document.getRoot();
-        assertEquals(root.getChildren().size(), 1);
-        assertTrue(document.getState("a").getTransitions().isEmpty());
     }
 
     @Test

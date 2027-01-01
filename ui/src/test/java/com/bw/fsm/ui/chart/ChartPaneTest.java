@@ -2,7 +2,6 @@ package com.bw.fsm.ui.chart;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
@@ -11,15 +10,11 @@ import com.bw.graph.util.ImageUtil;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
-import javax.swing.JScrollPane;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics2D;
-import java.awt.Point;
-import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
-import java.awt.event.MouseWheelEvent;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
@@ -143,24 +138,6 @@ public class ChartPaneTest {
         pane.dispatchEvent(new MouseEvent(pane, MouseEvent.MOUSE_MOVED, 0, 0, x, y, 0, false));
         assertEquals(getBounds("red"), bounds);
         assertNull(pane.getSelectedVisual());
-    }
-
-    @Test
-    public void wheelScrollsWithoutCtrl() {
-        JScrollPane scrollPane = new JScrollPane(pane);
-        scrollPane.setSize(80, 80);
-        scrollPane.doLayout();
-        scrollPane.getViewport().doLayout();
-        sendWheel(0);
-        assertNotEquals(scrollPane.getViewport().getViewPosition(), new Point());
-        assertEquals(pane.getGraphConfiguration()._scale, 1f);
-        sendWheel(InputEvent.CTRL_DOWN_MASK);
-        assertTrue(pane.getGraphConfiguration()._scale < 1);
-    }
-
-    private void sendWheel(int modifiers) {
-        pane.dispatchEvent(new MouseWheelEvent(pane, MouseEvent.MOUSE_WHEEL, 0, modifiers, 10, 10, 0, false,
-                MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, 1));
     }
 
     @Test

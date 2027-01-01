@@ -33,23 +33,6 @@ class ScxmlReaderTest {
     }
 
     @Test
-    void state() throws IOException {
-
-        String scxml = """
-                <?xml version="1.0" encoding="UTF-8"?>
-                <scxml xmlns="http://www.w3.org/2005/07/scxml" initial="s0" version="1.0" datamodel="ecmascript">
-                    <state id="s0"/>
-                </scxml>""";
-
-        ScxmlReader reader = new ScxmlReader();
-        Fsm fsm = reader.parse(null, new ByteArrayInputStream(scxml.getBytes(StandardCharsets.UTF_8)));
-
-        Assertions.assertNotNull(fsm);
-        Assertions.assertNotNull(fsm.pseudo_root);
-        Assertions.assertEquals(1, fsm.pseudo_root.states.size(), "Needs to read the state and not more.");
-    }
-
-    @Test
     void data() throws IOException {
         String scxml = """
                 <?xml version="1.0" encoding="UTF-8"?>

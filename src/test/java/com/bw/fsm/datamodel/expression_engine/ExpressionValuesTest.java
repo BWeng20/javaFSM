@@ -310,9 +310,11 @@ class ExpressionValuesTest {
                 {"5", "count"},
         };
         for (String operator : new String[]{"<", "<=", ">", ">=", "+", "-", "*", "/", "%"}) {
+            final String message = "+-*/%".contains(operator)
+                    ? "Wrong argument types for '" + operator + "'" : "'" + operator + "' supports only";
             for (String[] operand : operands) {
                 final String script = operand[0] + " " + operator + " " + operand[1];
-                assert_error(ec, script, "");
+                assert_error(ec, script, message);
                 assertThrows(ExpressionException.class, () -> ec.execute_condition(source(script)), script);
             }
         }

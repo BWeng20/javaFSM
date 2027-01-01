@@ -50,6 +50,12 @@ ext.'StaticOptionsConfig' =
         ]
 
 
+// The unit tests are executed for the published variants "trace" and "minimal".
+// This variant only adds debug output to "trace", and is executed by the W3C tests.
+tasks.named('test') {
+    enabled = false
+}
+
 tasks.register('w3cTest', JavaExec) {
     group = 'verification'
     description = 'Starts the w3c test'
